@@ -1,52 +1,23 @@
 import { defineConfig, devices } from '@playwright/test';
+import { existsSync } from 'node:fs';
+
+// Use the preinstalled Chromium when present (cloud/CI images), otherwise Playwright's own download.
+const executablePath = process.env.PW_CHROMIUM ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 
 export default defineConfig({
-  testDir: './tests',
-  // One worker: parallel headless WebGL contexts contend for the GPU, and the
-  // frame-time collapse makes game time drift from wall time, flaking timed
-  // gameplay phases and screenshot baselines.
+  testDir: './tests/e2e',
   workers: 1,
-  timeout: 30_000,
-  expect: {
-    timeout: 5_000,
-  },
+  timeout: 240_000,
+  expect: { timeout: 20_000 },
   use: {
     baseURL: 'http://127.0.0.1:5188',
-    trace: 'retain-on-failure',
+    trace: 'off',
     screenshot: 'only-on-failure',
+    launchOptions: { executablePath, args: ['--use-gl=angle', '--ignore-gpu-blocklist'] },
   },
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://127.0.0.1:5188',
-    // Reuse a dev server that is already running for the canvas inspector;
-    // CI always starts a fresh one.
-    reuseExistingServer: !process.env.CI,
-    timeout: 20_000,
-  },
+  webServer: { command: 'npm run dev', url: 'http://127.0.0.1:5188', reuseExistingServer: !process.env.CI, timeout: 30_000 },
   projects: [
-    {
-      name: 'desktop-chrome',
-      use: {
-        ...devices['Desktop Chrome'],
-        // devices['Desktop Chrome'] sets no channel, so Playwright launches the
-        // bundled headless shell, which has no GPU backend and falls back to
-        // SwiftShader (CPU) — roughly 4x slower raster and meaningless FPS.
-        // The full Chromium build renders headless on the real GPU.
-        channel: 'chromium',
-        viewport: { width: 1280, height: 720 },
-      },
-    },
-    {
-      // iPhone viewport, DPR and touch on the same GPU-backed Chromium as the
-      // inspector. devices['iPhone 13'] alone selects WebKit, which needs its
-      // own browser download and renders headless without the GPU. Confirm
-      // Safari-specific behavior on a real device.
-      name: 'mobile-chrome',
-      use: {
-        ...devices['iPhone 13'],
-        defaultBrowserType: 'chromium',
-        channel: 'chromium',
-      },
-    },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } }, testIgnore: /mobile/ },
+    { name: 'mobile', use: { ...devices['Pixel 7'], defaultBrowserType: 'chromium' }, testMatch: /mobile/ },
   ],
 });

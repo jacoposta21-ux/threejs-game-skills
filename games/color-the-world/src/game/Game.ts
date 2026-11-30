@@ -136,7 +136,16 @@ export class Game {
       surfaceComplete: () => {},
       objectComplete: (o, bonus) => this.onObjectComplete(o.name, o.center, bonus),
       restorableComplete: (r) => {
-        if (r.center.distanceTo(this.player.position) < 30) this.particles.burst(r.center, new THREE.Vector3(0, 1, 0), '#ffffff', 6, 2.5, 0.06);
+        const near = r.center.distanceTo(this.player.position) < 30;
+        if (near) this.particles.burst(r.center, new THREE.Vector3(0, 1, 0), '#ffffff', 8, 2.5, 0.06);
+        if (this.paint.currentSource === 'player' && near) {
+          // props count as restored objects for the player (benches, lamps, trees…)
+          this.state.stats.objects++;
+          if (this.state.stats.firstObjectAt < 0) this.state.stats.firstObjectAt = Math.round(this.state.playtime);
+          this.audio.sfx('complete');
+          this.spawnFloater(`✓ ${r.name.replace(/([A-Z])/g, ' $1').toLowerCase()}`, r.center, true);
+          if (this.state.tutorial === 3) this.advanceTutorial();
+        }
       },
     });
     this.tools = new ToolController(this.world, this.paint, this.particles, this.projectiles, {
@@ -320,9 +329,12 @@ export class Game {
   }
 
   private resume(): void {
-    this.ui.closeModal();
-    if (this.mode === 'title') return;
+    if (this.mode === 'title') {
+      this.ui.closeModal();
+      return;
+    }
     this.mode = 'playing';
+    this.ui.closeModal();
     this.input.requestLock();
     Platform.gameplayStart();
   }
@@ -1250,6 +1262,22 @@ export class Game {
         return { state: name };
       },
       debugRestore: (d: DistrictId, f: number) => game.debugRestore(d, f),
+      /** Accelerated-test helpers (never evidence of normal balance). */
+      debugGive: (coins: number) => {
+        game.state.coins += coins;
+        return game.state.coins;
+      },
+      debugTeleport: (x: number, z: number, yaw: number, pitch: number) => {
+        game.player.spawn(x, z, yaw);
+        game.player.pitch = pitch;
+      },
+      debugSetPaint: (v: number) => (game.state.paint = v),
+      debugSave: () => game.save(),
+      debugTowerReady: (d: DistrictId) => game.debugRestore(d, 0.92),
+      debugCompleteAllButTowers: () => {
+        for (const dd of DISTRICTS) game.debugRestore(dd.id, 0.95);
+        for (const dd of DISTRICTS) game.state.towers[dd.id] = false;
+      },
       game,
     };
     const info = this.renderer.info;

@@ -138,6 +138,7 @@ export class UI {
     const was = this.openModal;
     for (const n of ['shop', 'map', 'pause', 'settings', 'achievements', 'celebration', 'confirm']) $(n).classList.add('hidden');
     this.openModal = null;
+    if (was === null) return;
     if (was === 'settings' && !$('title').classList.contains('hidden')) return;
     this.actions.modalOpened(false);
   }

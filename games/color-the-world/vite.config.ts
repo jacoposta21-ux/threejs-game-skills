@@ -8,6 +8,5 @@ export default defineConfig({
   build: {
     sourcemap: false,
     chunkSizeWarningLimit: 1200,
-    rollupOptions: { output: { manualChunks: { three: ['three', 'three-mesh-bvh'] } } },
   },
 });

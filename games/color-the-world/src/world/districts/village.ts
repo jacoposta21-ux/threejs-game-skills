@@ -139,7 +139,8 @@ export function buildVillage(ctx: WorldCtx): { fountainWater: THREE.Mesh } {
     const a = (i / 8) * Math.PI * 2;
     ctx.place('lamp', cx + Math.cos(a) * 15, cz + Math.sin(a) * 15, 0, 1, 'village', { name: 'Streetlight' });
   }
-  ctx.place('bench', cx + 2.2, cz + 5.6, Math.PI, 1, 'village');
+  ctx.place('bench', cx + 3.6, cz + 3.1, Math.PI * 0.8, 1, 'village');
+  ctx.place('flowerPot', cx - 2.3, cz + 3.8, 0, 1.2, 'village');
   ctx.place('flowerPot', cx - 2.4, cz + 5.2, 0, 1.2, 'village');
   ctx.place('flowerPot', cx + 4.6, cz + 3.4, 0, 1.1, 'village');
   ctx.place('mailbox', cx + 6.5, cz + 8, Math.PI, 1, 'village');
