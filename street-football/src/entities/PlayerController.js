@@ -14,7 +14,6 @@ const UP = new THREE.Vector3(0, 1, 0);
 // A slide-tackle victim is on the floor this long.
 const FALL_TIME = 1.25;
 // Seconds between the separate ball touches of a skill move.
-const TRICK_TOUCH = 0.11;
 // How far ahead of the body the swinging boot meets the ball (m).
 const TOUCH_REACH = 0.45;
 
@@ -355,9 +354,8 @@ export class PlayerController {
     const fail = this.rng() < risk;
     this.touch = null;
     p.legPulse = null;
-    // Foot-driven moves are animated by IK over the run; the others play their clip.
-    if (def.ik) p.trickAnim = { def, side, u: 0 };
-    else p.anim.play(`${def.clip}_${side > 0 ? 'R' : 'L'}`, { fadeIn: 0.06, fadeOut: 0.12 });
+    // Every move is foot-driven: IK over the run (see TrickIK.js).
+    p.trickAnim = { def, side, u: 0 };
     this.trick = {
       kind, def, side, t: 0, f, e: rotateToward(f, side, 90), entrySpeed: p.speed, startHeading: p.heading,
       victim, fail, solo: solo || !victim, resolved: false, impulsed: false, byHuman: this.isHuman,
@@ -391,7 +389,7 @@ export class PlayerController {
     p.position.x = THREE.MathUtils.clamp(p.position.x, -COURT.halfLength + 0.35, COURT.halfLength - 0.35);
     p.position.z = THREE.MathUtils.clamp(p.position.z, -COURT.halfWidth + 0.35, COURT.halfWidth - 0.35);
 
-    if (def.ik) {
+    {
       if (p.trickAnim) p.trickAnim.u = u;
       // The ball rolls on with the player until a foot takes it.
       if (!tr.started) {
@@ -415,25 +413,6 @@ export class PlayerController {
         ball.lastTouch = p;
       }
     }
-    // Clip-animated moves: the ball is worked along a scripted line until it is played.
-    const [h0, h1, holdFn] = def.hold ?? [2, 2, null];
-    if (!def.ik && !tr.impulsed && !(tr.fail && tr.resolved) && u >= h0 && u <= h1 && !ball.heldBy) {
-      // The ball is worked with separate touches of the sole / instep: every
-      // TRICK_TOUCH seconds it is played to where the move needs it next, and
-      // rolls freely in between.
-      tr.holdT = (tr.holdT ?? 0) - dt;
-      if (tr.holdT <= 0) {
-        tr.holdT = TRICK_TOUCH;
-        const local = holdFn(Math.min(h1, u + TRICK_TOUCH / def.dur));
-        _dir.copy(p.position).addScaledVector(p.velocity, TRICK_TOUCH).addScaledVector(tr.f, local.f).addScaledVector(tr.e, local.e).sub(ball.position);
-        _dir.y = 0;
-        _vel.copy(_dir).multiplyScalar(1 / TRICK_TOUCH);
-        if (_vel.length() > 9) _vel.setLength(9);
-        _vel.y = Math.min(ball.velocity.y, 0.3);
-        ball.kick(_vel, null, p, time);
-      }
-    }
-
     // Key moment: success or failure is decided, the defender bites.
     if (!tr.resolved && u >= def.key) {
       tr.resolved = true;
@@ -608,8 +587,11 @@ export class PlayerController {
     _vel.copy(ball.velocity).sub(p.velocity);
     _vel.y = 0;
     const relSpeed = _vel.length();
-    const controllable =
-      dist < DRIBBLE.controlRadius && height < DRIBBLE.controlMaxHeight && relSpeed < DRIBBLE.controlMaxRelSpeed;
+    // A pass played to this player can be taken firmer than a ball that is merely intercepted.
+    const pt = this.match.passTarget;
+    const intended = pt && pt.ctrl === this && time - pt.time < 2.5;
+    const maxRel = intended ? DRIBBLE.receiveMaxRelSpeed : DRIBBLE.controlMaxRelSpeed;
+    const controllable = dist < DRIBBLE.controlRadius && height < DRIBBLE.controlMaxHeight && relSpeed < maxRel;
 
     if (!this.possession) {
       // A wrong-footed defender cannot react to the ball until they recover.
@@ -620,7 +602,7 @@ export class PlayerController {
         this.match.setOwner(this);
         this.touchCooldown = 0;
         ball.lastTouch = p;
-        const cushion = Math.min(1, relSpeed / DRIBBLE.controlMaxRelSpeed);
+        const cushion = Math.min(1, relSpeed / maxRel);
         this.firstTouch(cushion, time);
         // A hard ball taken standing: the body gives with it.
         if (relSpeed > 5 && p.speed < 3 && !this.busy) p.anim.play('Receive', { fadeIn: 0.05, fadeOut: 0.15 });
@@ -761,6 +743,11 @@ export class PlayerController {
     // it drops off the boot instead of sticking to it.
     const keep = 0.3 + 0.25 * (1 - cushion);
     _vel.copy(ball.velocity).multiplyScalar(keep);
+    // However hard it came in, a controlled ball drops within a stride or two.
+    const yv = _vel.y;
+    _vel.y = 0;
+    if (_vel.length() > 2.6) _vel.setLength(2.6);
+    _vel.y = yv;
     _vel.addScaledVector(p.velocity, 0.7);
     _vel.y = Math.min(_vel.y, 0.4);
     ball.kick(_vel, null, p, time);

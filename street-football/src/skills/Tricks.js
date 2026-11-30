@@ -7,7 +7,6 @@ import * as THREE from 'three';
  *   dur       seconds
  *   speed     forward speed during the trick (m/s), or fn(u, entrySpeed)
  *   lateral   sideways travel speed along e (m/s)
- *   hold      [uFrom, uTo, (u) => ({ f, e })]: the ball is driven to this local point
  *   impulse   { u, dir: fn(ctx) → { angleToE (deg), speed, vy } }: the ball is played
  *   turn      [uFrom, uTo, degrees toward e]: heading change
  *   spin      full-body visual spin (radians, toward e) over [0.1, 0.9]
@@ -24,7 +23,7 @@ import * as THREE from 'three';
  */
 export const TRICKS = {
   stepover: {
-    label: 'STEPOVER', points: 100, clip: 'Trick_Stepover', dur: 0.7, speed: 0.9, risk: 0.06, maxSpeed: 6, fool: 0.75, key: 0.3,
+    label: 'STEPOVER', points: 100, dur: 0.7, speed: 0.9, risk: 0.06, maxSpeed: 6, fool: 0.75, key: 0.3,
     impulse: { u: 0.88, angle: 35, speed: 3.4 },
     turn: [0.7, 1, 35],
     // The far foot swings over the front of the rolling ball to sell the other way and plants wide;
@@ -38,7 +37,7 @@ export const TRICKS = {
     },
   },
   feint: {
-    label: 'BODY FEINT', points: 100, clip: 'Trick_Feint', dur: 0.5, speed: 2.3, risk: 0.08, maxSpeed: 6.5, fool: 0.7, key: 0.4,
+    label: 'BODY FEINT', points: 100, dur: 0.5, speed: 2.3, risk: 0.08, maxSpeed: 6.5, fool: 0.7, key: 0.4,
     impulse: { u: 0.58, angle: 55, speed: 4.3 },
     turn: [0.5, 0.9, 55],
     // A big step and a dropped shoulder the wrong way, then pushed off that foot and away.
@@ -52,7 +51,7 @@ export const TRICKS = {
     },
   },
   ballroll: {
-    label: 'BALL ROLL', points: 150, clip: 'Trick_BallRoll', dur: 0.65, speed: 0, lateral: 1.4, risk: 0.07, maxSpeed: 2.5, fool: 0.55, key: 0.5,
+    label: 'BALL ROLL', points: 150, dur: 0.65, speed: 0, lateral: 1.4, risk: 0.07, maxSpeed: 2.5, fool: 0.55, key: 0.5,
     impulse: { u: 0.9, angle: 10, speed: 2.6 },
     // Sole of the far foot on top of the ball, rolled across the body.
     ik: {
@@ -64,7 +63,7 @@ export const TRICKS = {
     },
   },
   cut: {
-    label: 'QUICK CUT', points: 150, clip: 'Trick_Cut', dur: 0.38, speed: (u, v) => Math.max(2, v * 0.8), risk: 0.1, maxSpeed: 7.5, fool: 0.5, key: 0.3,
+    label: 'QUICK CUT', points: 150, dur: 0.38, speed: (u, v) => Math.max(2, v * 0.8), risk: 0.1, maxSpeed: 7.5, fool: 0.5, key: 0.3,
     impulse: { u: 0.32, angle: 75, speed: (v) => Math.max(3.6, v * 0.9 + 1) },
     turn: [0.2, 0.65, 75],
     // Hard plant, then the inside of the far foot chops the ball across.
@@ -78,7 +77,7 @@ export const TRICKS = {
     },
   },
   roulette: {
-    label: 'ROULETTE', points: 250, clip: 'Trick_Roulette', dur: 0.8, speed: 0.4, lateral: 2.1, risk: 0.12, maxSpeed: 5, fool: 0.8, key: 0.5,
+    label: 'ROULETTE', points: 250, dur: 0.8, speed: 0.4, lateral: 2.1, risk: 0.12, maxSpeed: 5, fool: 0.8, key: 0.5,
     spin: Math.PI * 2,
     impulse: { u: 0.92, angle: 45, speed: 3.6 },
     turn: [0.85, 1, 45],
@@ -92,20 +91,33 @@ export const TRICKS = {
     },
   },
   heel: {
-    label: 'HEEL FLICK', points: 300, clip: 'Trick_Heel', dur: 0.62, speed: 0.6, risk: 0.13, maxSpeed: 5.5, fool: 0.75, key: 0.43,
-    hold: [0, 0.42, () => ({ f: 0.42, e: 0 })],
+    label: 'HEEL FLICK', points: 300, dur: 0.62, speed: 0.6, risk: 0.13, maxSpeed: 5.5, fool: 0.75, key: 0.43,
     impulse: { u: 0.44, angle: 180, speed: 4.2, vy: 0.8 },
     turn: [0.5, 1, 180],
+    // Plant beside the ball, step the far foot over it, then strike back through it with the heel.
+    ik: {
+      in: [[0.04, 'hold'], [0.18, 'ball', -0.2, 0.02, 0, 0.06], [0.7, 'hold'], [0.96, 'body', -0.12, 0.1, 0]],
+      out: [[0.08, 'hold'], [0.26, 'ball', 0.02, 0.2, 0.2, 0.04], [0.36, 'ball', 0.02, 0.17, 0.07], [0.48, 'ball', 0.02, -0.3, 0.12], [0.64, 'body', 0.16, -0.1, 0], [1, 'hold']],
+      lean: [[0.3, -8]],
+      pitch: [[0.3, 10], [0.45, 4]],
+      twist: [[0.5, 15]],
+    },
   },
   rainbow: {
-    label: 'RAINBOW FLICK', points: 400, clip: 'Trick_Rainbow', dur: 0.75, speed: 3, risk: 0.2, maxSpeed: 7.5, fool: 1.0, key: 0.43,
-    hold: [0, 0.42, () => ({ f: 0.22, e: 0 })],
+    label: 'RAINBOW FLICK', points: 400, dur: 0.75, speed: 3, risk: 0.2, maxSpeed: 7.5, fool: 1.0, key: 0.43,
     impulse: { u: 0.43, angle: 0, speed: (v) => v * 0.5 + 3.3, vy: 5.6 },
+    // Front foot plants just ahead of the ball, the back toe rolls it up onto that heel, the heel kicks up and flicks it over.
+    ik: {
+      in: [[0.05, 'hold'], [0.2, 'ball', -0.1, 0.16, 0, 0.06], [0.34, 'hold'], [0.46, 'body', -0.08, 0.0, 0.42, 0], [0.66, 'body', -0.1, 0.3, 0, 0.1], [1, 'hold']],
+      out: [[0.08, 'hold'], [0.26, 'ball', 0.04, -0.14, 0.04, 0.06], [0.4, 'ball', 0, -0.06, 0.14], [0.55, 'body', 0.12, 0.35, 0, 0.1], [0.75, 'hold'], [0.97, 'body', 0.12, 0.2, 0]],
+      pitch: [[0.45, 14]],
+      dip: [[0.4, 0.05]],
+    },
     ghostVictim: 1.1,
     pending: 2.4,
   },
   nutmeg: {
-    label: 'NUTMEG', points: 500, clip: 'Trick_Nutmeg', dur: 0.4, speed: 2.6, risk: 0.16, maxSpeed: 7, fool: 1.3, key: 0.35,
+    label: 'NUTMEG', points: 500, dur: 0.4, speed: 2.6, risk: 0.16, maxSpeed: 7, fool: 1.3, key: 0.35,
     impulse: { u: 0.35, angle: 0, speed: 4.4, vy: 0.05 },
     // A quick toe-poke through the gap.
     ik: {
@@ -118,7 +130,7 @@ export const TRICKS = {
   },
   // Second skill button (R).
   elastico: {
-    label: 'ELASTICO', points: 300, clip: 'Trick_Elastico', dur: 0.6, speed: 1.1, risk: 0.13, maxSpeed: 6, fool: 0.95, key: 0.5,
+    label: 'ELASTICO', points: 300, dur: 0.6, speed: 1.1, risk: 0.13, maxSpeed: 6, fool: 0.95, key: 0.5,
     // Pushed out to the far side with the outside of the boot, snapped back across with the inside.
     impulse: { u: 0.64, angle: 60, speed: 4.6 },
     turn: [0.55, 0.95, 60],
@@ -140,14 +152,20 @@ export const TRICKS = {
     },
   },
   sombrero: {
-    label: 'SOMBRERO', points: 450, clip: 'Trick_Sombrero', dur: 0.6, speed: 2.4, risk: 0.18, maxSpeed: 6, fool: 1.0, key: 0.4,
-    hold: [0, 0.38, () => ({ f: 0.4, e: 0 })],
+    label: 'SOMBRERO', points: 450, dur: 0.6, speed: 2.4, risk: 0.18, maxSpeed: 6, fool: 1.0, key: 0.4,
     impulse: { u: 0.4, angle: 0, speed: (v) => v * 0.35 + 3.3, vy: 5.3 },
+    // Plant beside the ball, slide the toe under it and lift through: the leg follows the ball up.
+    ik: {
+      in: [[0.05, 'hold'], [0.22, 'ball', -0.18, -0.02, 0, 0.06], [0.62, 'hold'], [0.92, 'body', -0.12, 0.3, 0]],
+      out: [[0.06, 'hold'], [0.24, 'ball', 0.02, -0.16, 0.02, 0.05], [0.36, 'ball', 0, -0.04, 0], [0.48, 'body', 0.08, 0.55, 0.38], [0.72, 'body', 0.12, 0.45, 0], [1, 'hold']],
+      pitch: [[0.25, 6], [0.45, -10]],
+      dip: [[0.3, 0.05]],
+    },
     ghostVictim: 1.1,
     pending: 2.4,
   },
   dragback: {
-    label: 'DRAG BACK', points: 200, clip: 'Trick_DragBack', dur: 0.6, speed: 0.3, risk: 0.07, maxSpeed: 5, fool: 0.75, key: 0.45,
+    label: 'DRAG BACK', points: 200, dur: 0.6, speed: 0.3, risk: 0.07, maxSpeed: 5, fool: 0.75, key: 0.45,
     // Sole on the ball, rolled back under the body, then away on the turn.
     impulse: { u: 0.62, angle: 140, speed: 3.8 },
     turn: [0.4, 0.95, 140],
@@ -159,10 +177,18 @@ export const TRICKS = {
     },
   },
   fakeshot: {
-    label: 'FAKE SHOT', points: 200, clip: 'Trick_FakeShot', dur: 0.62, speed: 0.6, risk: 0.07, maxSpeed: 6, fool: 0.9, key: 0.46,
-    hold: [0, 0.46, () => ({ f: 0.45, e: 0 })],
+    label: 'FAKE SHOT', points: 200, dur: 0.62, speed: 0.6, risk: 0.07, maxSpeed: 6, fool: 0.9, key: 0.46,
     impulse: { u: 0.48, angle: 80, speed: 3.1 },
     turn: [0.5, 0.95, 70],
+    // Full backswing as if to shoot, the boot checks over the ball, drops beside it and the inside pushes it across.
+    ik: {
+      out: [[0.06, 'hold'], [0.2, 'ball', 0.2, -0.04, 0, 0.06], [0.62, 'hold'], [0.95, 'body', 0.12, 0.15, 0]],
+      in: [[0.04, 'hold'], [0.24, 'body', -0.12, -0.42, 0.34, 0], [0.38, 'ball', -0.04, -0.02, 0.2, 0], [0.44, 'ball', -0.14, -0.02, 0.05], [0.54, 'ball', 0.02, 0.06, 0.06], [0.85, 'body', -0.14, 0.25, 0]],
+      lean: [[0.24, 10], [0.5, 14]],
+      twist: [[0.24, -15], [0.5, 18]],
+      pitch: [[0.24, -6], [0.4, 10]],
+      dip: [[0.4, 0.05]],
+    },
   },
 };
 

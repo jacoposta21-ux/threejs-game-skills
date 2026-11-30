@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AI, COURT, FORMATION } from '../config.js';
+import { AI, COURT, FORMATION, PLAYER } from '../config.js';
 
 const _t = new THREE.Vector3();
 const _d = new THREE.Vector3();
@@ -192,9 +192,27 @@ export class TeamAI {
       case 'carry':
         return this.carry(c, out, time);
       case 'receive': {
+        // Meet the pass: the earliest point on its line this player can reach first
+        // (the ball loses ~25% of its pace per second on the ground).
         const v = m.ball.velocity;
-        target = _t.set(ball.x + v.x * 0.3, 0, ball.z + v.z * 0.3);
-        sprintBeyond = 2.5;
+        const run = PLAYER.sprintSpeed * 0.85;
+        let tx = ball.x + v.x * 0.3;
+        let tz = ball.z + v.z * 0.3;
+        for (let tt = 0.1; tt <= 1.6; tt += 0.1) {
+          const travel = (1 - Math.exp(-0.29 * tt)) / 0.29;
+          const bx = ball.x + v.x * travel;
+          const bz = ball.z + v.z * travel;
+          if (Math.hypot(bx - pos.x, bz - pos.z) - 0.5 <= run * tt) {
+            tx = bx;
+            tz = bz;
+            break;
+          }
+        }
+        target = _t.set(
+          THREE.MathUtils.clamp(tx, -COURT.halfLength + 0.5, COURT.halfLength - 0.5), 0,
+          THREE.MathUtils.clamp(tz, -COURT.halfWidth + 0.5, COURT.halfWidth - 0.5),
+        );
+        sprintBeyond = 1.2;
         break;
       }
       case 'chase': {

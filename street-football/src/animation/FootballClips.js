@@ -542,7 +542,6 @@ export function authorFootballClips(lib) {
     ])),
   );
 
-  clips.push(...authorTrickClips(tracks));
   return clips;
 }
 
@@ -559,67 +558,3 @@ function mirrorPose(pose) {
   return out;
 }
 
-/** Freestyle trick clips ("_R" exits to the player's right, "_L" mirrored). */
-function authorTrickClips(tracks) {
-  const B = BONES;
-  const arms = (l, r, pl = 0, pr = 0) => ({ [B.upperArmL]: [['roll', l], ['pitch', pl]], [B.upperArmR]: [['roll', -r], ['pitch', pr]] });
-  const defs = {
-    // Step over the ball, strike it backward with the heel.
-    Trick_Heel: {
-      dur: 0.55,
-      plant: 'L',
-      keys: [
-        [0, {}],
-        [0.14, { [B.thighR]: [['pitch', -28]], [B.shinR]: [['pitch', 38]], [B.spine1]: [['pitch', 6]], ...arms(35, 30) }],
-        [0.27, { [B.thighR]: [['pitch', 26]], [B.shinR]: [['pitch', 26]], [B.footR]: [['pitch', -12]], [B.spine1]: [['pitch', 14]], ...arms(45, 40, 0, -20) }],
-        [0.4, { [B.thighR]: [['pitch', 12]], [B.shinR]: [['pitch', 40]], ...arms(35, 35) }],
-        [0.55, {}],
-      ],
-    },
-    // Rainbow: trap the ball between heel and toe, flick it up over the head.
-    Trick_Rainbow: {
-      dur: 0.75,
-      plant: 'R',
-      keys: [
-        [0, {}],
-        [0.16, { [B.thighL]: [['pitch', 18]], [B.shinL]: [['pitch', 95]], [B.footL]: [['pitch', 28]], [B.thighR]: [['pitch', -12]], [B.shinR]: [['pitch', 18]], ...arms(45, 45) }],
-        [0.32, { [B.thighL]: [['pitch', 38]], [B.shinL]: [['pitch', 120]], [B.footL]: [['pitch', 40]], [B.spine1]: [['pitch', 10]], ...arms(70, 70, -10, -10) }],
-        [0.5, { [B.thighL]: [['pitch', 10]], [B.shinL]: [['pitch', 45]], [B.spine1]: [['pitch', 4]], ...arms(55, 55) }],
-        [0.75, {}],
-      ],
-    },
-    // Sombrero: the toe gets under the ball and scoops it up over the defender.
-    Trick_Sombrero: {
-      dur: 0.6,
-      plant: 'L',
-      keys: [
-        [0, {}],
-        [0.12, { [B.thighR]: [['pitch', 6]], [B.shinR]: [['pitch', 60]], [B.footR]: [['pitch', -25]], [B.spine1]: [['pitch', 10]], ...arms(35, 35) }],
-        [0.24, { [B.thighR]: [['pitch', -75]], [B.shinR]: [['pitch', 30]], [B.footR]: [['pitch', -35]], [B.spine1]: [['pitch', -12]], [B.neck]: [['pitch', -14]], ...arms(65, 65, 25, 25) }],
-        [0.4, { [B.thighR]: [['pitch', -30]], [B.shinR]: [['pitch', 35]], [B.spine1]: [['pitch', -8]], [B.neck]: [['pitch', -18]], ...arms(50, 50) }],
-        [0.6, {}],
-      ],
-    },
-    // Full shooting backswing, then the leg checks over the ball and drags it across.
-    Trick_FakeShot: {
-      dur: 0.62,
-      plant: 'L',
-      keys: [
-        [0, {}],
-        [0.14, { [B.thighR]: [['pitch', 38]], [B.shinR]: [['pitch', 92]], [B.footR]: [['pitch', 25]], [B.spine1]: [['pitch', -6], ['yaw', -14]], ...arms(52, 30, -25, 30) }],
-        [0.3, { [B.thighR]: [['pitch', -18], ['yaw', 20]], [B.shinR]: [['pitch', 38]], [B.footR]: [['yaw', 25]], [B.spine1]: [['pitch', 8], ['yaw', 6]], ...arms(55, 35) }],
-        [0.44, { [B.thighR]: [['pitch', -8], ['roll', -14]], [B.shinR]: [['pitch', 24]], [B.spine1]: [['roll', 8]], ...arms(40, 35) }],
-        [0.62, {}],
-      ],
-    },
-  };
-  const out = [];
-  for (const [name, def] of Object.entries(defs)) {
-    for (const side of ['R', 'L']) {
-      const keys = def.keys.map(([t, pose]) => ({ t, pose: side === 'R' ? pose : mirrorPose(pose) }));
-      const plant = def.plant === 'both' || !def.plant ? def.plant : side === 'R' ? def.plant : def.plant === 'L' ? 'R' : 'L';
-      out.push(new THREE.AnimationClip(`${name}_${side}`, def.dur, tracks(keys, { plant })));
-    }
-  }
-  return out;
-}

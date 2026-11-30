@@ -1,4 +1,4 @@
-# RUA 10 — Street Football (v1.9.1 — release candidate)
+# RUA 10 — Street Football (v1.10.0 — release candidate)
 
 A 3D arcade street-football game for the browser: Three.js rendering, Rapier physics, a loose physically simulated ball, skeletal animation, and a Brazilian street court. It is built for CrazyGames-style distribution: one static bundle that loads fast.
 
@@ -17,7 +17,7 @@ Production build, local preview and the CrazyGames upload:
 ```bash
 npm run build      # outputs dist/ (relative paths, deploy anywhere)
 npm run preview    # http://127.0.0.1:4188
-npm run package    # build + checks + release/rua10-crazygames-v1.9.1.zip
+npm run package    # build + checks + release/rua10-crazygames-v1.10.0.zip
 ```
 
 Single self-contained HTML (double-click to play from disk, works offline; about 7.6 MB, physics WASM and models inlined):
@@ -97,6 +97,17 @@ Control follows the ball automatically: when a teammate wins it or receives your
   - On top: a stinger wipe in and out, a white flash on each cut, the scorer's name and number, and a "press any key to skip" hint.
   - Film look: grade, grain and a heavier vignette.
   - The ball trail now draws on the shot.
+
+## v1.10.0 — feel of play
+
+- **All twelve skill moves are foot-driven.** The last four that still played canned clips — heel flick, rainbow flick, sombrero and fake shot — now use the same foot-placement IK as the others:
+  - **Heel flick:** the far boot steps over the ball and strikes back through it with the heel.
+  - **Rainbow:** the front foot plants just ahead of the ball, the back toe rolls it up and the heel kicks it over.
+  - **Sombrero:** the toe slides under the ball and the leg follows it up.
+  - **Fake shot:** a full backswing, then the boot checks over the ball and the inside pushes it across.
+
+  The old trick clips are removed.
+- **Receiving passes.** A player a pass is played to can now kill a driven ball with the first touch, at up to 14 m/s relative speed (other balls: 7.5). Before, a firm pass had to slow down before anyone could take it. The ball drops within a stride, and the AI receiver meets the pass on its line instead of waiting. A measurement of normal-difficulty AI-vs-AI matches showed that most "loose ball" time is the ball travelling (passes and shots in flight); a dead ball with nobody near was about 1%. Passes in flight went from 16% of play to 11–13%.
 
 ## v1.9.1 — shot target
 

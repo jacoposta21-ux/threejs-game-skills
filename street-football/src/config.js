@@ -54,6 +54,8 @@ export const DRIBBLE = {
   controlRadius: 0.95,
   controlMaxHeight: 0.42,
   controlMaxRelSpeed: 7.5,
+  // An intended receiver kills a driven pass with the first touch.
+  receiveMaxRelSpeed: 14,
   baseLead: 0.5,
   leadPerSpeed: 0.11,
   minTouchInterval: 0.2,
