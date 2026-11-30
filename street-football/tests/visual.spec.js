@@ -225,3 +225,30 @@ test('touch: floating stick, sprint at the rim, buttons follow the play', async 
   });
   expect(await visible()).toEqual(['TACKLE', 'SWITCH']);
 });
+
+test('a target on the goal shows where a charged shot will go', async ({ page }) => {
+  await page.goto('/?qa=1');
+  await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__?.phase === 'lobby', null, { timeout: 90_000 });
+  const r = await page.evaluate(() => {
+    const g = window.__RUA10__;
+    const h = window.__THREE_GAME_TEST_HOOKS__;
+    h.setPausedForScreenshot(true);
+    g.human.p.teleport(-8, 0, -Math.PI / 2);
+    g.ball.placeAt(-8.5, 0.11, 0);
+    h.simulate(0.2, {});
+    h.simulate(1 / 30, { shootPressed: true, shootHeld: true });
+    h.simulate(0.3, { shootHeld: true });
+    g.updateAimMarker(1 / 60);
+    const m = g.aimMarker.group;
+    const seen = { visible: m.visible, x: +m.position.x.toFixed(2), y: +m.position.y.toFixed(2), z: +m.position.z.toFixed(2) };
+    h.simulate(1 / 30, { shootHeld: false, shootReleased: true });
+    g.updateAimMarker(1 / 60);
+    seen.afterRelease = m.visible;
+    return seen;
+  });
+  expect(r.visible).toBe(true);
+  expect(r.x).toBeLessThan(-14.9);
+  expect(Math.abs(r.z)).toBeLessThan(1.6);
+  expect(r.y).toBeGreaterThan(0.2);
+  expect(r.afterRelease).toBe(false);
+});

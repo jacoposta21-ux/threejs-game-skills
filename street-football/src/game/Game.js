@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BALL, CAMERA, COURT, FORMATION, GAMEBREAKER, MATCH, QUALITY, ROSTERS, TEAMS } from '../config.js';
+import { BALL, CAMERA, COURT, FORMATION, GAMEBREAKER, KICK, MATCH, QUALITY, ROSTERS, TEAMS } from '../config.js';
 import { TeamAI } from '../ai/TeamAI.js';
 import { MatchState } from './MatchState.js';
 import { Indicators } from '../systems/Indicators.js';
@@ -162,6 +162,7 @@ export class Game {
       this.settings,
     );
     this.hints = new Hints(this.progress);
+    this.aimMarker = this.buildAimMarker();
     this.wireFeedback();
     this.wireMeta();
     this.wireDom();
@@ -320,6 +321,58 @@ export class Game {
   best() {
     const b = this.loadJson(BEST_KEY);
     return b.goals != null ? b : null;
+  }
+
+  // ------------------------------------------------------------- aim marker
+
+  /** A target on the goal mouth while a shot is being charged: where it will go and how high. */
+  buildAimMarker() {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: '#f6c915', transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 32), mat);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16), mat);
+    const ticks = [0, 1, 2, 3].map((i) => {
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.16), mat);
+      const a = (i * Math.PI) / 2;
+      t.position.set(Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0);
+      t.rotation.z = a + Math.PI / 2;
+      return t;
+    });
+    group.add(ring, dot, ...ticks);
+    group.renderOrder = 6;
+    group.traverse((o) => { o.renderOrder = 6; });
+    group.visible = false;
+    this.scene.add(group);
+    return { group, mat };
+  }
+
+  updateAimMarker(dt) {
+    const m = this.aimMarker;
+    const hk = this.human;
+    const charging = hk && hk.charge.active && ['playing', 'lobby'].includes(this.phase) && !this.paused;
+    if (!charging) {
+      m.group.visible = false;
+      return;
+    }
+    const goalLine = hk.attackSign * COURT.halfLength;
+    const dist = Math.abs(goalLine - hk.p.position.x);
+    if (dist > 22) {
+      m.group.visible = false;
+      return;
+    }
+    const z = THREE.MathUtils.clamp(hk.aimFor(), -COURT.goalHalfWidth + 0.15, COURT.goalHalfWidth - 0.15);
+    // Height from power, as the strike computes it (without the random spread).
+    const power = THREE.MathUtils.clamp(hk.charge.t / KICK.chargeTime, 0.18, 1);
+    const y = THREE.MathUtils.clamp(0.18 + power * power * 1.55, 0.25, COURT.goalHeight - 0.15);
+    const target = new THREE.Vector3(goalLine + hk.attackSign * 0.05, y, z);
+    if (!m.group.visible) m.group.position.copy(target);
+    m.group.position.lerp(target, 1 - Math.exp(-dt * 14));
+    m.group.lookAt(this.camera.position);
+    const pulse = 1 + Math.sin(this.time * 14) * 0.06;
+    // Readable from the match camera: about the size of the ball's path plus margin.
+    m.group.scale.setScalar(1.7 * pulse * (power > 0.85 ? 1.15 : 1));
+    m.mat.color.set(power > 0.85 ? '#ff5a1f' : '#f6c915');
+    m.group.visible = true;
   }
 
   // ------------------------------------------------------------- meta (levels, daily, hints)
@@ -1574,6 +1627,7 @@ export class Game {
     this.indicators.update(dt, this.human, showTarget, ['playing', 'countdown', 'kickoff'].includes(this.phase));
 
     this.hud.update(dt, this.hudState());
+    this.updateAimMarker(dt);
     this.updateTouchContext();
     if (!this.autoplay && !this.pausedForScreenshot) this.hints.update(dt, this.hintState(dt), this.touchUi);
     if (!this.pausedForScreenshot) this.watchPerformance(dt);

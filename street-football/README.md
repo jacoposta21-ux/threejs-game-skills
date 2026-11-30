@@ -1,4 +1,4 @@
-# RUA 10 — Street Football (v1.9.0 — release candidate)
+# RUA 10 — Street Football (v1.9.1 — release candidate)
 
 A 3D arcade street-football game for the browser: Three.js rendering, Rapier physics, a loose physically simulated ball, skeletal animation, and a Brazilian street court. It is built for CrazyGames-style distribution: one static bundle that loads fast.
 
@@ -17,7 +17,7 @@ Production build, local preview and the CrazyGames upload:
 ```bash
 npm run build      # outputs dist/ (relative paths, deploy anywhere)
 npm run preview    # http://127.0.0.1:4188
-npm run package    # build + checks + release/rua10-crazygames-v1.9.0.zip
+npm run package    # build + checks + release/rua10-crazygames-v1.9.1.zip
 ```
 
 Single self-contained HTML (double-click to play from disk, works offline; about 7.6 MB, physics WASM and models inlined):
@@ -97,6 +97,11 @@ Control follows the ball automatically: when a teammate wins it or receives your
   - On top: a stinger wipe in and out, a white flash on each cut, the scorer's name and number, and a "press any key to skip" hint.
   - Film look: grade, grain and a heavier vignette.
   - The ball trail now draws on the shot.
+
+## v1.9.1 — shot target
+
+- **Aim marker.** While a shot is charged within 22 m of goal, a target on the goal mouth shows where it will go across the goal (from the sideways stick or W/S) and how high (from the power). It turns orange at full power and works on keyboard and touch.
+- **Touch aim assist: tried and dropped.** A version that sent shots without sideways input toward the corner away from the keeper was measured over 30 shots against an active keeper. It scored 13 at best, against 14 for the existing aim, and missed more when aimed closer to the post. The keeper stops about half the shots either way, many with his body. It is not in the game.
 
 ## v1.9.0 — first minutes and coming back
 

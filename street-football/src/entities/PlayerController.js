@@ -899,10 +899,7 @@ export class PlayerController {
       return out.copy(aimSource).setY(0).normalize();
     }
     const goalX = this.attackSign * (COURT.halfLength + 0.2);
-    let aimZ;
-    if (opts.aimZ != null) aimZ = opts.aimZ;
-    else if (this.hasInput) aimZ = THREE.MathUtils.clamp(this.moveDir.z * 1.6, -1, 1) * COURT.goalHalfWidth * 0.82;
-    else aimZ = THREE.MathUtils.clamp(-p.position.z * 0.12, -0.6, 0.6);
+    const aimZ = opts.aimZ != null ? opts.aimZ : this.aimFor();
     out.set(goalX - this.ball.position.x, 0, aimZ - this.ball.position.z);
     this.aimZ = aimZ;
     const toGoal = out.clone().normalize();
@@ -911,6 +908,16 @@ export class PlayerController {
       return out.copy(aimSource).setY(0).normalize();
     }
     return toGoal;
+  }
+
+  /**
+   * Where across the goal mouth a shot would go now (z): sideways stick / keys steer toward a post.
+   * (A corner-seeking assist for touch was measured and dropped: it scored no more than this, and missed more.)
+   */
+  aimFor() {
+    const GW = COURT.goalHalfWidth;
+    if (this.hasInput) return THREE.MathUtils.clamp(this.moveDir.z * 1.6, -1, 1) * GW * 0.82;
+    return THREE.MathUtils.clamp(-this.p.position.z * 0.12, -0.6, 0.6);
   }
 
   updateKick(dt, time) {
