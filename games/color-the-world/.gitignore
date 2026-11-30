@@ -1,0 +1,7 @@
+node_modules/
+dist/
+test-results/
+artifacts/canvas-inspection/
+artifacts/tmp/
+*.log
+.DS_Store
