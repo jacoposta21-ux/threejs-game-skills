@@ -78,6 +78,25 @@ Touch controls switch on by themselves on a touch screen (a coarse pointer). `?t
 
 The HUD regroups around the thumbs: objective, Faith/Chaos, followers and the riding panel stack top-left; minimap top-right; the hotbar sits between the thumbs (above them when the phone is upright). Phones held upright get a wider field of view. Phones start on the Low graphics preset and tablets on Medium.
 
+## Full Launch update (CrazyGames feedback)
+
+- **Straight into the game:** a new player (no save) skips the main menu and starts playing as soon as loading ends. Returning players get the menu (Continue / New game). `?menu=1` always shows the menu (tests and trailers use it).
+- **Guided first minutes** (`src/game/guide.js`, `flags.tut`), shown as "GETTING STARTED 1/3–3/3" on the objective card:
+  1. Walk to the family workshop (about 10 m away). This reveals Divine Push.
+  2. Use Divine Push once.
+  3. Talk to Mary and accept The Wedding Wine.
+
+  The mission then teaches the reveal loop: get Water to Wine at the Town Well, then use it on the wedding jars.
+- **How to use a gift:** when a gift is revealed, a how-to card appears inside the objective card. Its slot pulses until the gift is used. Mission steps that need a miracle show the same how-to as a hint. The wording differs for keyboard and touch.
+- **"You don't have that gift yet":** when a mission needs a miracle the player hasn't received, the objective says so and names the place that reveals it. The gold waypoint and the map marker lead there instead of to a spot where nothing can be done yet. Accepting such a mission also shows a toast.
+- **Gold waypoint** in the world for the current objective. At the screen edge it becomes an arrow, and it shows the distance in metres.
+- **Readable HUD on every screen:**
+  - Objective, how-to card, Faith/Chaos, followers, riding panel and toasts form one column in the top-left corner.
+  - Small windows (under 1000×620) switch to the compact HUD that phones use.
+  - No text is smaller than 12 px.
+  - `npm run test:layout` checks overlaps, off-screen elements and text size on 7 desktop and 6 touch sizes.
+- **Ads:** a midgame ad can play at the break after a mission is completed, besides the earlier break points. It is subject to the same 3-minute rule and goes through the SDK only. When an ad errors (AdBlock) or the SDK script is blocked, play continues (`npm run test:adblock`).
+
 ## What Phase 7 adds — polish, music and the host platform
 
 - **Platform layer** (`src/platform/Platform.js`): the game talks to one `platform` object, which talks to the host.

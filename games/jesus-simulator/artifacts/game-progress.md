@@ -168,3 +168,22 @@ Player **explores** to **discover the 7 landmarks of Nazareth**; the minimap and
   - Wider FOV on upright screens; phones default to Low quality and tablets to Medium.
 - **Evidence:** `tests/mobile.mjs` (`npm run test:mobile`) uses real CDP touch events on a phone held sideways (844×390) and upright (390×844), a tablet (1024×768) and desktop. Results in `artifacts/mobile/results.json`.
 - **Not verified:** real phones (frame rate on a real mobile GPU, iOS Safari specifics such as the address bar and notch).
+
+
+## Full Launch update (CrazyGames feedback, after the mobile pass)
+- **Feedback addressed:**
+  - Land directly in gameplay.
+  - A clearer first mission for new players.
+  - Explain how to use a gift at the place that reveals it.
+  - Say when a needed gift is still locked.
+  - UI readable and not overlapping at every screen size.
+  - Ads through the SDK.
+- **Done:** see README "Full Launch update".
+- **New suites:**
+  - `tests/onboarding.mjs`: no menu on first load, the 3-step tutorial with real keys, the "needs a gift" guidance and the map marker, the how-to hint, the returning-player menu.
+  - `tests/layout.mjs`: 13 screen sizes, on foot and riding, plus menus and the pause menu.
+  - `tests/adblock.mjs`: ads erroring, the SDK blocked, and the ad after a mission.
+- All test scripts now open `?menu=1`.
+- **Not verified:**
+  - The real CrazyGames SDK and QA tool. The docs could not be opened from this environment.
+  - Real phones.
