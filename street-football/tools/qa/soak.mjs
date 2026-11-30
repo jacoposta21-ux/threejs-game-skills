@@ -46,7 +46,8 @@ for (const run of runs) {
       let lastBall = g.ball.position.clone();
       const trickFor = new Map();
       const cap = run.mode === 'firstTo5' ? 600 : 260;
-      while (g.phase !== 'fulltime' && t < cap) {
+      // Each goal adds a celebration and (unless skipped) a replay.
+      while (g.phase !== 'fulltime' && t < cap + (g.score.home + g.score.away) * 14) {
         h.simulate(0.25, {});
         t += 0.25;
         if (g.human) g.human.isHuman = false;
@@ -66,7 +67,8 @@ for (const run of runs) {
             if (Math.abs(c.p.pitch) > 0.01 && !c.kick && !(c.fallTime > 0)) note('pitchStuck', `${c.p.name} ${c.p.pitch.toFixed(2)}`);
             if (c.p.lift > 0.01 && !c.kick) note('liftStuck', `${c.p.name} ${c.p.lift.toFixed(2)}`);
             if (c.p.trickAnim && !c.trick) note('trickAnimStuck', c.p.name);
-            if (c.frozen) note('frozenInPlay', c.p.name);
+            // Kick-off releases players on the next step: only a freeze that lasts is a fault.
+            if (c.frozen) { if (c.wasFrozen) note('frozenInPlay', c.p.name); c.wasFrozen = true; } else c.wasFrozen = false;
           }
         }
         for (const [id, team] of Object.entries(g.match.teams)) {
