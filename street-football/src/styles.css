@@ -368,7 +368,25 @@ body {
   color: #4bff8a;
 }
 
-@media (max-width: 760px), (max-height: 480px) {
+/* Phones held sideways: keep the card beside the menu, just smaller. */
+@media (max-height: 480px) and (min-width: 761px) {
+  #meta-card {
+    width: min(300px, 38vw);
+    gap: 8px;
+  }
+  #meta-card .lvl,
+  #daily-card {
+    padding: 8px 12px;
+  }
+  #meta-card .lvl b {
+    font-size: 32px;
+  }
+  #daily-card p {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 760px) {
   #meta-card {
     position: static;
     width: min(92vw, 420px);
