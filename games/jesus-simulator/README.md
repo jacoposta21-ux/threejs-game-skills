@@ -100,7 +100,11 @@ The HUD regroups around the thumbs: objective, Faith/Chaos, followers and the ri
 ## What Phase 7 adds — polish, music and the host platform
 
 - **Platform layer** (`src/platform/Platform.js`): the game talks to one `platform` object, which talks to the host.
-  - **CrazyGames SDK v3** is loaded from the SDK's own URL **only** when the game is hosted on CrazyGames (a crazygames hostname or referrer), or when the URL has `?crazygames=1` (to test with the SDK's local mode). Otherwise a local platform is used where every call is a no-op. **There are no ads of any kind outside the host SDK, and nothing in the game imitates an ad.**
+  - **CrazyGames SDK v3:** loaded by a `<script>` in the `<head>` of `index.html`, before the game code, as the SDK docs ask. `await SDK.init()` runs during the loading screen.
+    - The game uses the SDK only when `SDK.environment` is `crazygames`, or `local` with `?crazygames=1` / `?useLocalSdk=true` (demo ads on localhost).
+    - In the `disabled` environment (any other host) or without the flag on localhost, a local platform is used where every call is a no-op.
+    - Checked against the real SDK 3.8.0 in its local environment by `npm run test:sdk-real`: init, events, data module, settings listener, demo midgame and rewarded ads.
+    - **There are no ads of any kind outside the host SDK, and nothing in the game imitates an ad.**
   - **Loading:** `loadingStart` when booting and `loadingStop` when the menu is ready.
   - **Gameplay:** `gameplayStart` only while actually playing; `gameplayStop` in the menu, pause, map, arrest card and during ads. State changes only, never repeated calls.
   - **Happy moments:** `happytime` on mission, chapter and circus-record completion.

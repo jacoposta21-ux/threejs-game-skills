@@ -20,7 +20,8 @@
     "test:mobile": "node tests/mobile.mjs http://127.0.0.1:4188/?menu=1 artifacts/mobile",
     "test:onboarding": "node tests/onboarding.mjs http://127.0.0.1:4188/ artifacts/onboarding",
     "test:layout": "node tests/layout.mjs http://127.0.0.1:4188/?menu=1 artifacts/layout",
-    "test:adblock": "node tests/adblock.mjs http://127.0.0.1:4188/?menu=1 artifacts/adblock"
+    "test:adblock": "node tests/adblock.mjs http://127.0.0.1:4188/?menu=1 artifacts/adblock",
+    "test:sdk-real": "node tests/sdk-real.mjs http://127.0.0.1:4188/ artifacts/sdk-real"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

@@ -1,33 +1,33 @@
 /**
- * Platform layer (Phase 7). The game talks to `platform` only; the platform
- * talks to the host. Two implementations:
+ * Platform layer. The game talks to `platform` only; the platform talks to
+ * the host. Two implementations:
  *
- *  - CrazyGamesPlatform: the official CrazyGames HTML5 SDK v3, loaded from the
- *    SDK's own script URL. Only used when the game is hosted on CrazyGames
- *    (crazygames.* hostname / referrer) or when the URL has `?crazygames=1`
- *    (for testing with the SDK's local mode).
+ *  - CrazyGamesPlatform: the official CrazyGames HTML5 SDK v3. index.html
+ *    loads the SDK script in <head>, before the game code (as the SDK docs
+ *    require); `await SDK.init()` runs during the loading screen. The SDK is
+ *    then used only when `SDK.environment` is 'crazygames', or 'local' when
+ *    the URL has `?crazygames=1` / `?useLocalSdk=true` (demo ads on
+ *    localhost). In the 'disabled' environment (any other host) every SDK
+ *    call would throw, so the local platform is used instead.
  *  - LocalPlatform: everything is a no-op; there are NO ads anywhere in the
  *    game outside the host SDK, and nothing pretends to be one.
  *
- * Every SDK call is feature-checked and wrapped: a missing or failing SDK can
- * never break the game. NOTE: this was written against SDK v3 as documented
- * at the time of writing; verify the method names against the current
- * CrazyGames docs and run their QA tool before submitting.
+ * Every SDK call is feature-checked and wrapped: a missing, blocked or failing
+ * SDK can never break the game. Verified against SDK 3.8.0 in its local
+ * environment (init, environment, loading/gameplay events, settings listener,
+ * data module, midgame and rewarded ads).
  */
 const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
 const LOAD_TIMEOUT = 6000;
 
-function wantCrazyGames() {
+/** 'on' / 'off' from the URL (?crazygames=1|0, ?useLocalSdk=true), else null. */
+function sdkFlag() {
   try {
     const q = new URLSearchParams(window.location.search);
-    if (q.get('crazygames') === '1') return true;
-    if (q.get('crazygames') === '0') return false;
-    const host = window.location.hostname || '';
-    const ref = document.referrer || '';
-    return /(^|\.)crazygames\./i.test(host) || /crazygames\./i.test(ref);
-  } catch {
-    return false;
-  }
+    if (q.get('crazygames') === '0') return 'off';
+    if (q.get('crazygames') === '1' || q.get('useLocalSdk') === 'true') return 'on';
+  } catch { /* no URL */ }
+  return null;
 }
 
 function loadScript(src, timeout) {
@@ -117,6 +117,13 @@ export class CrazyGamesPlatform extends BasePlatform {
       this.note(`init failed: ${e?.message || e}`);
     }
     this.environment = typeof sdk.environment === 'string' ? sdk.environment : 'unknown';
+    // an ad blocker: no rewarded button (midgame requests would fail quietly anyway)
+    try {
+      const blocked = sdk.ad?.hasAdblock?.();
+      this.adblock = !!(await Promise.race([Promise.resolve(blocked), new Promise((r) => setTimeout(() => r(false), 1500))]));
+    } catch {
+      this.adblock = false;
+    }
     // the host's mute setting
     try {
       const g = sdk.game;
@@ -132,7 +139,7 @@ export class CrazyGamesPlatform extends BasePlatform {
   }
 
   get supportsAds() {
-    return this.environment !== 'disabled' && typeof this.sdk?.ad?.requestAd === 'function';
+    return this.environment !== 'disabled' && !this.adblock && typeof this.sdk?.ad?.requestAd === 'function';
   }
 
   call(method) {
@@ -198,9 +205,16 @@ export class CrazyGamesPlatform extends BasePlatform {
  * `window.__PLATFORM_SDK__` before the game boots (never shipped).
  */
 export async function createPlatform() {
+  const flag = sdkFlag();
   const injected = window.__PLATFORM_SDK__;
-  let sdk = injected || null;
-  if (!sdk && wantCrazyGames()) {
+  if (injected) {
+    const p = new CrazyGamesPlatform(injected);
+    await p.init();
+    return p;
+  }
+  let sdk = window.CrazyGames?.SDK || null;
+  if (!sdk && flag === 'on') {
+    // the <head> script was removed or blocked: try once more on request
     try {
       await loadScript(SDK_URL, LOAD_TIMEOUT);
       sdk = window.CrazyGames?.SDK || null;
@@ -208,7 +222,13 @@ export async function createPlatform() {
       sdk = null;
     }
   }
-  const platform = sdk ? new CrazyGamesPlatform(sdk) : new LocalPlatform();
+  if (!sdk || flag === 'off') return new LocalPlatform();
+  const platform = new CrazyGamesPlatform(sdk);
   await platform.init();
-  return platform;
+  const env = platform.environment;
+  if (env === 'crazygames' || (env === 'local' && flag === 'on')) return platform;
+  // 'disabled' (another host) or plain localhost: the local no-op platform
+  const local = new LocalPlatform();
+  local.environment = env;
+  return local;
 }

@@ -3,9 +3,10 @@
  *
  * A TEST DOUBLE of the CrazyGames SDK v3 surface is injected through
  * `window.__PLATFORM_SDK__` before the game boots (Playwright init script).
- * It only records calls and plays a 0.4 s "ad" by invoking the callbacks; it
- * is never shipped and draws nothing. The real SDK is only loaded by the game
- * when hosted on CrazyGames or with `?crazygames=1`.
+ * It only records calls and plays a short "ad" by invoking the callbacks; it
+ * is never shipped and draws nothing. index.html loads the real SDK script, but
+ * the game only uses it when SDK.environment is 'crazygames' (or 'local' with
+ * `?crazygames=1`); on 127.0.0.1 without the flag the local platform is used.
  * Usage: node tests/platform.mjs [url] [outDir]
  */
 import { chromium } from '@playwright/test';
@@ -183,7 +184,7 @@ await page.click('.pause-nav [data-tab="miracles"]');
 await waitFrames(page, 2);
 const button = await page.$('#btn-rewarded');
 const noAd = await page.evaluate(() => window.__JESUS_SIM__.session.maybeMidgame('test'));
-check('Without the host SDK: local platform, no ad buttons, no ads', d.platform.name === 'local' && !button && noAd === 'not-now' && !(await page.evaluate(() => !!window.CrazyGames)),
+check('Without the host SDK: local platform, no ad buttons, no ads', d.platform.name === 'local' && !button && noAd === 'not-now',
   `platform=${d.platform.name} button=${!!button} midgame=${noAd}`);
 await page.context().close();
 

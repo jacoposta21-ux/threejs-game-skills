@@ -1068,6 +1068,7 @@ export class GameSession {
       onStart: () => {
         this.adReturn = this.screen;
         this.screen = 'ad';
+        this.platform.gameplayStop(); // at once, not on the next frame
         this.input.releaseAll();
         this.input.exitLock();
         this.audio.setPlatformMuted(true);
@@ -1076,7 +1077,10 @@ export class GameSession {
       onEnd: () => {
         this.screen = this.adReturn || before;
         this.audio.setPlatformMuted(!!this.platform.muted);
-        if (this.screen === 'playing') this.input.requestLock();
+        if (this.screen === 'playing') {
+          this.platform.gameplayStart();
+          this.input.requestLock();
+        }
         this.bus.emit('platform:ad', { type, reason, state: 'end' });
       },
     });
