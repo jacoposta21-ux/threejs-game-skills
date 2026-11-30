@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const url = process.argv[2] || 'http://127.0.0.1:4188/';
+const url = process.argv[2] || 'http://127.0.0.1:4188/?menu=1';
 const out = process.argv[3] || 'artifacts/motion';
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({

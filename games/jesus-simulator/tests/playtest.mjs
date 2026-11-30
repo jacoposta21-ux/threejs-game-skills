@@ -11,7 +11,7 @@ import { phase4Checks } from './phase4-checks.mjs';
 import { phase5Checks } from './phase5-checks.mjs';
 import { phase6Checks } from './phase6-checks.mjs';
 
-const url = process.argv[2] || 'http://127.0.0.1:4188/';
+const url = process.argv[2] || 'http://127.0.0.1:4188/?menu=1';
 const out = process.argv[3] || 'artifacts/playtest';
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({

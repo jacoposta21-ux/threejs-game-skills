@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test';
 const out = process.argv[2];
-const url = process.argv[3] || 'http://127.0.0.1:4188/';
+const url = process.argv[3] || 'http://127.0.0.1:4188/?menu=1';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];

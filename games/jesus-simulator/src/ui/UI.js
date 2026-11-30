@@ -29,6 +29,7 @@ export class UI {
     this.lastObjective = '';
 
     $('stars').innerHTML = STAR.repeat(5);
+    this.buildColumn();
     this.buildHotbar();
     this.bindMenu();
     this.bindPause();
@@ -42,6 +43,26 @@ export class UI {
     document.addEventListener('mouseover', (e) => {
       if (e.target instanceof Element && e.target.closest('.btn:not(:disabled)')) this.audio.uiHover();
     });
+  }
+
+  /**
+   * One column in the top-left corner holds the objective (with its hint and the how-to card),
+   * Faith/Chaos + followers, the riding panel and the toasts, so they can never overlap each other.
+   * `body.compact` (small windows) switches to the compact HUD that phones use.
+   */
+  buildColumn() {
+    const col = document.createElement('div');
+    col.className = 't-left';
+    col.id = 'hud-col';
+    const row = document.createElement('div');
+    row.className = 'hud-col-row';
+    row.append($('hud-rep'), $('hud-followers'));
+    $('hud-objective').appendChild($('coach'));
+    col.append($('hud-objective'), row, $('ride-hud'), $('toasts'));
+    $('hud').appendChild(col);
+    const compact = () => document.body.classList.toggle('compact', window.innerHeight < 620 || window.innerWidth < 1000);
+    window.addEventListener('resize', compact);
+    compact();
   }
 
   // ---------------------------------------------------------------- loading
@@ -227,13 +248,67 @@ export class UI {
     if (this._mlabel !== text) { this._mlabel = text; $('miracle-label').innerHTML = text; }
   }
 
-  setObjective(kicker, title, detailHtml) {
-    const key = kicker + title + detailHtml;
+  setObjective(kicker, title, detailHtml, hintHtml = '') {
+    const key = kicker + title + detailHtml + hintHtml;
     if (key === this.lastObjective) return;
     this.lastObjective = key;
     $('obj-kicker').textContent = kicker;
     $('obj-title').textContent = title;
     $('obj-detail').innerHTML = detailHtml;
+    $('obj-hint').innerHTML = hintHtml;
+    $('obj-hint').hidden = !hintHtml;
+  }
+
+  /** "How to use your new gift" card above the hotbar; the slot pulses until it is used. */
+  showCoach(kicker, html, slot = -1) {
+    $('coach-kicker').textContent = kicker;
+    $('coach-text').innerHTML = html;
+    $('coach').hidden = false;
+    $('hud-objective').classList.add('coaching');
+    this.slots?.forEach((el, i) => el.classList.toggle('pulse', i === slot));
+  }
+
+  hideCoach() {
+    $('coach').hidden = true;
+    $('hud-objective').classList.remove('coaching');
+    this.slots?.forEach((el) => el.classList.remove('pulse'));
+  }
+
+  /** Gold marker over the current objective; clamps to the screen edge with an arrow when off-screen. */
+  updateWaypoint(t, camera, width, height, playerPos) {
+    const el = $('waypoint');
+    if (!t || !camera) {
+      if (!el.hidden) el.hidden = true;
+      return;
+    }
+    const d = Math.hypot(t.x - playerPos.x, t.z - playerPos.z);
+    if (d < 3) {
+      el.hidden = true;
+      return;
+    }
+    const v = this._wv || (this._wv = camera.position.clone());
+    v.set(t.x, t.y, t.z).project(camera);
+    let x = v.x;
+    let y = v.y;
+    const behind = v.z > 1;
+    if (behind) { x = -x; y = -y; }
+    const LX = 0.86;
+    const LY = 0.56; // keep clear of the top and bottom HUD bands
+    const on = !behind && Math.abs(x) <= LX && Math.abs(y) <= LY;
+    if (!on) {
+      const k = 1 / Math.max(Math.abs(x) / LX, Math.abs(y) / LY, 1e-4);
+      x *= k;
+      y *= k;
+      if (behind && Math.abs(y) < 0.2 && Math.abs(x) < 0.2) y = -LY;
+    }
+    const sx = (x * 0.5 + 0.5) * width;
+    const sy = (-y * 0.5 + 0.5) * height;
+    el.hidden = false;
+    el.classList.toggle('edge', !on);
+    el.style.setProperty('--a', `${Math.atan2(-y, x)}rad`);
+    el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%)`;
+    const label = `${Math.round(d)} m`;
+    if (this._wpLabel !== label) { this._wpLabel = label; $('waypoint-dist').textContent = label; }
   }
 
   setAttention(level, opts = {}) {
@@ -299,6 +374,7 @@ export class UI {
   /** Riding panel: name, gait bar, lap timer. null hides it. */
   setRideHud(info) {
     const el = $('ride-hud');
+    document.body.classList.toggle('riding', !!info);
     if (!info) {
       if (!el.hidden) el.hidden = true;
       return;

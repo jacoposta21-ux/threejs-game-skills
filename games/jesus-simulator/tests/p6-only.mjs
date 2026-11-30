@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { phase6Checks } from './phase6-checks.mjs';
-const url = process.argv[2] || 'http://127.0.0.1:4188/';
+const url = process.argv[2] || 'http://127.0.0.1:4188/?menu=1';
 const out = process.argv[3] || 'artifacts/p6-dev';
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

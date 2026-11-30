@@ -111,16 +111,6 @@ export class TouchControls {
   }
 
   setActive(on) {
-    if (on && !this.left) {
-      // objective, reputation, followers and the riding panel stack in the top-left corner, clear of the thumbs
-      this.left = document.createElement('div');
-      this.left.className = 't-left';
-      for (const id of ['hud-objective', 'hud-rep', 'hud-followers', 'ride-hud']) {
-        const el = document.getElementById(id);
-        if (el) this.left.appendChild(el);
-      }
-      this.root.after(this.left);
-    }
     this.active = on;
     this.input.touchMode = on;
     document.body.classList.toggle('touch-ui', on);

@@ -45,7 +45,7 @@ export const MISSIONS = [
     },
     steps: [
       { kind: 'reach', x: HAMLET.jettyX, z: -78, r: 4, text: 'Go to the end of the jetty at the Fishers\' Hamlet' },
-      { kind: 'reach', x: DEEP_WATER.x, z: DEEP_WATER.z, r: 7, onWater: true, text: 'Walk out onto the deep water (Walk on Water, key 4)', done: 'fish' },
+      { kind: 'reach', x: DEEP_WATER.x, z: DEEP_WATER.z, r: 7, onWater: true, needs: 'miracle.walk-on-water', text: 'Walk out onto the deep water with Walk on Water', done: 'fish' },
       { kind: 'talk', npc: 'npc.simon', text: 'Tell Simon about the catch', line: 'The nets… they BROKE! Too many fish! Yeshua — I\'m done with fish. Whatever you are doing, I\'m coming with you.', option: 'Follow me, Simon. I\'ll make you a fisher of people.' },
     ],
   },
@@ -78,7 +78,7 @@ export const MISSIONS = [
     },
     onAccept: 'give-bread',
     steps: [
-      { kind: 'event', event: 'npc:fetched', count: 6, filter: 'hungry', text: 'Feed the hungry travellers with Multiplication (key 2)' },
+      { kind: 'event', event: 'npc:fetched', count: 6, filter: 'hungry', needs: 'miracle.multiplication', text: 'Multiply the loaf to feed the hungry travellers' },
       { kind: 'talk', npc: 'npc.hiram', text: 'Speak to Hiram', line: 'Six full bellies from one loaf. I have traded in eleven kingdoms and never seen that. When we reach Damascus, they will hear your name.', option: 'Travel safely, Hiram.' },
     ],
   },
@@ -96,7 +96,7 @@ export const MISSIONS = [
     onAccept: 'fort-pass',
     steps: [
       { kind: 'reach', x: OUTPOST.x + 9, z: OUTPOST.z + 2, r: 5, text: 'Go to the headquarters inside Castra Galilaea' },
-      { kind: 'miracle', miracle: 'miracle.healing-touch', npc: 'npc.philo', text: 'Heal Philo with Healing Touch (key 5)' },
+      { kind: 'miracle', miracle: 'miracle.healing-touch', npc: 'npc.philo', text: 'Heal Philo with Healing Touch' },
       { kind: 'talk', npc: 'roman.gaius', text: 'Return to Centurion Gaius at the checkpoint', line: 'Philo is up and complaining about the food. A good sign. I don\'t understand you, carpenter, but the legion will look a little less closely at you from now on.', option: 'Peace be with you, Gaius.' },
     ],
   },

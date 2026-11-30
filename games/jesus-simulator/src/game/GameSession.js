@@ -27,6 +27,7 @@ import { DayCycle, DAY_LENGTH, clockLabel } from '../world/DayCycle.js';
 import { MiracleManager } from '../miracles/MiracleManager.js';
 import { Effects } from '../vfx/Effects.js';
 import { MIRACLE_REVEALS } from './miracles.js';
+import { howToUse, revealPlace, missionNeeds, TUTORIAL, moveHint, talkHint } from './guide.js';
 import { RagdollSystem } from '../physics/Ragdoll.js';
 import { RomanManager } from '../roman/RomanManager.js';
 import { VehicleManager } from '../vehicles/VehicleManager.js';
@@ -163,9 +164,24 @@ export class GameSession {
     this.renderer.compile(this.scene, this.camera);
     ui.setLoading(1, 'Ready.');
     this.loop.start();
-    this.goToMenu();
     ui.hideLoading();
     this.platform.loadingStop();
+    // New players land straight in the game; returning players get the menu (Continue / New game).
+    // `?menu=1` always shows the menu (tests, trailers).
+    let forceMenu = false;
+    try { forceMenu = new URLSearchParams(window.location.search).get('menu') === '1'; } catch { /* no URL */ }
+    if (!forceMenu && !this.saves.hasSave()) {
+      this.firstLoad = true;
+      this.startPlay(true);
+      // browsers start audio only after a user gesture
+      const wake = () => {
+        this.audio.unlock();
+        this.audio.resume();
+        this.audio.startAmbience();
+        for (const t of ['pointerdown', 'keydown', 'touchstart']) window.removeEventListener(t, wake, true);
+      };
+      for (const t of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(t, wake, true);
+    } else this.goToMenu();
   }
 
   createLights() {
@@ -292,6 +308,7 @@ export class GameSession {
       this.platform.happytime();
       this.audio.discovery();
       this.ui.banner('MISSION COMPLETE', title, reward?.text || '');
+      this.pendingBreak = { reason: 'mission', t: 5 }; // a natural break once the banner and the conversation are over
       if (reward?.faith) this.addFaith(reward.faith);
       if (reward?.chaos) this.playerState.chaos = Math.max(0, this.playerState.chaos + reward.chaos);
       if (reward?.perk) this.flags[`perk.${reward.perk}`] = true;
@@ -427,10 +444,34 @@ export class GameSession {
     bus.on('landmark:discover', ({ landmarkId }) => {
       const id = MIRACLE_REVEALS[landmarkId];
       if (id) this.miracles.unlock(id);
+      if (landmarkId === 'landmark.workshop' && this.flags.tut === TUTORIAL.WORKSHOP) this.flags.tut = TUTORIAL.PUSH;
+    });
+    // ---- guidance: the first-time tutorial and "you still need this gift" warnings
+    bus.on('miracle:cast', ({ miracleId }) => {
+      if (this.coach?.miracleId === miracleId) this.hideCoach();
+      if (miracleId === 'miracle.divine-push' && this.flags.tut === TUTORIAL.PUSH) {
+        this.flags.tut = TUTORIAL.MARY;
+        this.ui.toast('Well pushed! Now go and see your mother, Mary.', 'tut-push', 4);
+      }
+    });
+    bus.on('mission:accepted', ({ missionId }) => {
+      if (this.flags.tut && missionId === 'mission.wedding') {
+        this.flags.tut = 0;
+        this.ui.toast('Follow the gold marker — the objective card tells you what to do next.', 'tut-done', 6);
+      }
+      const def = MISSIONS.find((m) => m.id === missionId);
+      const need = def && missionNeeds(def, 0);
+      if (need && !this.playerState.unlockedMiracles.includes(need)) {
+        const m = MIRACLES.find((x) => x.id === need);
+        const place = revealPlace(need);
+        this.ui.toast(`You will need ${m.name} — you receive it at ${place?.name || 'a landmark'}.`, `needs-${need}`, 6);
+      }
     });
     bus.on('miracle:reveal', ({ miracle }) => {
       this.audio.discovery();
-      this.ui.banner('A GIFT IS REVEALED', miracle.name, `${miracle.description}  —  press ${miracle.key}, then click or Q`);
+      this.ui.banner('A GIFT IS REVEALED', miracle.name, miracle.description);
+      this.coach = { miracleId: miracle.id, t: 30 };
+      this.ui.showCoach(`NEW GIFT · ${miracle.name.toUpperCase()}`, howToUse(miracle.id, this.input.touchMode), miracle.key - 1);
       this.playerState.selectedMiracle = miracle.key - 1;
       this.ui.setSelectedMiracle(this.playerState.selectedMiracle, this.playerState.unlockedMiracles);
       this.saveGame();
@@ -585,8 +626,11 @@ export class GameSession {
     this.input.requestLock();
     this.autosaveTimer = AUTOSAVE_SECONDS;
     if (corrupted) this.ui.toast('Your previous save could not be read, so a fresh journey begins.', 'corrupt', 8);
-    if (!data) this.ui.banner('CHAPTER I', 'Nazareth', 'Explore your home village. Discover all eight landmarks — and the gifts hidden among them.');
-    else this.ui.toast('Welcome back to Galilee.');
+    if (!data) {
+      this.flags.tut = TUTORIAL.WORKSHOP;
+      this.ui.banner('CHAPTER I', 'Nazareth', 'Welcome home! Your family workshop is just ahead — start there.');
+    } else this.ui.toast('Welcome back to Galilee.');
+    this.hideCoach();
     this.ui.setRideHud(null);
     this.bus.emit('session:start', { entityId: this.playerState.id, newGame: !data });
     if (!newGame) this.maybeMidgame('continue');
@@ -806,7 +850,11 @@ export class GameSession {
     if (this.screen === 'playing' || this.screen === 'map') {
       const canvas = this.renderer.domElement;
       this.ui.updateBubbles(this.allBubbles(), this.camera, canvas.clientWidth, canvas.clientHeight);
-    } else this.ui.updateBubbles([], this.camera, 1, 1);
+      this.ui.updateWaypoint(this.screen === 'playing' && !this.dialogue.active ? this.guideTarget : null, this.camera, canvas.clientWidth, canvas.clientHeight, this.playerState.position);
+    } else {
+      this.ui.updateBubbles([], this.camera, 1, 1);
+      this.ui.updateWaypoint(null);
+    }
     this.audio.setPursuit(this.screen === 'playing' ? this.romans.attention.stars : 0);
     // tell the host whether the player is actually playing (menus, pause, map, arrest card and ads are not)
     if (this.screen === 'playing' && !this.pausedForScreenshot) {
@@ -955,6 +1003,19 @@ export class GameSession {
 
     // objective HUD
     this.updateObjective();
+    if (this.pendingBreak && !this.dialogue.active && !this.vehicles.ridden) {
+      this.pendingBreak.t -= dt;
+      if (this.pendingBreak.t <= 0) {
+        const { reason } = this.pendingBreak;
+        this.pendingBreak = null;
+        this.maybeMidgame(reason);
+      }
+    }
+    if (this.coach) {
+      // the how-to card stays until the gift is used (always, while the tutorial asks for it)
+      this.coach.t -= dt;
+      if (this.coach.t <= 0 && this.flags.tut !== TUTORIAL.PUSH) this.hideCoach();
+    }
 
     this.ui.setRegion(this.regionName(st.position.x, st.position.z));
     this.ui.setClock(clockLabel(this.clock), this.dayCycle.nightWeight(this.clock) > 0.5);
@@ -978,9 +1039,10 @@ export class GameSession {
 
   // ---------------------------------------------------------------- Phase 7: host platform
   /**
-   * A midgame video ad at a natural break (released after an arrest, coming
-   * back from the menu), at most once per 3 minutes of actual play, never in
-   * the first 3 minutes. Only the host SDK ever shows an ad.
+   * A midgame video ad at a natural break (released after an arrest, a few
+   * seconds after a mission is completed, coming back from the menu), at most
+   * once per 3 minutes of actual play, never in the first 3 minutes. Only the
+   * host SDK ever shows an ad; if it fails or is blocked, play simply goes on.
    */
   async maybeMidgame(reason) {
     if (!this.platform.supportsAds || this.playSinceAd < 180 || this.screen === 'ad') return 'not-now';
@@ -1198,7 +1260,7 @@ export class GameSession {
     const out = [];
     const t = this.missions.tracked;
     for (const m of this.missions.active()) {
-      const at = this.missions.markerOf(m.id);
+      const at = this.missionGuide(m.id)?.at;
       if (at) out.push({ x: at.x, z: at.z, kind: 'mission', tracked: m.id === t });
     }
     for (const m of MISSIONS) {
@@ -1254,16 +1316,74 @@ export class GameSession {
     return Math.hypot(x, z) < 64 ? 'Nazareth' : 'Nazareth Valley';
   }
 
+  /** Where a mission's marker should lead: the step target, or the place that reveals a gift it still needs. */
+  missionGuide(id) {
+    const def = MISSIONS.find((x) => x.id === id);
+    const s = this.missions.state[id];
+    if (!def || s?.status !== 'active') return null;
+    const need = missionNeeds(def, s.step);
+    if (need && !this.playerState.unlockedMiracles.includes(need)) {
+      const place = revealPlace(need);
+      if (place) return { at: { x: place.x, z: place.z }, blocked: { miracle: MIRACLES.find((m) => m.id === need), place } };
+    }
+    return { at: this.missions.markerOf(id), need, step: def.steps[s.step] };
+  }
+
   updateObjective() {
     const ws = this.worldState;
     const st = this.playerState;
+    const touch = this.input.touchMode;
+    const p = st.position;
+    const far = (at, round = 5) => `<b>${Math.round(Math.hypot(at.x - p.x, at.z - p.z) / round) * round} m</b> ${this.compass(at)}`;
+    const ground = (at, lift = 2.4) => ({ x: at.x, z: at.z, y: (at.y ?? terrainHeight(at.x, at.z)) + lift });
+    this.guideTarget = null;
+
+    // ---- first-time tutorial: one landmark, one miracle, one person, one mission
+    if (this.flags.tut === TUTORIAL.WORKSHOP && ws.discovered.has('landmark.workshop')) this.flags.tut = TUTORIAL.PUSH;
+    if (this.flags.tut === TUTORIAL.MARY && !this.missions.isAvailable('mission.wedding')) this.flags.tut = 0;
+    if (this.flags.tut === TUTORIAL.WORKSHOP) {
+      const w = LANDMARKS.find((l) => l.id === 'landmark.workshop');
+      this.ui.setObjective('GETTING STARTED · 1/3', 'Go to the family workshop', `Joseph &amp; Son Carpentry, just ahead · ${far(w)}`, moveHint(touch));
+      this.guideTarget = ground(w, 3.2);
+      return;
+    }
+    if (this.flags.tut === TUTORIAL.PUSH) {
+      this.ui.setObjective('GETTING STARTED · 2/3', 'Try your first miracle', 'You received <b>Divine Push</b>! Give the crates and chickens around the workshop a holy shove.', howToUse('miracle.divine-push', touch));
+      return;
+    }
+    if (this.flags.tut === TUTORIAL.MARY) {
+      const mary = this.npcs.byId.get('npc.mary');
+      if (mary) {
+        const r = mary.render || mary.pos;
+        this.ui.setObjective('GETTING STARTED · 3/3', 'Talk to Mary, your mother', `She has a favour to ask · ${far(r)}`, talkHint(touch));
+        this.guideTarget = { x: r.x, z: r.z, y: r.y + 3.1 };
+        return;
+      }
+    }
+
     const tracked = this.missions.tracked;
     if (tracked) {
       const m = MISSIONS.find((x) => x.id === tracked);
-      const at = this.missions.markerOf(tracked);
-      const dist = at ? ` · <b>${Math.round(Math.hypot(at.x - st.position.x, at.z - st.position.z) / 5) * 5} m</b> ${this.compass(at)}` : '';
+      const g = this.missionGuide(tracked);
       const more = this.missions.active().length > 1 ? ` · +${this.missions.active().length - 1} more` : '';
-      this.ui.setObjective(`MISSION · ${m.region.toUpperCase()}`, m.title, `${this.missions.stepText(tracked)}${dist}${more}`);
+      if (g?.blocked) {
+        // the mission needs a gift the player does not have yet: say so, and lead to where it is revealed
+        const { miracle, place } = g.blocked;
+        this.ui.setObjective(`MISSION · ${m.region.toUpperCase()}`, m.title,
+          `You need <b>${miracle.name}</b> for this, and you have not received it yet. Go to <b>${place.name}</b> first · ${far(place)}${more}`,
+          'Gifts are revealed by discovering places. Follow the gold marker.');
+        this.guideTarget = ground(place, 3.2);
+        return;
+      }
+      const at = g?.at;
+      const dist = at ? ` · ${far(at)}` : '';
+      const step = g?.step;
+      let hint = '';
+      if (step && (step.kind === 'miracle' || step.needs) && g.need) hint = howToUse(g.need, touch);
+      else if (step?.kind === 'talk') hint = touch ? 'Walk up and tap the glowing speech button.' : 'Walk up and press <kbd>E</kbd>.';
+      else if (step?.kind === 'ride' || (step?.kind === 'reach' && step.vehicle)) hint = touch ? 'Tap the horse button next to a ride to get on.' : 'Press <kbd>F</kbd> next to a ride to get on.';
+      this.ui.setObjective(`MISSION · ${m.region.toUpperCase()}`, m.title, `${this.missions.stepText(tracked)}${dist}${more}`, hint);
+      if (at) this.guideTarget = ground(at, step?.kind === 'talk' || step?.npc || step?.npcTarget ? 3.1 : 2.4);
       return;
     }
     const pipsFor = (list) => `<div class="obj-pips">${list.map((l) => `<i class="${ws.discovered.has(l.id) ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -1273,11 +1393,14 @@ export class GameSession {
       const next = ws.nextLandmark(st.position, 1);
       const dist = Math.round(next.distance / 5) * 5;
       const extra = n2 ? ` · Galilee ${n2}/${CHAPTER_TWO.length}` : '';
-      this.ui.setObjective('CURRENT MISSION', 'Discover Nazareth', `${n1}/${CHAPTER_ONE.length} landmarks · nearest unknown pin <b>${dist} m</b> away${extra}${pipsFor(CHAPTER_ONE)}`);
+      this.ui.setObjective('CURRENT MISSION', 'Discover Nazareth', `${n1}/${CHAPTER_ONE.length} landmarks · nearest unknown place <b>${dist} m</b> ${this.compass(next.landmark)}${extra}${pipsFor(CHAPTER_ONE)}`,
+        n1 < 4 ? 'Places marked “?” on the map may reveal a new gift. People with a gold <b>!</b> have missions.' : '');
+      this.guideTarget = ground(next.landmark, 3.2);
     } else if (!ws.galileeComplete) {
       const next = ws.nextLandmark(st.position, 2);
       const dist = Math.round(next.distance / 10) * 10;
       this.ui.setObjective('CHAPTER II', 'Explore Galilee', `${n2}/${CHAPTER_TWO.length} places · nearest: <b>${dist} m</b> ${this.compass(next.landmark)}${pipsFor(CHAPTER_TWO)}`);
+      this.guideTarget = ground(next.landmark, 3.2);
     } else {
       const best = st.stats.bestLap ? ` · best lap ${st.stats.bestLap.toFixed(2)} s` : '';
       this.ui.setObjective('CHAPTER II COMPLETE', 'Galilee Explored', `All ${LANDMARKS.length} places found${best}. More stories come with the next chapter.${pipsFor(CHAPTER_TWO)}`);
@@ -1289,6 +1412,11 @@ export class GameSession {
     const a = Math.atan2(l.x - p.x, -(l.z - p.z)); // 0 = north
     const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
     return dirs[(Math.round(a / (Math.PI / 4)) + 8) % 8];
+  }
+
+  hideCoach() {
+    this.coach = null;
+    this.ui.hideCoach();
   }
 
   updateRideHud() {

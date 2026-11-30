@@ -16,7 +16,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const mode = process.argv[2] === 'portrait' ? 'portrait' : 'landscape';
-const url = process.argv[3] || 'http://127.0.0.1:4188/';
+const url = process.argv[3] || 'http://127.0.0.1:4188/?menu=1';
 const outDir = process.argv[4] || 'artifacts/trailer';
 const FPS = 30;
 const size = mode === 'portrait' ? { width: 1080, height: 1620 } : { width: 1920, height: 1080 };

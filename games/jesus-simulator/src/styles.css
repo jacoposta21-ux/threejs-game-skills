@@ -349,45 +349,49 @@ body.touch-ui #menu, body.touch-ui .sheet-card, body.touch-ui .pause-body, body.
 
 /* the HUD rearranged around the thumbs */
 .t-left { display: none; }
-.touch-ui .t-left { display: flex; position: absolute; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(300px, 46vw); }
-.touch-ui .t-left > * { position: static; transform: none; }
-.touch-ui .hud-objective { max-width: 100%; padding: 8px 12px 9px; }
-.touch-ui .obj-title { font-size: 16px; }
-.touch-ui .obj-detail { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.touch-ui .hud-rep { font-size: 13px; padding: 5px 11px; }
-.touch-ui .hud-rep .rep-title { display: none; }
-.touch-ui .hud-followers { font-size: 14px; padding: 4px 10px; }
-.touch-ui .hud-followers svg { width: 18px; height: 18px; }
-.touch-ui .ride-hud { width: 190px; padding: 6px 10px 7px; font-size: 11px; }
-.touch-ui .ride-name { font-size: 15px; }
-.touch-ui .ride-gait { margin-top: 4px; }
-.touch-ui .ride-lap { margin-top: 4px; padding-top: 4px; }
-.touch-ui .ride-lap b { font-size: 17px; }
-.touch-ui .hud-topright { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); gap: 6px; }
-.touch-ui .minimap-wrap { width: 112px; height: 112px; }
-.touch-ui .attention-label { display: none; }
-.touch-ui .region-label { font-size: 12px; padding: 3px 9px; }
-.touch-ui .hud-bottom { bottom: calc(10px + env(safe-area-inset-bottom)); gap: 5px; }
+.t-left { display: flex; position: absolute; top: calc(18px + env(safe-area-inset-top)); left: calc(18px + env(safe-area-inset-left)); flex-direction: column; align-items: flex-start; gap: 8px; width: min(340px, 40vw); }
+:is(.touch-ui, .compact) .t-left { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); gap: 6px; width: min(300px, 38vw); }
+.hud-col-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.t-left .hud-objective { max-width: 100%; width: 100%; }
+.t-left > * { position: static; transform: none; }
+:is(.touch-ui, .compact) .hud-objective { max-width: 100%; padding: 8px 12px 9px; }
+:is(.touch-ui, .compact) .obj-title { font-size: 16px; }
+:is(.touch-ui, .compact) .obj-detail { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+:is(.touch-ui, .compact) .hud-rep { font-size: 13px; padding: 5px 11px; }
+:is(.touch-ui, .compact) .hud-rep .rep-title { display: none; }
+:is(.touch-ui, .compact) .hud-followers { font-size: 14px; padding: 4px 10px; }
+:is(.touch-ui, .compact) .hud-followers svg { width: 18px; height: 18px; }
+:is(.touch-ui, .compact) .ride-hud { width: 190px; padding: 6px 10px 7px; font-size: 11px; }
+:is(.touch-ui, .compact) .ride-name { font-size: 15px; }
+:is(.touch-ui, .compact) .ride-gait { margin-top: 4px; }
+:is(.touch-ui, .compact) .ride-lap { margin-top: 4px; padding-top: 4px; }
+:is(.touch-ui, .compact) .ride-lap b { font-size: 17px; }
+:is(.touch-ui, .compact) .hud-topright { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); gap: 6px; }
+:is(.touch-ui, .compact) .minimap-wrap { width: 112px; height: 112px; }
+:is(.touch-ui, .compact) .attention-label { display: none; }
+:is(.touch-ui, .compact) .region-label { font-size: 12px; padding: 3px 9px; }
+:is(.touch-ui, .compact) .hud-bottom { bottom: calc(10px + env(safe-area-inset-bottom)); gap: 5px; }
 .touch-ui .hotbar, .touch-ui .slot { pointer-events: auto; }
-.touch-ui .hotbar { gap: 5px; padding: 5px; border-radius: 14px; }
-.touch-ui .slot { width: 44px; height: 44px; border-radius: 10px; }
-.touch-ui .slot svg { width: 28px; height: 28px; }
+:is(.touch-ui, .compact) .hotbar { gap: 5px; padding: 5px; border-radius: 14px; }
+:is(.touch-ui, .compact) .slot { width: 44px; height: 44px; border-radius: 10px; }
+:is(.touch-ui, .compact) .slot svg { width: 28px; height: 28px; }
 .touch-ui .slot .key { display: none; }
-.touch-ui .miracle-label { font-size: 12px; padding: 3px 10px; }
-.touch-ui .hud-prompt { pointer-events: auto; bottom: calc(96px + env(safe-area-inset-bottom)); font-size: 14px; padding: 7px 14px; }
-.touch-ui .ride-prompt { bottom: calc(138px + env(safe-area-inset-bottom)); }
+:is(.touch-ui, .compact) .miracle-label { font-size: 12px; padding: 3px 10px; }
+.touch-ui .hud-prompt { pointer-events: auto; }
+:is(.touch-ui, .compact) .hud-prompt { bottom: calc(96px + env(safe-area-inset-bottom)); font-size: 14px; padding: 7px 14px; }
+:is(.touch-ui, .compact) .ride-prompt { bottom: calc(138px + env(safe-area-inset-bottom)); }
 .touch-ui .hud-prompt kbd { display: none; }
-.touch-ui .hud-dialog { bottom: calc(96px + env(safe-area-inset-bottom)); }
-.touch-ui .conversation { z-index: 4; width: min(720px, 94vw); bottom: calc(10px + env(safe-area-inset-bottom)); max-height: calc(100% - 20px); overflow-y: auto; touch-action: pan-y; padding: 12px 16px 10px; }
-.touch-ui .conv-text { font-size: 15px; min-height: 0; margin: 4px 0 8px; }
-.touch-ui .conv-opt { min-height: 44px; font-size: 14px; }
+:is(.touch-ui, .compact) .hud-dialog { bottom: calc(96px + env(safe-area-inset-bottom)); }
+:is(.touch-ui, .compact) .conversation { z-index: 4; width: min(720px, 94vw); bottom: calc(10px + env(safe-area-inset-bottom)); max-height: calc(100% - 20px); overflow-y: auto; touch-action: pan-y; padding: 12px 16px 10px; }
+:is(.touch-ui, .compact) .conv-text { font-size: 15px; min-height: 0; margin: 4px 0 8px; }
+:is(.touch-ui, .compact) .conv-opt { min-height: 44px; font-size: 14px; }
 .touch-ui .conv-opt kbd { display: none; }
 .conv-leave { margin-left: auto; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(90, 44, 12, 0.12); color: #5a2c0c; font: 800 16px var(--ui); }
-.touch-ui .toasts { top: calc(66px + env(safe-area-inset-top)); }
-.touch-ui .toast { font-size: 13px; white-space: normal; text-align: center; max-width: min(420px, 60vw); border-radius: 14px; }
-.touch-ui .banner-title { font-size: clamp(24px, 6vw, 40px); }
-.touch-ui .banner-sub { font-size: 13px; }
-.touch-ui .map-card { width: min(calc(100vh - 90px), 100%); }
+
+
+:is(.touch-ui, .compact) .banner-title { font-size: clamp(24px, 6vw, 40px); }
+:is(.touch-ui, .compact) .banner-sub { font-size: 13px; }
+:is(.touch-ui, .compact) .map-card { width: min(calc(100vh - 90px), 100%); }
 .rotate-hint { display: none; }
 @media (orientation: portrait) {
   .touch-ui .rotate-hint { display: block !important; position: absolute; left: 50%; top: 42%; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: var(--panel); font: 700 13px var(--ui); white-space: nowrap; animation: fade-out 6s ease forwards; pointer-events: none; }
@@ -395,7 +399,7 @@ body.touch-ui #menu, body.touch-ui .sheet-card, body.touch-ui .pause-body, body.
   .touch-ui .hud-prompt { bottom: calc(290px + env(safe-area-inset-bottom)); }
   .touch-ui .ride-prompt { bottom: calc(332px + env(safe-area-inset-bottom)); }
   .touch-ui .hud-dialog { bottom: calc(290px + env(safe-area-inset-bottom)); }
-  .touch-ui .t-left { max-width: 56vw; }
+  .touch-ui .t-left { width: 54vw; }
   .touch-ui .t-top { left: auto; right: calc(10px + env(safe-area-inset-right)); top: calc(200px + env(safe-area-inset-top)); transform: none; }
 }
 @keyframes fade-out { 0%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
@@ -424,4 +428,66 @@ body.touch-ui #menu, body.touch-ui .sheet-card, body.touch-ui .pause-body, body.
   .map-card canvas { margin-top: 6px; }
   .arrest-inner { padding: 14px 18px; }
   .arrest-title { font-size: 40px; }
+}
+
+/* ---- Full Launch: guidance (objective hint, how-to card, gold waypoint) */
+.obj-hint { margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: rgba(242, 193, 78, 0.16); box-shadow: inset 0 0 0 1px rgba(242, 193, 78, 0.45); font: 700 14px/1.4 var(--ui); color: #fff3cf; }
+.obj-hint kbd, .coach-text kbd { font-size: 12px; padding: 1px 6px; margin: 0 1px; }
+.coach { margin-top: 8px; padding: 8px 10px 9px; border-radius: 10px; background: rgba(20, 12, 6, 0.55); box-shadow: inset 0 0 0 2px var(--gold), 0 0 14px rgba(242, 193, 78, 0.35); animation: pop-in 0.25s ease both; }
+#hud-objective.coaching .obj-hint { display: none; }
+.coach-kicker { font: 800 12px var(--ui); letter-spacing: 0.18em; color: var(--gold); }
+.coach-text { margin-top: 3px; font: 700 14.5px/1.4 var(--ui); color: var(--text); }
+.slot.pulse { animation: slot-pulse 0.9s ease-in-out infinite alternate; }
+@keyframes slot-pulse { from { box-shadow: 0 0 0 2px rgba(242, 193, 78, 0.5); } to { box-shadow: 0 0 0 4px var(--gold), 0 0 22px rgba(242, 193, 78, 0.95); } }
+.waypoint { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; will-change: transform; }
+.waypoint::before { content: ''; width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: linear-gradient(135deg, #ffe7a0, var(--gold)); box-shadow: 0 0 0 3px #fff7d6, 0 0 16px rgba(242, 193, 78, 0.9); animation: wp-bob 1s ease-in-out infinite alternate; }
+@keyframes wp-bob { from { margin-top: 0; } to { margin-top: -6px; } }
+.wp-dist { font: 800 14px var(--ui); color: #fff; padding: 2px 8px; border-radius: 999px; background: rgba(36, 24, 15, 0.8); text-shadow: 0 1px 2px #000; }
+.wp-arrow { display: none; }
+.waypoint.edge::before { display: none; }
+.waypoint.edge .wp-arrow { display: block; width: 0; height: 0; border-top: 13px solid transparent; border-bottom: 13px solid transparent; border-left: 22px solid var(--gold); filter: drop-shadow(0 0 6px rgba(242, 193, 78, 0.9)); transform: rotate(var(--a, 0rad)); }
+:is(.touch-ui, .compact) .coach-text { font-size: 13px; }
+
+/* ---- Full Launch: readability — no HUD or menu text below 12px */
+.obj-kicker, .attention-label, .slot .key, .minimap-n, .conv-role, .conv-hint, .ride-tag, .ride-gait, .ride-lap span, .ride-lap em,
+.ride-keys, .ride-keys kbd, .tag, .badge, .bubble.name small, .coach-kicker, .stat span { font-size: 12px; }
+.obj-detail { font-size: 14.5px; }
+.list-item p { font-size: 14px; }
+.touch-ui .obj-detail, .touch-ui .region-label, .touch-ui .miracle-label, .touch-ui .hud-rep { font-size: 13px; }
+.touch-ui .toast, .touch-ui .banner-sub { font-size: 14px; }
+.touch-ui .obj-hint { font-size: 13px; padding: 5px 8px; }
+.touch-ui .ride-hud { font-size: 12px; }
+@media (max-height: 520px) { .subtitle { font-size: 12px; } }
+
+/* toasts stack at the bottom of the top-left column */
+.t-left .toasts { display: grid; gap: 6px; justify-items: start; width: 100%; }
+.t-left .toast { white-space: normal; text-align: left; max-width: 100%; border-radius: 12px; font-size: 14px; }
+/* small windows */
+.compact .obj-detail, .compact .region-label, .compact .miracle-label, .compact .hud-rep { font-size: 13px; }
+.compact .obj-hint { font-size: 13px; padding: 5px 8px; }
+.compact .ride-hud { font-size: 12px; }
+.compact .slot .key { font-size: 12px; left: 3px; top: 1px; }
+.hud-col-row > * { position: static; transform: none; }
+kbd { font-size: max(12px, 0.8em); }
+.t-left .toast { animation: toast-fade 3.2s ease both; }
+@keyframes toast-fade { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* phones held sideways (short screens): the left column only holds what matters right now */
+@media (orientation: landscape) and (max-height: 450px) {
+  .touch-ui #hud-objective.coaching .obj-detail { display: none; }
+  .touch-ui.riding .obj-hint { display: none; }
+  /* toasts float in the gap between the column and the minimap */
+  .touch-ui .t-left .toasts { position: absolute; left: calc(100% + 10px); top: calc(56px + env(safe-area-inset-top)); width: calc(100vw - min(300px, 38vw) - 210px); justify-items: center; }
+  .touch-ui .hud-prompt { bottom: calc(104px + env(safe-area-inset-bottom)); }
+  .touch-ui .ride-prompt { bottom: calc(148px + env(safe-area-inset-bottom)); }
+  .touch-ui .t-left .toast { text-align: center; }
+}
+/* narrow touch screens: the ride / followers buttons move above the thumb cluster, prompts stay narrow */
+@media (max-width: 760px) {
+  .touch-ui .t-ride { right: 100px; bottom: 76px; }
+  .touch-ui .t-follow { right: 160px; bottom: 130px; }
+  .touch-ui .hud-prompt { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .touch-ui .hud-prompt span { overflow: hidden; text-overflow: ellipsis; }
+  .touch-ui .slot { width: 40px; height: 40px; }
+  .touch-ui .hotbar { gap: 4px; }
 }
