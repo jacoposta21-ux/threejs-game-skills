@@ -44,7 +44,7 @@ Last updated: 2026-11-30. Branch `claude/color-the-world-game-chptrr`.
    measured (≤180 draw calls, ≤336k triangles in every captured view, 5 textures) but FPS/frame-time numbers from here
    are meaningless. Validate 60 FPS on a desktop GPU and the low tier on weak devices.
 2. **Balance is a design estimate beyond the first minutes.** Measured (headless, no cheats): first paint 0.7 s, first
-   coins 0.8 s, first object 11 s. Unlock times for later tools are computed from measured surface areas, not from a human
+   coins 0.8 s, first object 11.8 s. Unlock times for later tools are computed from measured surface areas, not from a human
    2–4 h playthrough.
 3. **No building LOD/impostors**: distant static geometry is merged chunks culled by frustum + far plane; props have
    distance culling. Simplified distant building meshes are a recommended next step.

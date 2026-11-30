@@ -9,7 +9,7 @@ evidence from this environment is valid; frame-rate numbers are not and are not 
 | --- | --- | --- |
 | Type check | `npx tsc --noEmit` | clean |
 | Unit (Vitest) | `npm run test:unit` | 13 / 13 passed |
-| E2E desktop + mobile (Playwright) | `npm run test:e2e` | see `artifacts/e2e-results.txt` (summary below) |
+| E2E desktop + mobile (Playwright) | `npm run test:e2e` | 12 / 12 passed (10.3 min headless) — `artifacts/e2e-results.txt` |
 | Canvas evidence | `npm run inspect:canvas -- --manifest artifacts/evidence.json` | 17 / 17 PASS, evidence checker OK |
 | Production build | `npm run build` / `npm run package` | OK — 835 KB JS (233 KB gzip), zip 231 KB, preview boots |
 
@@ -35,7 +35,7 @@ only and are not evidence that normal gameplay is balanced.**
 
 ### Measured opening (no cheats, headless)
 
-`artifacts/playthrough-opening.json`: first paint **0.7 s**, first coins **0.8 s**, first restored object **11.1 s**,
+`artifacts/playthrough-opening.json`: first paint **0.7 s**, first coins **0.8 s**, first restored object **11.8 s**,
 tutorial reached step 5 (“Visit the Upgrade Workshop”). Targets were 5 s / 30 s — met. Later unlock times are estimates
 (see `docs/ECONOMY.md`).
 
