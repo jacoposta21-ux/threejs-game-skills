@@ -1,4 +1,4 @@
-# RUA 10 — Street Football (v1.8.2 — release candidate)
+# RUA 10 — Street Football (v1.9.0 — release candidate)
 
 A 3D arcade street-football game for the browser: Three.js rendering, Rapier physics, a loose physically simulated ball, skeletal animation, and a Brazilian street court. It is built for CrazyGames-style distribution: one static bundle that loads fast.
 
@@ -17,7 +17,7 @@ Production build, local preview and the CrazyGames upload:
 ```bash
 npm run build      # outputs dist/ (relative paths, deploy anywhere)
 npm run preview    # http://127.0.0.1:4188
-npm run package    # build + checks + release/rua10-crazygames-v1.8.2.zip
+npm run package    # build + checks + release/rua10-crazygames-v1.9.0.zip
 ```
 
 Single self-contained HTML (double-click to play from disk, works offline; about 7.6 MB, physics WASM and models inlined):
@@ -97,6 +97,24 @@ Control follows the ball automatically: when a teammate wins it or receives your
   - On top: a stinger wipe in and out, a white flash on each cut, the scorer's name and number, and a "press any key to skip" hint.
   - Film look: grade, grain and a heavier vignette.
   - The ball trail now draws on the shot.
+
+## v1.9.0 — first minutes and coming back
+
+- **First-time hints.** Each tip appears once, when it is useful, and disappears as soon as you do it:
+  - idle in free play → move;
+  - running with the ball → sprint;
+  - a defender in front, or a while on the ball → skill;
+  - near goal → shoot;
+  - after the first skill → flair;
+  - pressed → pass;
+  - they have it close by → tackle;
+  - they have it far away → switch;
+  - meter full → Gamebreaker.
+
+  The text adapts to keyboard or touch, and the hints already seen are saved.
+- **Daily challenge with a streak.** One challenge a day for everyone, drawn from 16, for example "Score with a volley or a bicycle kick", "Win a match in Tokyo" or "Reach a x4 combo". Some count within a single match, others add up over the day, and some apply only on one court or in one mode. It is shown on the main menu with progress and the streak. When reached mid-match a toast announces it; at full time it pays 2,000 XP and extends the streak. Missing a day resets the streak.
+- **Player level.** Every match earns XP equal to its style points, plus 1,000 for a win. Level n needs 3,000 + 1,500 × (n − 1) XP. Levels unlock **boots** for your side (gold, neon, stealth, flamingo, ice) and a **signature celebration** (airplane, knee slide, fist pump, dance, jumps), chosen on the team screen. The results screen shows XP, level-ups, the challenge and new gear.
+- Check: `node tools/qa/metacheck.mjs [dir]`.
 
 ## v1.8.2 — goal net, touch controls
 

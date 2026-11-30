@@ -50,6 +50,7 @@
           </button>
         </div>
         <div id="trick-name" aria-live="off"></div>
+        <div id="hint" class="hidden" aria-live="polite"><kbd id="hint-key"></kbd><span id="hint-text"></span></div>
         <div id="lobby-bar"><span>FREE PLAY</span><small>Practise with the ball · <kbd>ESC</kbd> or <kbd>M</kbd> for the menu</small><button type="button" id="lobby-menu-btn">MENU</button></div>
         <aside id="controls-card">
           <button type="button" id="controls-toggle" aria-expanded="true">CONTROLS <small>C</small></button>
@@ -107,6 +108,16 @@
           <button type="button" class="menu-btn" data-menu="freeplay">FREE PLAY <small>ESC</small></button>
         </nav>
         <p class="menu-foot" id="menu-best"></p>
+        <aside id="meta-card">
+          <div class="lvl"><span>LEVEL</span><b id="meta-level">1</b><div class="xpbar"><i id="meta-xp"></i></div><small id="meta-xp-text"></small></div>
+          <div id="daily-card">
+            <header><span>DAILY CHALLENGE</span><em id="daily-streak"></em></header>
+            <p id="daily-text"></p>
+            <small id="daily-where"></small>
+            <div class="xpbar"><i id="daily-fill"></i></div>
+            <footer><b id="daily-prog"></b><span id="daily-reward"></span></footer>
+          </div>
+        </aside>
       </section>
 
       <section id="modes" class="screen panel hidden">

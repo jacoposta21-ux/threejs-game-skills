@@ -139,7 +139,27 @@ export class Menus {
     const players = team.players
       .map((pl) => `<div class="pl"><b>${pl.number}</b><span>${esc(pl.name)}</span><small>PACE</small>${pips(pl.spd)}<small>SHOT</small>${pips(pl.sht)}<small>SKILL</small>${pips(pl.skl)}</div>`)
       .join('');
-    $('team-detail').innerHTML = `<div class="kits">${kits}</div><div class="players">${players}</div>`;
+    // Your gear: boots and celebration, unlocked by level.
+    const meta = this.handlers.meta();
+    const gear = (kind, list, current) =>
+      list
+        .map((it) => {
+          const open = it.level <= meta.level;
+          const swatch = kind === 'boots' ? `<i class="boot" style="--c:${it.color ?? 'var(--paper)'}"></i>` : '';
+          return `<button type="button" class="gear${it.id === current ? ' selected' : ''}${open ? '' : ' locked'}" data-gear="${kind}:${it.id}" ${open ? '' : 'disabled'}>${swatch}<b>${esc(it.label)}</b>${open ? '' : `<em>LV ${it.level}</em>`}</button>`;
+        })
+        .join('');
+    $('team-detail').innerHTML = `<div class="kits">${kits}</div><div class="players">${players}</div>
+      <div class="gear-row"><span>BOOTS</span>${gear('boots', meta.BOOTS, meta.boots)}</div>
+      <div class="gear-row"><span>CELEBRATION</span>${gear('celebration', meta.CELEBRATIONS, meta.celebration)}</div>`;
+    for (const btn of $('team-detail').querySelectorAll('[data-gear]:not([disabled])')) {
+      btn.addEventListener('click', () => {
+        this.click();
+        const [kind, id] = btn.dataset.gear.split(':');
+        this.handlers.setCosmetic(kind, id);
+        this.renderTeams();
+      });
+    }
     for (const btn of $('team-detail').querySelectorAll('[data-kit]:not([disabled])')) {
       btn.addEventListener('click', () => {
         this.click();

@@ -261,6 +261,242 @@ body {
   100% { visibility: hidden; }
 }
 
+/* Main menu: level and today's challenge, to the right of the buttons. */
+#meta-card {
+  position: absolute;
+  right: calc(5vw + var(--safe-r));
+  top: 50%;
+  display: grid;
+  gap: 12px;
+  width: min(340px, 34vw);
+  transform: translateY(-50%);
+  font-family: var(--body);
+}
+
+#meta-card .lvl,
+#daily-card {
+  padding: 12px 14px;
+  background: rgba(14, 14, 14, 0.86);
+  border-left: 5px solid var(--yellow);
+}
+
+#meta-card .lvl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+}
+
+#meta-card .lvl span,
+#daily-card header span {
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: var(--yellow);
+}
+
+#meta-card .lvl b {
+  grid-row: span 2;
+  order: -1;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--paper);
+}
+
+#meta-card small {
+  font-weight: 700;
+  font-size: 13px;
+  color: #c9c9c9;
+}
+
+#meta-card .xpbar {
+  height: 8px;
+  margin: 4px 0;
+  background: rgba(255, 255, 255, 0.12);
+  transform: skewX(-18deg);
+}
+
+#meta-card .xpbar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--yellow), #ff8a1f);
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+#daily-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+#daily-card header em {
+  font-style: normal;
+  font-weight: 800;
+  font-size: 14px;
+  color: #ff8a1f;
+}
+
+#daily-card p {
+  margin: 6px 0 2px;
+  font-weight: 800;
+  font-size: 19px;
+  line-height: 1.2;
+  color: var(--paper);
+}
+
+#daily-card footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--paper);
+}
+
+#daily-card footer span {
+  color: var(--yellow);
+}
+
+#daily-card.done {
+  border-left-color: #4bff8a;
+}
+
+#daily-card.done #daily-prog {
+  color: #4bff8a;
+}
+
+@media (max-width: 760px), (max-height: 480px) {
+  #meta-card {
+    position: static;
+    width: min(92vw, 420px);
+    transform: none;
+  }
+  #meta-card .lvl b {
+    font-size: 34px;
+  }
+  #daily-card p {
+    font-size: 16px;
+  }
+}
+
+/* Team screen: your gear. */
+.gear-row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.gear-row > span {
+  min-width: 110px;
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.05em;
+  color: var(--yellow);
+}
+
+.gear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  font-family: var(--display);
+  font-size: 14px;
+  color: var(--paper);
+  background: rgba(30, 30, 30, 0.9);
+  cursor: pointer;
+}
+
+.gear b {
+  font-weight: 400;
+}
+
+.gear em {
+  font-style: normal;
+  font-family: var(--body);
+  font-weight: 800;
+  font-size: 12px;
+  color: #c9c9c9;
+}
+
+.gear.selected {
+  border-color: var(--yellow);
+}
+
+.gear.locked {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.boot {
+  width: 18px;
+  height: 10px;
+  background: var(--c);
+  border-radius: 2px 8px 3px 3px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* First-time hints: a key and one line, above the controls. */
+#hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(118px + var(--safe-b));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 560px);
+  padding: 8px 16px 8px 8px;
+  transform: translateX(-50%);
+  background: rgba(14, 14, 14, 0.88);
+  border-left: 5px solid #4bff8a;
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--paper);
+  pointer-events: none;
+}
+
+#hint kbd {
+  min-width: 44px;
+  font-size: 14px;
+  color: var(--ink);
+  background: #4bff8a;
+}
+
+#hint.in {
+  animation: hintIn 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+#hint.out {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+@keyframes hintIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+
+#hud.replay #hint,
+#hud.menu-open #hint {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 640px) {
+  #hint {
+    top: calc(36% + var(--safe-t));
+    bottom: auto;
+    font-size: 15px;
+  }
+}
+
 /* Free play (home screen): no score, no clock — a bar with the way into the menu. */
 #lobby-bar {
   display: none;

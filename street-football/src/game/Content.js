@@ -1,3 +1,5 @@
+import { META_DEFAULTS } from './Meta.js';
+
 // Game content: teams (kits, players, stats), match modes, venues and unlocks.
 // All teams and places are fictional street sides; no real clubs or brands.
 
@@ -125,7 +127,7 @@ export const TOURNAMENT_ROUNDS = [
 export class Progress {
   constructor(storage) {
     this.storage = storage;
-    this.data = { wins: 0, bestStyle: 0, tricks: 0, bicycleGoals: 0, tournaments: 0, firstTo5Wins: 0, tutorialDone: false };
+    this.data = { wins: 0, bestStyle: 0, tricks: 0, bicycleGoals: 0, tournaments: 0, firstTo5Wins: 0, tutorialDone: false, ...structuredClone(META_DEFAULTS) };
     try {
       Object.assign(this.data, JSON.parse(storage.get('progress') ?? '{}'));
     } catch {

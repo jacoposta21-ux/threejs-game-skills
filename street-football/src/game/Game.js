@@ -27,6 +27,8 @@ import { buildNeighborhood } from '../world/Neighborhood.js';
 import { buildFestoons } from '../world/Festoons.js';
 import { applyVenueLighting } from '../world/Environment.js';
 import { VENUE_STYLE, buildVenueBackdrop } from '../world/Venues.js';
+import { BOOTS, CELEBRATIONS, DAILY_XP, applyDaily, challengeWhere, dailyState, levelFor, matchXp } from './Meta.js';
+import { Hints } from '../ui/Hints.js';
 import { MODES, Progress, TEAM_LIST, TOURNAMENT_ROUNDS, UNLOCKS, VENUES, teamById } from './Content.js';
 
 function outfieldLook(teamId, r) {
@@ -93,6 +95,9 @@ export class Game {
     this.progress = new Progress(storage);
     // Menu choices (team, kit, court, mode) persist between sessions.
     this.choice = { team: 'can', kit: 'home', court: 'brazil', mode: 'quick', ...this.loadJson('choice') };
+    // Session-wide counters for the first-time hints.
+    this.hintCount = { tricks: 0, flair: 0, shots: 0, passes: 0, tackles: 0, switches: 0, moved: 0, idle: 0, withBall: 0, running: 0, sinceTrick: 0 };
+    this.matchLog = this.freshLog();
 
     // Actors: two teams of three outfield players plus a keeper each.
     this.ball = new Ball(physics, this.scene, this.rng);
@@ -145,6 +150,8 @@ export class Game {
         choose: (patch) => this.saveChoice(patch),
         content: () => ({ choice: this.choice, progress: this.progress, teams: TEAM_LIST, venues: VENUES, modes: MODES, unlocks: UNLOCKS }),
         freePlay: () => this.closeLobbyMenu(),
+        setCosmetic: (kind, id) => this.setCosmetic(kind, id),
+        meta: () => ({ level: levelFor(this.progress.data.xp).level, boots: this.progress.data.boots, celebration: this.progress.data.celebration, BOOTS, CELEBRATIONS }),
         resume: () => this.resume(),
         restart: () => this.restartFromMenu(),
         quit: () => this.quitToMenu(),
@@ -154,7 +161,9 @@ export class Game {
       this.audio,
       this.settings,
     );
+    this.hints = new Hints(this.progress);
     this.wireFeedback();
+    this.wireMeta();
     this.wireDom();
 
     physics.preStep.push((dt) => this.fixedUpdate(dt));
@@ -313,6 +322,148 @@ export class Game {
     return b.goals != null ? b : null;
   }
 
+  // ------------------------------------------------------------- meta (levels, daily, hints)
+
+  freshLog() {
+    return { goals: 0, aerialGoals: 0, tricks: 0, flair: 0, nutmegs: 0, slideWins: 0, maxCombo: 0, style: 0, gbGoals: 0, wins: 0, cleanWins: 0, court: null, mode: null };
+  }
+
+  /** Event plumbing for the match log (daily challenge, XP) and the hint counters. */
+  wireMeta() {
+    const ev = this.events;
+    const human = (p) => p && p === this.human?.p;
+    ev.on('trick', ({ player, kind, outcome, byHuman }) => {
+      if (outcome !== 'success' || !byHuman || player.team !== 'home') return;
+      const flair = ['elastico', 'sombrero', 'dragback'].includes(kind);
+      this.hintCount.tricks += 1;
+      this.hintCount.sinceTrick = 0;
+      if (flair) this.hintCount.flair += 1;
+      if (this.phase !== 'playing') return;
+      this.matchLog.tricks += 1;
+      if (flair) this.matchLog.flair += 1;
+      if (kind === 'nutmeg') this.matchLog.nutmegs += 1;
+      this.matchLog.maxCombo = Math.max(this.matchLog.maxCombo, this.combo ?? 0);
+      this.checkDailyLive();
+    });
+    ev.on('kick', ({ type, player }) => {
+      if (!human(player)) return;
+      if (type === 'shot') this.hintCount.shots += 1;
+      else this.hintCount.passes += 1;
+    });
+    ev.on('tackleStart', ({ player }) => {
+      if (human(player)) this.hintCount.tackles += 1;
+    });
+    ev.on('tackle', ({ tackler, success, slide, victim }) => {
+      if (success && slide && victim && tackler.team === 'home' && this.phase === 'playing') {
+        this.matchLog.slideWins += 1;
+        this.checkDailyLive();
+      }
+    });
+    ev.on('goal', ({ team, flight, lastTouchTeam }) => {
+      if (team !== 'home' || lastTouchTeam !== 'home') return;
+      this.matchLog.goals += 1;
+      if (flight.aerial) this.matchLog.aerialGoals += 1;
+      if (this.gb.active > 0) this.matchLog.gbGoals += 1;
+      this.checkDailyLive();
+    });
+  }
+
+  /** Mid-match: announce the daily challenge the moment it is reached (it is saved at full time). */
+  checkDailyLive() {
+    if (this.dailyAnnounced || this.autoplay) return;
+    const { challenge: c, state } = dailyState(structuredClone(this.progress.data));
+    if (state.done || (c.court && c.court !== this.venueId) || (c.mode && c.mode !== this.modeId)) return;
+    if (['wins', 'cleanWins'].includes(c.metric)) return;
+    const v = c.metric === 'style' ? this.style : this.matchLog[c.metric];
+    const total = c.per === 'match' ? v : state.progress + v;
+    if (total < c.target) return;
+    this.dailyAnnounced = true;
+    this.hud.toast(`DAILY CHALLENGE DONE! +${DAILY_XP} XP at full time`, 2.6);
+    this.audio.play('combo', { group: 'ui', volume: 0.7, rate: 1.4, variance: 0 });
+  }
+
+  /** Level, XP and today's challenge on the main menu. */
+  renderMeta() {
+    const d = this.progress.data;
+    const { level, into, need } = levelFor(d.xp);
+    const { challenge: c, state } = dailyState(d);
+    const $ = (id) => document.getElementById(id);
+    $('meta-level').textContent = level;
+    $('meta-xp').style.transform = `scaleX(${(into / need).toFixed(3)})`;
+    $('meta-xp-text').textContent = `${into.toLocaleString('en')} / ${need.toLocaleString('en')} XP`;
+    $('daily-text').textContent = c.text;
+    $('daily-where').textContent = challengeWhere(c);
+    $('daily-fill').style.transform = `scaleX(${(state.progress / c.target).toFixed(3)})`;
+    $('daily-prog').textContent = state.done ? 'DONE' : `${state.progress.toLocaleString('en')} / ${c.target.toLocaleString('en')}`;
+    $('daily-card').classList.toggle('done', state.done);
+    $('daily-streak').textContent = d.streak > 0 ? `🔥 ${d.streak} DAY${d.streak > 1 ? 'S' : ''}` : '';
+    $('daily-reward').textContent = `+${DAILY_XP} XP`;
+  }
+
+  /** What the hints need to know this frame. */
+  hintState(dt) {
+    const hk = this.human;
+    const hc = this.hintCount;
+    const blocked = this.paused || this.lobbyMenu || !['lobby', 'playing'].includes(this.phase) || !hk;
+    if (blocked) return { blocked: true };
+    const p = hk.p;
+    const speed = p.speed;
+    hc.moved += speed * dt;
+    hc.idle = speed < 0.3 ? hc.idle + dt : 0;
+    hc.withBall = hk.possession ? hc.withBall + dt : 0;
+    hc.running = hk.possession && speed > 2 ? hc.running + dt : 0;
+    hc.sinceTrick += dt;
+    const f = p.facing(new THREE.Vector3());
+    let defenderAhead = false;
+    let pressed = false;
+    for (const o of this.match.outfield('away')) {
+      const dx = o.p.position.x - p.position.x;
+      const dz = o.p.position.z - p.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 3.5 && (dx * f.x + dz * f.z) / Math.max(d, 1e-3) > 0.6) defenderAhead = true;
+      if (d < 2) pressed = true;
+    }
+    const owner = this.match.owner;
+    const theyHaveIt = owner && owner.team === 'away';
+    return {
+      blocked: false,
+      phase: this.phase,
+      idle: hc.idle,
+      moved: hc.moved,
+      hasBall: hk.possession,
+      runningWithBall: hc.running,
+      ballTime: hc.withBall,
+      sprinting: hk.sprinting,
+      defenderAhead,
+      pressed,
+      goalDist: Math.hypot(hk.attackSign * COURT.halfLength - p.position.x, p.position.z),
+      tricks: hc.tricks,
+      flair: hc.flair,
+      sinceTrick: hc.sinceTrick,
+      shots: hc.shots,
+      passes: hc.passes,
+      tackles: hc.tackles,
+      switches: hc.switches,
+      theyHaveIt,
+      carrierDist: theyHaveIt ? Math.hypot(owner.p.position.x - p.position.x, owner.p.position.z - p.position.z) : 99,
+      gbReady: this.gb.meter >= 1 && this.gb.active <= 0,
+    };
+  }
+
+  /** Boots / celebration chosen on the team screen (level-locked). */
+  setCosmetic(kind, id) {
+    const list = kind === 'boots' ? BOOTS : CELEBRATIONS;
+    const item = list.find((b) => b.id === id);
+    if (!item || item.level > levelFor(this.progress.data.xp).level) return;
+    this.progress.update((d) => {
+      d[kind] = id;
+    });
+    if (this.phase === 'lobby') {
+      const other = TEAM_LIST.find((t) => t.id !== this.choice.team) ?? TEAM_LIST[1];
+      this.applyTeams(this.choice.team, this.choice.kit, other.id);
+    }
+  }
+
   // ------------------------------------------------------------- content
 
   saveChoice(patch = {}) {
@@ -396,6 +547,9 @@ export class Game {
         u.uNumberOutline.value.set(kit.pattern === 2 ? '#f4f1e8' : '#0b2a14');
       });
     }
+    // Your boots (unlocked by level) on your side.
+    const boots = BOOTS.find((b) => b.id === this.progress.data.boots && b.color);
+    if (boots) for (const c of this.allPlayers.home) c.p.character.material?.userData?.uniforms?.uShoes.value.set(boots.color);
     this.hud.setTeams(home.short, away.short);
     this.crowd.setTeamColors(hk, ak);
     if (this.human) this.hud.setPlayer(this.human.p.look);
@@ -531,6 +685,7 @@ export class Game {
   }
 
   openLobbyMenu() {
+    this.renderMeta();
     this.lobbyMenu = true;
     document.getElementById('hud').classList.add('menu-open');
     this.input.releaseAll();
@@ -659,6 +814,7 @@ export class Game {
       .sort((a, b) => Math.hypot(a.p.position.x - ball.x, a.p.position.z - ball.z) - Math.hypot(b.p.position.x - ball.x, b.p.position.z - ball.z));
     const pick = mates[0];
     if (!pick || this.human?.possession) return;
+    this.hintCount.switches += 1;
     this.setHuman(pick);
     this.audio.play('click', { group: 'ui', variance: 0, volume: 0.6 });
   }
@@ -674,6 +830,9 @@ export class Game {
   startMatch() {
     this.audio.unlock().catch(() => {});
     this.prepareMatch();
+    this.matchLog = this.freshLog();
+    this.dailyAnnounced = false;
+    this.hints.reset();
     this.score = { home: 0, away: 0 };
     this.timeLeft = this.mode.duration ?? Infinity;
     this.style = 0;
@@ -1209,7 +1368,10 @@ export class Game {
     }
     // A celebration per goal: the airplane run, a knee slide, or a standing one to the camera.
     const kinds = ['airplane', 'slide', 'fist', 'dance', 'jump', 'airplane', 'slide'];
-    const kind = kinds[Math.floor(this.rng() * kinds.length)];
+    let kind = kinds[Math.floor(this.rng() * kinds.length)];
+    // Your side celebrates your way, once you have unlocked one.
+    const own = this.progress.data.celebration;
+    if (team === 'home' && own && own !== 'random') kind = own;
     const clip = { airplane: 'Celebrate_Airplane', slide: 'Celebrate_KneeSlide', fist: 'Celebrate_FistPump', dance: 'Dance_Loop', jump: 'Jump_Loop' }[kind];
     if (scorer) {
       scorer.anim.stopAll();
@@ -1413,6 +1575,7 @@ export class Game {
 
     this.hud.update(dt, this.hudState());
     this.updateTouchContext();
+    if (!this.autoplay && !this.pausedForScreenshot) this.hints.update(dt, this.hintState(dt), this.touchUi);
     if (!this.pausedForScreenshot) this.watchPerformance(dt);
     this.publishDiagnostics();
   }
@@ -1606,6 +1769,21 @@ export class Game {
     this.hud.banner(title, sub, { seconds: 2.2 });
     // Progress and kit unlocks.
     const s = this.stats;
+    // Match log → XP, level and today's challenge.
+    const log = this.matchLog;
+    Object.assign(log, { style: this.style, wins: won ? 1 : 0, cleanWins: won && this.score.away === 0 ? 1 : 0, court: this.venueId, mode: m.id });
+    const before = levelFor(this.progress.data.xp).level;
+    let dailyDone = false;
+    const xp = matchXp(log);
+    if (!this.autoplay) {
+      this.progress.update((d) => {
+        d.xp += xp;
+        dailyDone = applyDaily(d, log);
+      });
+    }
+    const after = levelFor(this.progress.data.xp).level;
+    const newItems = [...BOOTS, ...CELEBRATIONS].filter((it) => it.level > before && it.level <= after).map((it) => `${it.label} ${BOOTS.includes(it) ? 'boots' : 'celebration'}`);
+    this.metaResult = { xp: xp + (dailyDone ? DAILY_XP : 0), before, after, dailyDone, newItems };
     this.newUnlocks = this.autoplay ? [] : this.progress.update((d) => {
       if (won) d.wins += 1;
       d.bestStyle = Math.max(d.bestStyle, this.style);
@@ -1637,6 +1815,13 @@ export class Game {
     }
     const extra = {};
     if (m.styleGoal) extra['STYLE TARGET'] = `${this.style.toLocaleString('en')} / ${m.styleGoal.toLocaleString('en')}`;
+    const mr = this.metaResult;
+    if (mr) {
+      extra.XP = `+${mr.xp.toLocaleString('en')}${mr.after > mr.before ? `  •  LEVEL UP! ${mr.before} → ${mr.after}` : `  •  LEVEL ${mr.after}`}`;
+      const { challenge: c, state } = dailyState(this.progress.data);
+      extra['DAILY CHALLENGE'] = mr.dailyDone ? `DONE! +${DAILY_XP} XP  •  streak ${this.progress.data.streak}` : state.done ? 'Done for today' : `${state.progress.toLocaleString('en')} / ${c.target.toLocaleString('en')} — ${c.text}`;
+      if (mr.newItems.length) extra['NEW GEAR'] = mr.newItems.join(', ');
+    }
     if (this.newUnlocks?.length) extra.UNLOCKED = this.newUnlocks.join(', ');
     this.menus.showResults(this.score, {
       ...extra,
