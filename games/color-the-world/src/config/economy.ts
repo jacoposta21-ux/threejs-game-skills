@@ -22,7 +22,7 @@ export interface ToolDef {
 }
 
 export const TOOLS: ToolDef[] = [
-  { id: 'brush', name: 'Paintbrush', key: '1', price: 0, requiresIsland: 0, icon: '🖌️', blurb: 'Precise strokes for furniture and details.', range: 4.6, radius: 0.55, rate: 1500, paintPerM2: 0.55, drainPerSec: 0.25, shotCost: 0, interval: 0, color: '#ff7a59' },
+  { id: 'brush', name: 'Paintbrush', key: '1', price: 0, requiresIsland: 0, icon: '🖌️', blurb: 'Precise strokes for furniture and details.', range: 4.6, radius: 0.55, rate: 1500, paintPerM2: 0.4, drainPerSec: 0.1, shotCost: 0, interval: 0, color: '#ff7a59' },
   { id: 'roller', name: 'Paint Roller', key: '2', price: 450, requiresIsland: 0, icon: '🧻', blurb: 'Wide band of paint. Unbeatable on walls and roads, up close.', range: 3.0, radius: 0.42, rate: 1400, paintPerM2: 0.42, drainPerSec: 0.3, shotCost: 0, interval: 0, color: '#5aa9e6' },
   { id: 'spray', name: 'Spray Gun', key: '3', price: 2400, requiresIsland: 2, icon: '💨', blurb: 'Soft spray cone at medium range — trees and complex shapes.', range: 11, radius: 0.5, rate: 520, paintPerM2: 0.4, drainPerSec: 0.6, shotCost: 0, interval: 0, color: '#7fc97a' },
   { id: 'paintball', name: 'Paintball Launcher', key: '4', price: 7500, requiresIsland: 6, icon: '🔵', blurb: 'Lobbed paint balls splash distant rooftops.', range: 70, radius: 1.7, rate: 520, paintPerM2: 0.3, drainPerSec: 0, shotCost: 1.2, interval: 0.22, color: '#b07de8' },

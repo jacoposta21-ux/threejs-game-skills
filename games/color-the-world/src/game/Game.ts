@@ -161,8 +161,11 @@ export class Game {
       sfx: (n, i) => this.audio.sfx(n, i),
       shake: (a) => (this.shake = Math.max(this.shake, this.state.settings.reducedMotion ? a * 0.2 : a)),
       noPaint: () => {
+        // warn once per empty tank (re-armed when the tank is refilled), not every second
+        if (this.outOfPaintWarned) return;
+        this.outOfPaintWarned = true;
         this.audio.sfx('nopaint');
-        this.ui.toast('Out of paint!', 'Refill at a paint station (R on the map)', '#e0453c');
+        this.ui.toast('Out of paint!', 'Refill at a paint station — follow the marker', '#e0453c', false, 4000);
         this.setNearestRefillWaypoint();
       },
       wave: (c, r) => this.startWave(c, r),
@@ -300,8 +303,17 @@ export class Game {
     if (this.state.tutorial < TUTORIAL.length) this.ui.hint(this.tutorialText(this.state.tutorial));
   }
 
+  private starting = false;
+
   private async startNew(): Promise<void> {
-    await this.saves.wipe();
+    if (this.starting) return; // ignore double clicks while the old save is being wiped
+    this.starting = true;
+    document.getElementById('title')!.classList.add('hidden');
+    try {
+      await this.saves.wipe();
+    } finally {
+      this.starting = false;
+    }
     const settings = this.state.settings;
     this.state = newState(settings);
     this.world.atlas.clearAll();
@@ -396,8 +408,11 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ economy
+  private outOfPaintWarned = false;
+
+  /** Purchases work anywhere (Tab); workshops are where you open it with E. */
   private atWorkshop(): boolean {
-    return this.nearWorkshop || this.state.creative;
+    return true;
   }
 
   private buyTool(id: ToolId): void {
@@ -853,6 +868,7 @@ export class Game {
         if (this.input.consume('KeyE')) this.openShop();
       }
     }
+    if (s.paint > cap * 0.2) this.outOfPaintWarned = false;
     // portable pump
     const pump = upgradeValue(s, 'portable');
     if (pump > 0 && !this.tools.firing) s.paint = Math.min(cap, s.paint + pump * dt);
@@ -1102,7 +1118,6 @@ export class Game {
   private openShop(): void {
     this.ui.open('shop');
     this.ui.renderShop(this.state, this.droneViews(), this.paint.islandProgress());
-    if (!this.nearWorkshop && !this.state.creative) this.ui.toast('Browsing only', 'Stand at a Workshop (W on the map) to buy', '#ffd166', false, 2400);
     if (this.state.tutorial === 5 && this.nearWorkshop) this.advanceTutorial();
   }
 
