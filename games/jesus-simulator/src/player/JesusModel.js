@@ -189,6 +189,8 @@ export class JesusModel {
     // hair: crown, centre part, long back panel, side locks
     this.head.add(part(roundedBox(0.6, 0.18, 0.58, 0.08), m.hair, 0, 0.57, -0.01));
     this.head.add(part(roundedBox(0.58, 0.12, 0.2, 0.05), m.hair, 0, 0.5, 0.2));
+    // fixed hair over the whole back of the head: the skin never shows behind the swinging back panel
+    this.head.add(part(roundedBox(0.57, 0.54, 0.07, 0.03), m.hair, 0, 0.29, -0.255));
     this.hairBack = new THREE.Group();
     this.hairBack.position.set(0, 0.5, -0.24);
     this.hairBack.add(part(roundedBox(0.6, 0.72, 0.13, 0.06), m.hair, 0, -0.3, -0.02));
@@ -304,7 +306,8 @@ export class JesusModel {
     this.skirt.rotation.z = sw * 0.05 * amp;
     this.head.rotation.x = -this.lean * 0.6;
     this.head.rotation.y = (1 - this.moveBlend) * Math.sin(this.time * 0.45) * 0.25;
-    this.hairBack.rotation.x = -(speedN * 0.35 * this.moveBlend) - air * 0.25 + Math.sin(this.phase * 2) * 0.03 * amp;
+    // positive x-rotation swings the panel's lower edge backwards (trailing), never forward into the head
+    this.hairBack.rotation.x = Math.max(0, speedN * 0.35 * this.moveBlend + air * 0.25 + Math.sin(this.phase * 2) * 0.03 * amp);
     this.sashTail.rotation.x = -(speedN * 0.6) - air * 0.4 + Math.sin(this.phase * 2 + 1) * 0.12 * amp;
 
     // landing squash
