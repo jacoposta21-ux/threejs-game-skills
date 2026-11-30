@@ -111,7 +111,16 @@ export class Game {
     this.input = new Input(canvas);
   }
 
+  private readyResolve!: () => void;
+  private ready = new Promise<void>((r) => (this.readyResolve = r));
+
   async boot(): Promise<void> {
+    // Test hooks exist immediately and wait for the world (inspector/QA tooling may call them early).
+    const early = (name: string) => async (...args: unknown[]) => {
+      await this.ready;
+      return (window.__THREE_GAME_TEST_HOOKS__ as Record<string, (...a: unknown[]) => unknown>)[name](...args);
+    };
+    window.__THREE_GAME_TEST_HOOKS__ = { setState: early('setState'), setPausedForScreenshot: early('setPausedForScreenshot'), seed: early('seed') };
     const ui = (this.ui = new UI(this.actions(), this.input));
     ui.loading(0.1, 'Mixing paint…');
     Platform.loadingStart();
@@ -185,6 +194,7 @@ export class Game {
     this.placeTitleCamera();
     this.setupLifecycle();
     requestAnimationFrame(this.frame);
+    this.readyResolve();
   }
 
   // ------------------------------------------------------------------ lifecycle
@@ -287,7 +297,7 @@ export class Game {
     this.drones.sync(this.state);
     this.input.requestLock();
     Platform.gameplayStart();
-    if (this.state.tutorial < TUTORIAL.length) this.ui.hint(TUTORIAL[this.state.tutorial]);
+    if (this.state.tutorial < TUTORIAL.length) this.ui.hint(this.tutorialText(this.state.tutorial));
   }
 
   private async startNew(): Promise<void> {
@@ -494,7 +504,7 @@ export class Game {
     const area = this.paint.stamp(hit.point, p.radius, p.amount, null, null, null);
     this.tools.consumeImpact(this.state, p.kind === 'shell' ? 'cannon' : 'paintball', area, this.state.creative);
     const n = p.kind === 'shell' ? 40 : 14;
-    this.particles.burst(hit.point.clone().addScaledVector(hit.normal, 0.1), hit.normal, '#' + p.color.getHexString(), n, p.kind === 'shell' ? 9 : 5, p.kind === 'shell' ? 0.16 : 0.08);
+    this.particles.burst(hit.point.clone().addScaledVector(hit.normal, 0.1), hit.normal, '#' + p.color.getHexString(), n, p.kind === 'shell' ? 9 : 5, p.kind === 'shell' ? 0.1 : 0.07);
     if (hit.color) this.particles.burst(hit.point, hit.normal, hit.color, Math.floor(n / 2), 4, 0.07);
     const d = hit.point.distanceTo(this.player.position);
     this.audio.sfx(p.kind === 'shell' ? 'boom' : 'splat', Math.max(0.2, 1 - d / 80));
@@ -1012,11 +1022,16 @@ export class Game {
   private advanceTutorial(): void {
     this.state.tutorial++;
     this.audio.sfx('click');
-    if (this.state.tutorial < TUTORIAL.length) this.ui.hint(TUTORIAL[this.state.tutorial]);
+    if (this.state.tutorial < TUTORIAL.length) this.ui.hint(this.tutorialText(this.state.tutorial));
     else {
       this.ui.hint(null);
       this.ui.toast('You\'re a natural!', 'Restore districts, buy tools, and bring the island back to life', '#7fc97a');
     }
+  }
+
+  private tutorialText(i: number): string {
+    if (!this.input.touchActive) return TUTORIAL[i];
+    return ['Drag on the right side to look around', 'Use the left stick to walk to the fountain', 'Hold the paint button while aiming at the fountain', TUTORIAL[3], TUTORIAL[4], 'Visit the Upgrade Workshop (⚒ button)'][i];
   }
 
   private objectiveText(here: DistrictId): string {
@@ -1216,12 +1231,12 @@ export class Game {
     };
     const viewpoints: Record<string, { x: number; z: number; yaw: number; pitch: number; y?: number; district: DistrictId }> = {
       village: { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw, pitch: -0.05, district: 'village' },
-      farm: vp(97, -70, 124, -100, 'farm', 4),
+      farm: vp(80, -76, 122, -98, 'farm', 6),
       forest: vp(-92, -50, -118, -86, 'forest', 5),
       harbor: vp(78, 126, 112, 166, 'harbor', 0),
       city: vp(-66, 100, -126, 100, 'city', 12),
-      industry: vp(108, 30, 152, 30, 'industry', 6),
-      summit: vp(-4, -140, 10, 20, 'mountain', -10),
+      industry: vp(104, 40, 150, 24, 'industry', 6),
+      summit: vp(-6, -138, 6, 20, 'mountain', 26),
     };
     const setView = (v: (typeof viewpoints)[string]) => {
       game.player.spawn(v.x, v.z, v.yaw);

@@ -193,7 +193,7 @@ export class UI {
       cd.style.transform = `scaleY(${o.cooldown})`;
     } else cd?.remove();
     const pr = $('prompt');
-    if (o.prompt) {
+    if (o.prompt && !this.testMode) {
       pr.innerHTML = o.prompt;
       pr.classList.remove('hidden');
     } else pr.classList.add('hidden');

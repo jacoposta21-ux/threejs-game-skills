@@ -166,7 +166,11 @@ export class ToolController {
   }
 
   equip(id: ToolId): void {
-    for (const [k, m] of this.models) m.group.visible = k === id;
+    const scale: Record<ToolId, number> = { brush: 1, roller: 0.85, spray: 0.62, paintball: 0.6, cannon: 0.52, beam: 0.7, drones: 0.8, wave: 0.62 };
+    for (const [k, m] of this.models) {
+      m.group.visible = k === id;
+      m.group.scale.setScalar(scale[k]);
+    }
     this.equipT = 0;
     this.hooks.sfx('equip');
   }

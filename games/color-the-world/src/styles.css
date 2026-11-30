@@ -209,5 +209,5 @@ button { font-family: inherit; }
   .tool-name { bottom: 58px; font-size: 13px; }
   #hint { font-size: 13px; top: calc(70px + var(--safe-t)); }
   .tbtn.small { top: auto; }
-  #t-menu, #t-shop, #t-map { top: calc(170px + var(--safe-t)); }
+  #t-menu, #t-shop, #t-map { top: calc(214px + var(--safe-t)); }
 }
