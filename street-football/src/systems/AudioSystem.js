@@ -365,21 +365,43 @@ export class AudioSystem {
       this.venueAudio.set(id, { music: toBuffer(music), gain: Math.min(0.24, 0.016 / Math.max(rms, 0.02)), sounds: sounds.map(toBuffer) });
       if (this.venue === id) this.startMusic(id);
     };
-    // Rendering takes a moment: off the main thread where workers exist.
-    try {
-      this.worker ??= new MusicWorker();
-      const onMessage = ({ data }) => {
-        if (data.id !== id) return;
-        this.worker.removeEventListener('message', onMessage);
-        done(data);
-      };
-      this.worker.addEventListener('message', onMessage);
-      this.worker.postMessage({ id, seed });
-    } catch {
+    const onMain = () =>
       setTimeout(() => {
         const rng = createRng(seed);
         done({ music: venueMusic(id, rng), sounds: venueSounds(id, rng) });
       }, 0);
+    // Rendering takes a moment: off the main thread where workers exist. A worker
+    // that cannot start (blocked, or missing from a one-file build) fails later,
+    // asynchronously: then this and every later court renders on the main thread.
+    if (this.noWorker) {
+      onMain();
+      return;
+    }
+    try {
+      this.worker ??= new MusicWorker();
+      const onMessage = ({ data }) => {
+        if (data.id !== id) return;
+        cleanup();
+        done(data);
+      };
+      const onError = () => {
+        cleanup();
+        this.noWorker = true;
+        this.worker?.terminate();
+        this.worker = null;
+        onMain();
+      };
+      const w = this.worker;
+      const cleanup = () => {
+        w.removeEventListener('message', onMessage);
+        w.removeEventListener('error', onError);
+      };
+      w.addEventListener('message', onMessage);
+      w.addEventListener('error', onError);
+      w.postMessage({ id, seed });
+    } catch {
+      this.noWorker = true;
+      onMain();
     }
   }
 
