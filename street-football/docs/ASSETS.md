@@ -9,7 +9,9 @@ Everything shipped in this project may be redistributed in a commercial browser 
 | Football clips (shot, pass, poke tackle, nine tricks in left and right versions, keeper set / dive / throw, airplane celebration, dejected) | Authored in code on the same skeleton (`src/animation/FootballClips.js`) | Original, project licence | runtime | — |
 | Kits, numbers, extra hairstyles (afro, curls, twists, headbands) | Generated in code (`KitMaterial.js`, `Hair.js`). The kit is painted over the CC0 body, which keeps its own painted skin and face. | Original | runtime | — |
 | Festoons (bandeirinhas), plastic chairs, crates, dust motes | Procedural (`Festoons.js`, `Vfx.js`) | Original | runtime | — |
-| Batucada loop (surdo, caixa, tamborim, agogô, ganzá) | Synthesised (`AudioSystem.js`) | Original | runtime | — |
+| Court music: Rio batucada, New York boom-bap, London 2-step garage, Tokyo electronica, Barcelona rumba (nylon guitar, palmas, cajón) | Synthesised from original patterns (`src/systems/VenueMusic.js`), rendered in a Web Worker when the court is chosen | Original | runtime | — |
+| City sounds: New York siren, London train over the arches, Tokyo crossing signal, Barcelona church bells, Rio moped | Synthesised (`src/systems/VenueMusic.js`) | Original | runtime | — |
+| Hairstyles other than the buzz cut (parted, long, buns, afro, curly, twists) | Procedural geometry (`src/animation/Hair.js`) | Original | runtime | — |
 | Court, asphalt, plaster, brick, graffiti murals, chain-link, nets, ad boards, crowd sprites, ball | Procedurally generated canvases (`src/world/ProceduralTextures.js`, `src/entities/Ball.js`) | Original | runtime | — |
 | Neighbourhood geometry | Procedural (`src/world/Neighborhood.js`, `Court.js`) | Original | runtime | — |
 | New York, London, Tokyo and Barcelona backdrops, facades, neon signs, court paints and centre art | Procedural (`src/world/Venues.js`, `ProceduralTextures.js`) | Original | runtime | — |

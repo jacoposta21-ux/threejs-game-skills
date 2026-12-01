@@ -694,6 +694,87 @@ body {
   opacity: 0;
 }
 
+/* Commentary: a broadcast-style caption under the scoreboard. */
+#commentary {
+  position: absolute;
+  top: calc(66px + var(--safe-t));
+  left: 50%;
+  display: flex;
+  align-items: stretch;
+  max-width: min(92vw, 620px);
+  transform: translateX(-50%) skewX(-10deg);
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+}
+
+#commentary i {
+  padding: 4px 8px;
+  background: var(--red);
+  color: var(--paper);
+  font: 800 12px/1.6 var(--body);
+  font-style: normal;
+  letter-spacing: 0.12em;
+}
+
+#commentary span {
+  padding: 4px 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--display);
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#commentary.in {
+  animation: commentIn 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+#commentary.out {
+  animation: commentOut 0.3s ease-in both;
+}
+
+@keyframes commentIn {
+  from { opacity: 0; transform: translateX(-62%) skewX(-10deg); }
+  to { opacity: 1; transform: translateX(-50%) skewX(-10deg); }
+}
+
+@keyframes commentOut {
+  from { opacity: 1; transform: translateX(-50%) skewX(-10deg); }
+  to { opacity: 0; transform: translateX(-38%) skewX(-10deg); }
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  /* Below the player chip, style and meters. */
+  #commentary {
+    top: calc(196px + var(--safe-t));
+    max-width: 92vw;
+  }
+
+  #commentary span {
+    font-size: 17px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+#hud.lobby #commentary {
+  display: none;
+}
+
+@media (max-height: 480px) {
+  #commentary {
+    top: calc(64px + var(--safe-t));
+  }
+
+  #commentary span {
+    font-size: 15px;
+  }
+}
+
 #trick-name.show {
   animation: trickName 1.1s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
 }

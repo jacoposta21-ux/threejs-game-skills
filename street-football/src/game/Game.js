@@ -29,6 +29,7 @@ import { applyVenueLighting } from '../world/Environment.js';
 import { VENUE_STYLE, buildVenueBackdrop } from '../world/Venues.js';
 import { BOOTS, CELEBRATIONS, DAILY_XP, applyDaily, challengeWhere, dailyState, levelFor, matchXp } from './Meta.js';
 import { Hints } from '../ui/Hints.js';
+import { Commentary } from '../ui/Commentary.js';
 import { MODES, Progress, TEAM_LIST, TOURNAMENT_ROUNDS, UNLOCKS, VENUES, teamById } from './Content.js';
 
 function outfieldLook(teamId, r) {
@@ -162,6 +163,7 @@ export class Game {
       this.settings,
     );
     this.hints = new Hints(this.progress);
+    this.commentary = new Commentary(this.rng);
     this.aimMarker = this.buildAimMarker();
     this.wireFeedback();
     this.wireMeta();
@@ -543,6 +545,7 @@ export class Game {
     this.venueStyle = style;
     const seed = [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
     applyVenueLighting(this.env, style);
+    this.audio.setVenue(id);
     this.court.setSurface(style.court, createRng(seed), style.ads ?? null);
     this.court.ground.material.color.set(style.ground);
     // New York is a rooftop: the street-level ground plane would hide the drop.
@@ -587,6 +590,15 @@ export class Game {
         c.p.look.name = pl.name;
         c.p.name = pl.name;
         c.p.look.number = pl.number;
+        // Each side's own faces and hair (height and build stay with the role).
+        const key = `${team.id}:${pl.name}`;
+        if (pl.look && c.lookKey !== key) {
+          c.lookKey = key;
+          Object.assign(c.p.look, pl.look);
+          c.p.look.beard = !!pl.look.beard;
+          c.p.look.headband = pl.look.headband ?? null;
+          this.lib.restyle(c.p.character, c.p.look);
+        }
         const u = c.p.character.material?.userData?.uniforms;
         if (!u) return;
         u.uJersey.value.set(kit.jersey);
@@ -671,6 +683,8 @@ export class Game {
     this.goldenGoal = false;
     this.matchOver = false;
     this.lastResult = null;
+    this.goalsBy = new Map();
+    this.commentary.reset();
   }
 
   /** Banner subtitle at kick-off for the current mode. */
@@ -701,6 +715,7 @@ export class Game {
    */
   enterLobby({ openMenu = false } = {}) {
     this.endGamebreaker(true);
+    this.commentary.reset();
     this.goldenGoal = false;
     this.matchOver = false;
     const other = TEAM_LIST.find((t) => t.id !== this.choice.team) ?? TEAM_LIST[1];
@@ -1043,6 +1058,7 @@ export class Game {
     });
     ev.on('tackle', ({ tackler, success, victim, slide }) => {
       if (!success) return;
+      if (slide && victim && this.phase === 'playing') this.commentary.say('slide', { n: tackler.name }, { delay: 0.2 });
       const at = this.ball.mesh.position;
       this.audio.play('kickSoft', { volume: 0.7, rate: 0.85, at });
       this.vfx.dust(at, 0.8);
@@ -1066,6 +1082,7 @@ export class Game {
       this.crowd.react(0.55);
       this.cameraRig.addTrauma(0.2);
       this.hud.popup(type === 'catch' ? 'SAVED!' : 'PARRIED!', new THREE.Vector3(keeper.position.x, 2.4, keeper.position.z), this.camera, { big: true });
+      if (this.phase === 'playing') this.commentary.say(type === 'catch' ? 'save' : 'parry', { k: keeper.name }, { priority: 2, delay: 0.3 });
     });
     ev.on('keeperDive', () => this.audio.play('step', { volume: 0.5, rate: 0.7 }));
     ev.on('keeperThrow', () => this.audio.play('kickSoft', { volume: 0.35, rate: 1.3 }));
@@ -1097,7 +1114,7 @@ export class Game {
     ev.on('trick', (e) => this.onTrick(e));
   }
 
-  onTrick({ player, label, points, outcome, solo, kind, byHuman }) {
+  onTrick({ player, label, points, outcome, solo, kind, byHuman, victim }) {
     const at = new THREE.Vector3(player.position.x, 2.3, player.position.z);
     const home = this.isHome(player);
     if (this.phase === 'lobby') {
@@ -1105,6 +1122,12 @@ export class Game {
       return;
     }
     if (this.phase !== 'playing') return;
+    if (outcome === 'success' && !solo && victim) {
+      const v = { n: player.name, v: victim.name };
+      if (kind === 'nutmeg') this.commentary.say('nutmeg', v, { priority: 2 });
+      else if (kind === 'rainbow' || kind === 'sombrero') this.commentary.say('lift', v, { priority: 2 });
+      else if (home && this.combo >= 1) this.commentary.say('skins', v);
+    }
     if (!home) {
       // AI opponents' moves: crowd reaction only.
       if (outcome === 'success' && !solo) {
@@ -1178,6 +1201,10 @@ export class Game {
       case 'post':
         this.audio.play('post', { volume: 0.4 + vol * 0.7, at });
         this.flight.post = true;
+        if (this.flight.type === 'shot' && this.phase === 'playing' && Math.abs(at.x) > COURT.halfLength - 1) {
+          const defending = Math.sign(at.x) === Math.sign(this.match.ownGoalX('home')) ? 'home' : 'away';
+          this.commentary.say('post', { t: TEAMS[defending].name }, { priority: 2, delay: 0.2 });
+        }
         this.vfx.sparks(at, 14);
         this.cameraRig.addTrauma(0.25);
         if (Math.abs(at.x) > COURT.halfLength - 1) {
@@ -1434,6 +1461,7 @@ export class Game {
     this.cameraRig.setMode('goal', scorer ?? this.human.p);
 
     const scoreLine = `${TEAMS.home.short} ${this.score.home} - ${this.score.away} ${TEAMS.away.short}`;
+    this.commentGoal(team, scorer, ownGoal, at);
     if (home) {
       this.stats.goals += 1;
       this.stats.onTarget += 1;
@@ -1467,6 +1495,33 @@ export class Game {
       this.stats.conceded += 1;
       this.hud.banner(ownGoal ? 'OWN GOAL' : 'GOAL', `${TEAMS.away.name} • ${scoreLine}`);
     }
+  }
+
+  /** The commentary line for a goal: the most telling thing about it. */
+  commentGoal(team, scorer, ownGoal, at) {
+    const f = this.flight;
+    const name = scorer?.look?.name ?? '';
+    const key = `${team}:${name}`;
+    const goals = ownGoal ? 0 : (this.goalsBy?.get(key) ?? 0) + 1;
+    this.goalsBy?.set(key, goals);
+    const us = this.score[team];
+    const them = this.score[this.match.opponent(team)];
+    const far = f.scorerX != null && Math.abs(f.scorerX - Math.sign(at.x) * COURT.halfLength) > 13;
+    let kind;
+    if (this.goldenGoal) kind = 'golden';
+    else if (ownGoal) kind = 'ownGoal';
+    else if (goals === 3) kind = 'hattrick';
+    else if (f.aerial === 'bicycle') kind = 'bicycle';
+    else if (this.mode.duration && this.timeLeft < 20 && us - them <= 1) kind = 'late';
+    else if (far) kind = 'distance';
+    else if (f.aerial === 'volley') kind = 'volley';
+    else if (us + them === 1) kind = 'opener';
+    else if (us === them) kind = 'level';
+    else if (us - them === 1) kind = 'lead';
+    else if (us > them) kind = 'extend';
+    else kind = 'pullBack';
+    const n = ownGoal ? (this.ball.lastTouch?.look?.name ?? '') : name;
+    this.commentary.say(kind, { n, t: TEAMS[team].name, s: `${Math.max(us, them)}-${Math.min(us, them)}` }, { priority: 3, delay: 2.5 }); // after the GOAL banner
   }
 
   updateCelebration(dt) {
@@ -1614,8 +1669,9 @@ export class Game {
     this.syncVisuals(alpha, dt * scale);
     this.recordReplay(dt);
     this.crowd.update(this.reducedMotion ? 0 : dt);
-    // The batucada swells with the crowd's excitement.
-    this.audio.setLoopIntensity('batucada', this.venueId === 'brazil' ? 0.8 + this.crowd.excitement * 2.2 : 0);
+    // The court's music swells with the crowd's excitement.
+    this.audio.setMusicIntensity(0.85 + this.crowd.excitement * 1.4);
+    this.audio.update(dt);
     this.festoons.update(this.reducedMotion ? 0 : performance.now() / 1000);
     if (this.shotTracking > 0) this.shotTracking -= dt;
     if (this.cameraRig.mode === 'menu') this.updateMenuCamera(dt);
@@ -1630,6 +1686,7 @@ export class Game {
     this.updateAimMarker(dt);
     this.updateTouchContext();
     if (!this.autoplay && !this.pausedForScreenshot) this.hints.update(dt, this.hintState(dt), this.touchUi);
+    this.commentary.update(dt);
     if (!this.pausedForScreenshot) this.watchPerformance(dt);
     this.publishDiagnostics();
   }
@@ -1764,8 +1821,14 @@ export class Game {
         }
         break;
       }
-      case 'playing':
+      case 'playing': {
+        const before = this.timeLeft;
         this.timeLeft -= dt;
+        if (before > 60 && this.timeLeft <= 60 && this.mode.duration > 90) {
+          const h = this.score.home;
+          const a = this.score.away;
+          this.commentary.say('minute', { s: h === a ? `${h}-${a}` : `${Math.max(h, a)}-${Math.min(h, a)} ${h > a ? TEAMS.home.short : TEAMS.away.short}` });
+        }
         if (this.timeLeft <= 0) {
           this.timeLeft = 0;
           if (this.mode.id === 'tournament' && this.score.home === this.score.away) {
@@ -1777,6 +1840,7 @@ export class Game {
           } else this.fullTime();
         }
         break;
+      }
       case 'goal':
         if (this.phaseTime >= MATCH.goalCelebration) {
           if (this.replay.available && !this.skipReplays) this.startReplay();

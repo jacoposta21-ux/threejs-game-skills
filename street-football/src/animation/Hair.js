@@ -26,7 +26,7 @@ function bumpy(geo, amount, seed) {
 /**
  * Builds a hairstyle in the mannequin's bind-pose geometry space, then moves it
  * into the head bone's local space so it follows the head rigidly.
- * styles: buzz | afro | curly | twists | bald ; optional headband.
+ * styles: buzz | parted | long | buns | afro | curly | twists | bald ; optional headband.
  */
 export function createHair(look, head, headBoneInverse) {
   const C = head.center;
@@ -58,6 +58,32 @@ export function createHair(look, head, headBoneInverse) {
       const b = new THREE.IcosahedronGeometry(S.x * 0.12, 1);
       b.translate(C.x + Math.cos(a) * S.x * r, C.y + S.y * (0.42 - r * 0.25), C.z + Math.sin(a) * S.z * r - S.z * 0.05);
       parts.push(b);
+    }
+  } else if (style === 'parted' || style === 'long' || style === 'buns') {
+    // A close cap, then: a side-swept top (parted), a fall to the neck (long) or two buns.
+    const base = new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.57);
+    base.scale(S.x * 0.55, S.y * 0.58, S.z * 0.58);
+    base.rotateX(-0.3);
+    base.translate(C.x, C.y + S.y * 0.08, C.z - S.z * 0.04);
+    parts.push(base);
+    if (style === 'parted') {
+      const top = bumpy(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), 0.05, 7);
+      top.scale(S.x * 0.46, S.y * 0.2, S.z * 0.5);
+      top.rotateZ(-0.12);
+      top.translate(C.x + S.x * 0.05, C.y + S.y * 0.36, C.z + S.z * 0.03);
+      parts.push(top);
+    } else if (style === 'long') {
+      // Back half of a tapered tube from the crown to the nape.
+      const fall = bumpy(new THREE.CylinderGeometry(S.x * 0.53, S.x * 0.46, S.y * 0.82, 18, 4, false, Math.PI / 2, Math.PI), 0.03, 5);
+      fall.scale(1, 1, S.z / S.x);
+      fall.translate(C.x, C.y - S.y * 0.12, C.z - S.z * 0.06);
+      parts.push(fall);
+    } else {
+      for (const sx of [-1, 1]) {
+        const bun = bumpy(new THREE.SphereGeometry(S.x * 0.17, 14, 10), 0.06, 2 + sx);
+        bun.translate(C.x + sx * S.x * 0.3, C.y + S.y * 0.48, C.z - S.z * 0.08);
+        parts.push(bun);
+      }
     }
   } else if (style === 'twists') {
     const base = new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52);

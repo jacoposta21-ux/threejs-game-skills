@@ -6,121 +6,13 @@ import postUrl from '../assets/audio/post.mp3?url';
 import applauseUrl from '../assets/audio/applause.mp3?url';
 import * as THREE from 'three';
 
-// Every sound is synthesised here at startup (original audio, no licensing
-// questions, zero download). Sample rate is fixed for deterministic buffers.
-const SR = 32000;
+import { SR, biquad, make, modes, noiseGen } from './dsp.js';
+import { createRng } from '../core/rng.js';
+import { venueMusic, venueSounds } from './VenueMusic.js';
+import MusicWorker from './musicWorker.js?worker';
 
-function biquad(type, freq, q) {
-  // RBJ cookbook coefficients.
-  const w = (2 * Math.PI * freq) / SR;
-  const cos = Math.cos(w);
-  const alpha = Math.sin(w) / (2 * q);
-  let b0;
-  let b1;
-  let b2;
-  if (type === 'lp') {
-    b0 = (1 - cos) / 2;
-    b1 = 1 - cos;
-    b2 = b0;
-  } else if (type === 'hp') {
-    b0 = (1 + cos) / 2;
-    b1 = -(1 + cos);
-    b2 = b0;
-  } else {
-    b0 = alpha;
-    b1 = 0;
-    b2 = -alpha;
-  }
-  const a0 = 1 + alpha;
-  const a1 = -2 * cos;
-  const a2 = 1 - alpha;
-  let x1 = 0;
-  let x2 = 0;
-  let y1 = 0;
-  let y2 = 0;
-  return (x) => {
-    const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
-    x2 = x1;
-    x1 = x;
-    y2 = y1;
-    y1 = y;
-    return y;
-  };
-}
-
-function make(seconds, fn) {
-  const n = Math.floor(seconds * SR);
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i += 1) out[i] = fn(i / SR, i);
-  // Normalise to -1 dBFS.
-  let peak = 0;
-  for (let i = 0; i < n; i += 1) peak = Math.max(peak, Math.abs(out[i]));
-  if (peak > 0) for (let i = 0; i < n; i += 1) out[i] *= 0.89 / peak;
-  return out;
-}
-
-function noiseGen(rng) {
-  return () => rng() * 2 - 1;
-}
-
-/** Damped sinusoid bank: metallic/woody resonances. */
-function modes(t, list) {
-  let s = 0;
-  for (const [f, a, d] of list) s += Math.sin(2 * Math.PI * f * t) * a * Math.exp(-t * d);
-  return s;
-}
-
-/**
- * A four-bar samba batucada loop (104 BPM): surdo on 2 and 4 with muted
- * strokes on 1 and 3, caixa sixteenths with accents, a telecoteco tamborim,
- * agogô bells and a ganzá shaker, lightly humanised. Bar-aligned, so it loops
- * seamlessly.
- */
-function batucada(rng, N) {
-  const bpm = 104;
-  const six = 60 / bpm / 4;
-  const bars = 4;
-  const len = six * 16 * bars;
-  const out = new Float32Array(Math.floor(len * SR));
-  const add = (t0, dur, fn) => {
-    const s0 = Math.max(0, Math.floor((t0 + (rng() - 0.5) * 0.008) * SR));
-    const n = Math.floor(dur * SR);
-    for (let i = 0; i < n && s0 + i < out.length; i += 1) out[s0 + i] += fn(i / SR);
-  };
-  const snareBp = biquad('bp', 2200, 0.8);
-  const shakerHp = biquad('hp', 6000, 0.7);
-  const tamborim = [0, 2, 4, 5, 7, 9, 11, 12, 14];
-  const caixaAccents = new Set([0, 3, 6, 8, 11, 14]);
-  const agogo = [[0, 0], [2, 1], [4, 0], [6, 1], [7, 1], [10, 0], [12, 1], [14, 0]];
-  for (let bar = 0; bar < bars; bar += 1) {
-    const b0 = bar * 16 * six;
-    for (let beat = 0; beat < 4; beat += 1) {
-      const t = b0 + beat * 4 * six;
-      const open = beat % 2 === 1;
-      const amp = (open ? 1 : 0.35) * (0.9 + rng() * 0.2);
-      add(t, open ? 0.45 : 0.15, (x) => Math.sin(2 * Math.PI * (52 + 30 * Math.exp(-x * 20)) * x) * Math.exp(-x * (open ? 7 : 22)) * amp);
-    }
-    for (let s = 0; s < 16; s += 1) {
-      const t = b0 + s * six;
-      const acc = caixaAccents.has(s) ? 0.55 : 0.18;
-      add(t, 0.07, (x) => (snareBp(N()) * 1.6 + Math.sin(2 * Math.PI * 210 * x) * 0.2) * Math.exp(-x * 55) * acc);
-      add(t, 0.05, (x) => shakerHp(N()) * Math.exp(-x * 70) * (s % 2 ? 0.16 : 0.08));
-    }
-    for (const s of tamborim) {
-      const variant = bar % 2 === 1 && s === 14 ? 0 : 1;
-      if (!variant) continue;
-      add(b0 + s * six, 0.05, (x) => Math.sin(2 * Math.PI * 2300 * x) * Math.exp(-x * 90) * 0.35);
-    }
-    for (const [s, hi] of agogo) {
-      const f = hi ? 1320 : 880;
-      add(b0 + s * six, 0.25, (x) => (Math.sin(2 * Math.PI * f * x) + 0.4 * Math.sin(2 * Math.PI * f * 2.76 * x)) * Math.exp(-x * 14) * 0.14);
-    }
-  }
-  let peak = 0;
-  for (let i = 0; i < out.length; i += 1) peak = Math.max(peak, Math.abs(out[i]));
-  for (let i = 0; i < out.length; i += 1) out[i] *= 0.85 / peak;
-  return out;
-}
+// Every sound is synthesised at startup (original audio, no licensing questions,
+// zero download); recordings are layered over some of them (RECORDINGS below).
 
 function synthLibrary(rng) {
   const N = noiseGen(rng);
@@ -259,7 +151,6 @@ function synthLibrary(rng) {
     const f = t < 0.09 ? 988 : t < 0.18 ? 1318 : 1760;
     return (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(4 * Math.PI * f * t)) * Math.exp(-(t % 0.09) * 18) * Math.min(1, (0.5 - t) / 0.1);
   });
-  lib.batucada = batucada(rng, N);
   lib.fail = make(0.45, (t) => Math.sin(2 * Math.PI * (180 - 120 * t) * t) * Math.exp(-t * 6) + N() * Math.exp(-t * 40) * 0.3);
   return lib;
 }
@@ -292,10 +183,15 @@ export class AudioSystem {
     this.lastPlayed = new Map();
     this.recorded = new Set(); // sounds whose recording loaded
     const saved = storage.get(SETTINGS_KEY);
-    this.settings = { master: 0.8, sfx: 1, ambience: 0.7, muted: false, ...(saved ? JSON.parse(saved) : {}) };
+    this.settings = { master: 0.8, sfx: 1, ambience: 0.7, music: 0.6, muted: false, ...(saved ? JSON.parse(saved) : {}) };
     this.externalMute = false;
     this.camera = null;
     this.duck = 1;
+    this.venue = 'brazil';
+    this.venueAudio = new Map(); // id → { music: AudioBuffer, gain, sounds: AudioBuffer[] }
+    this.music = null; // { id, src, gain }
+    this.musicLevel = 1;
+    this.cityTimer = 12;
   }
 
   /** Must be called from a user gesture (browser autoplay policy). */
@@ -311,7 +207,7 @@ export class AudioSystem {
     this.master = ctx.createGain();
     this.master.connect(ctx.destination);
     this.groups = {};
-    for (const g of ['sfx', 'crowd', 'ambience', 'ui']) {
+    for (const g of ['sfx', 'crowd', 'ambience', 'music', 'ui']) {
       this.groups[g] = ctx.createGain();
       this.groups[g].connect(this.master);
     }
@@ -324,7 +220,7 @@ export class AudioSystem {
     this.applyVolumes();
     this.loadRecordings();
     this.startLoop('crowdBed', 'crowd', 0.32);
-    this.startLoop('batucada', 'crowd', 0.16);
+    this.loadVenue(this.venue);
     this.startLoop('traffic', 'ambience', 0.4);
     if (ctx.state === 'suspended') await ctx.resume();
   }
@@ -385,6 +281,7 @@ export class AudioSystem {
     this.groups.ui.gain.setTargetAtTime(s.sfx * 0.8, t, 0.03);
     this.groups.crowd.gain.setTargetAtTime(s.ambience * this.duck, t, 0.1);
     this.groups.ambience.gain.setTargetAtTime(s.ambience * this.duck, t, 0.1);
+    this.groups.music.gain.setTargetAtTime(s.music * this.duck, t, 0.1);
   }
 
   saveSettings() {
@@ -437,6 +334,105 @@ export class AudioSystem {
     loop.gain.gain.setTargetAtTime(loop.base * level, this.ctx.currentTime, 0.4);
   }
 
+  /** The court changed: its music crossfades in, its city sounds take over. */
+  setVenue(id) {
+    if (this.venue === id) return;
+    this.venue = id;
+    this.cityTimer = 10 + this.rng() * 10;
+    if (this.ctx) this.loadVenue(id);
+  }
+
+  loadVenue(id) {
+    if (this.venueAudio.has(id)) {
+      this.startMusic(id);
+      return;
+    }
+    if (this.pendingVenue?.has(id)) return;
+    (this.pendingVenue ??= new Set()).add(id);
+    const seed = [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 101);
+    const done = ({ music, sounds }) => {
+      this.pendingVenue.delete(id);
+      if (!this.ctx) return;
+      const toBuffer = (data) => {
+        const b = this.ctx.createBuffer(1, data.length, SR);
+        b.copyToChannel(data, 0);
+        return b;
+      };
+      // Match loudness across styles (the percussion-only loops are peakier).
+      let rms = 0;
+      for (let i = 0; i < music.length; i += 7) rms += music[i] * music[i];
+      rms = Math.sqrt(rms / Math.ceil(music.length / 7));
+      this.venueAudio.set(id, { music: toBuffer(music), gain: Math.min(0.24, 0.016 / Math.max(rms, 0.02)), sounds: sounds.map(toBuffer) });
+      if (this.venue === id) this.startMusic(id);
+    };
+    // Rendering takes a moment: off the main thread where workers exist.
+    try {
+      this.worker ??= new MusicWorker();
+      const onMessage = ({ data }) => {
+        if (data.id !== id) return;
+        this.worker.removeEventListener('message', onMessage);
+        done(data);
+      };
+      this.worker.addEventListener('message', onMessage);
+      this.worker.postMessage({ id, seed });
+    } catch {
+      setTimeout(() => {
+        const rng = createRng(seed);
+        done({ music: venueMusic(id, rng), sounds: venueSounds(id, rng) });
+      }, 0);
+    }
+  }
+
+  startMusic(id) {
+    if (this.music?.id === id) return;
+    const ctx = this.ctx;
+    const v = this.venueAudio.get(id);
+    const t = ctx.currentTime;
+    if (this.music) {
+      const old = this.music;
+      old.gain.gain.setTargetAtTime(0, t, 0.35);
+      old.src.stop(t + 2);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = v.music;
+    src.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(v.gain * this.musicLevel, t, 0.5);
+    src.connect(gain).connect(this.groups.music);
+    src.start();
+    this.music = { id, src, gain, base: v.gain };
+  }
+
+  /** The music swells with the crowd (level 1 = normal). */
+  setMusicIntensity(level) {
+    this.musicLevel = level;
+    if (!this.music || !this.ctx) return;
+    this.music.gain.gain.setTargetAtTime(this.music.base * level, this.ctx.currentTime, 0.4);
+  }
+
+  /** Every so often, a sound from the city around the court. */
+  update(dt) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.cityTimer -= dt;
+    if (this.cityTimer > 0) return;
+    this.cityTimer = 28 + this.rng() * 30;
+    const sounds = this.venueAudio.get(this.venue)?.sounds;
+    if (!sounds?.length) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = sounds[Math.floor(this.rng() * sounds.length)];
+    const g = this.ctx.createGain();
+    g.gain.value = 0.32;
+    let node = src.connect(g);
+    if (this.ctx.createStereoPanner) {
+      const p = this.ctx.createStereoPanner();
+      p.pan.value = (this.rng() - 0.5) * 1.4;
+      node = node.connect(p);
+    }
+    node.connect(this.groups.ambience);
+    src.start();
+  }
+
   /** Stereo pan from a world position relative to the camera. */
   panFor(pos) {
     if (!pos || !this.camera) return 0;
@@ -471,6 +467,10 @@ export class AudioSystem {
   dispose() {
     for (const l of this.loops.values()) l.src.stop();
     this.loops.clear();
+    this.music?.src.stop();
+    this.music = null;
+    this.worker?.terminate();
+    this.worker = null;
     this.ctx?.close();
     this.ctx = null;
   }

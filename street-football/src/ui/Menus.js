@@ -69,6 +69,7 @@ export class Menus {
     };
     bindRange('vol-master', 'master');
     bindRange('vol-sfx', 'sfx');
+    bindRange('vol-music', 'music');
     bindRange('vol-ambience', 'ambience');
     const mute = $('mute-check');
     mute.checked = s.muted;

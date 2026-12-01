@@ -1,4 +1,4 @@
-# RUA 10 — Street Football (v1.10.0 — release candidate)
+# RUA 10 — Street Football (v1.11.0 — release candidate)
 
 A 3D arcade street-football game for the browser: Three.js rendering, Rapier physics, a loose physically simulated ball, skeletal animation, and a Brazilian street court. It is built for CrazyGames-style distribution: one static bundle that loads fast.
 
@@ -17,7 +17,7 @@ Production build, local preview and the CrazyGames upload:
 ```bash
 npm run build      # outputs dist/ (relative paths, deploy anywhere)
 npm run preview    # http://127.0.0.1:4188
-npm run package    # build + checks + release/rua10-crazygames-v1.10.0.zip
+npm run package    # build + checks + release/rua10-crazygames-v1.11.0.zip
 ```
 
 Single self-contained HTML (double-click to play from disk, works offline; about 7.6 MB, physics WASM and models inlined):
@@ -97,6 +97,28 @@ Control follows the ball automatically: when a teammate wins it or receives your
   - On top: a stinger wipe in and out, a white flash on each cut, the scorer's name and number, and a "press any key to skip" hint.
   - Film look: grade, grain and a heavier vignette.
   - The ball trail now draws on the shot.
+
+## v1.11.0 — presentation
+
+- **Music for every court.** Each city has its own original loop, synthesised in the game:
+  - Rio: samba batucada.
+  - New York: dusty boom-bap with electric piano.
+  - London: UK garage 2-step.
+  - Tokyo: night-drive electronica.
+  - Barcelona: rumba on nylon guitar with palmas and cajón.
+
+  Loops are rendered in a Web Worker when the court is chosen (no stutter), crossfade on a court change and swell with the crowd. A new **MUSIC** slider in Settings sets the level.
+- **City sounds.** Every half minute or so, something from the streets around the court: a siren in New York, a train over the arches in London, the crossing signal in Tokyo, church bells in Barcelona, a moped in Rio.
+- **Teams look like themselves.** Each of the six sides has its own faces, skin tones, hair, beards and headbands; before, every team reused the same six players with a new kit. Height and build stay with the role, so the foot-driven skill moves are unchanged. The parted, long and bun hairstyles were missing from the character pack (players with them looked bald); they are now built procedurally like the afro, curly and twist styles.
+- **Commentary captions.** A short broadcast line under the scoreboard at the big moments, naming the players and reading the match:
+  - goals: opener, lead, equaliser, pulling away, one back, late drama, hat-trick, from distance, volley, bicycle kick, golden goal, own goal;
+  - saves and parries;
+  - off the post;
+  - nutmegs and lifts over a defender, a defender beaten on a combo;
+  - slide tackles;
+  - the last minute.
+
+  Lines never pile up (a quieter moment waits; a goal takes over), and the goal line follows the GOAL banner instead of covering it.
 
 ## v1.10.0 — feel of play
 

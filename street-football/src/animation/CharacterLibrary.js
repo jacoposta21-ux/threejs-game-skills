@@ -34,12 +34,9 @@ export const BONES = {
   toeR: 'ball_r',
 };
 
-/** Quaternius rigged hairstyles available in hair.glb, by look name. */
+/** Quaternius rigged hairstyles in hair.glb, by look name (the others are built in Hair.js). */
 const QUATERNIUS_HAIR = {
   buzz: 'Hair_Buzzed',
-  parted: 'Hair_SimpleParted',
-  long: 'Hair_Long',
-  buns: 'Hair_Buns',
 };
 
 const LOCOMOTION = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
@@ -378,19 +375,43 @@ export class CharacterLibrary {
     mesh.castShadow = true;
     mesh.receiveShadow = false;
     mesh.frustumCulled = false;
-    const hairColor = new THREE.Color(look.hairColor ?? '#1b120c');
     const head = bones.get(BONES.head);
+    const brows = [];
     for (const prop of body.headProps) {
       let mat = prop.material;
-      if (prop.isBrow) {
-        mat = mat.clone();
-        mat.color.copy(hairColor).multiplyScalar(2.2);
-      }
+      if (prop.isBrow) mat = mat.clone();
       const m = new THREE.Mesh(prop.geometry, mat);
       m.castShadow = false;
+      if (prop.isBrow) brows.push(m);
       head.add(m);
     }
     void extras;
+    const character = { holder: null, root, mesh, bones, material: mesh.material, hair: null, head, brows, body };
+    this.dressHead(character, look);
+
+    const holder = new THREE.Group();
+    holder.add(root);
+    root.scale.multiplyScalar((look.height ?? 1.78) / body.templateHeight);
+    character.holder = holder;
+    return character;
+  }
+
+  /** Hair, beard, headband and brows for `look` on an existing character (replaces the old ones). */
+  dressHead(character, look) {
+    const { head, body } = character;
+    if (character.hair) {
+      head.remove(character.hair);
+      // Procedural pieces are built per character; the rigged hairstyles share their geometry.
+      character.hair.traverse((o) => {
+        if (!o.isMesh) return;
+        // Procedural pieces own their geometry (materials are shared by colour);
+        // rigged hairstyles share geometry and own a cloned material.
+        if (o.userData.own) o.geometry.dispose();
+        else o.material.dispose();
+      });
+    }
+    const hairColor = new THREE.Color(look.hairColor ?? '#1b120c');
+    for (const b of character.brows) b.material.color.copy(hairColor).multiplyScalar(2.2);
     const group = new THREE.Group();
     group.name = 'hair';
     const styles = [QUATERNIUS_HAIR[look.hair], look.beard ? 'Hair_Beard' : null].filter(Boolean);
@@ -408,13 +429,20 @@ export class CharacterLibrary {
       // Procedural styles (afro, curly, twists) and headbands on the same head frame.
       const headIndex = body.skeleton.bones.findIndex((b) => b.name === BONES.head);
       const proc = createHair(QUATERNIUS_HAIR[look.hair] ? { ...look, hair: 'none' } : look, body.head, body.skeleton.boneInverses[headIndex]);
-      if (proc) group.add(proc);
+      if (proc) {
+        proc.traverse((o) => {
+          if (o.isMesh) o.userData.own = true;
+        });
+        group.add(proc);
+      }
     }
-    if (group.children.length) head.add(group);
+    head.add(group);
+    character.hair = group;
+  }
 
-    const holder = new THREE.Group();
-    holder.add(root);
-    root.scale.multiplyScalar((look.height ?? 1.78) / body.templateHeight);
-    return { holder, root, mesh, bones, material: mesh.material, hair: group };
+  /** Re-dress a character as another player: skin, hair, beard, headband (height and body stay). */
+  restyle(character, look) {
+    character.material.userData?.uniforms?.uSkin.value.set(look.skin);
+    this.dressHead(character, look);
   }
 }

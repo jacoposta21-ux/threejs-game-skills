@@ -8,8 +8,8 @@ const L = COURT.halfLength;
 const W = COURT.halfWidth;
 
 /**
- * Per-venue look: sky, sun / floodlight key, fill, fog, court surface and
- * which ambience loops play. Brazil is the original street court; the others
+ * Per-venue look: sky, sun / floodlight key, fill, fog and court surface
+ * (music and city sounds: systems/VenueMusic.js). Brazil is the original street court; the others
  * swap the backdrop around the same cage (the playing area never changes).
  */
 export const VENUE_STYLE = {
@@ -23,7 +23,6 @@ export const VENUE_STYLE = {
     lamps: 0.35,
     ground: '#a59f97',
     court: {},
-    loops: ['crowdBed', 'batucada', 'traffic'],
   },
   newyork: {
     ads: [
@@ -51,7 +50,6 @@ export const VENUE_STYLE = {
       emblemText: 'ROOF\n41',
       stains: 0.4,
     },
-    loops: ['crowdBed', 'traffic'],
   },
   london: {
     ads: [
@@ -80,7 +78,6 @@ export const VENUE_STYLE = {
       emblemAlpha: 0.5,
       stains: 1.3,
     },
-    loops: ['crowdBed', 'traffic'],
   },
   tokyo: {
     ads: [
@@ -110,7 +107,6 @@ export const VENUE_STYLE = {
       emblemAlpha: 0.6,
       stains: 0.6,
     },
-    loops: ['crowdBed', 'traffic'],
   },
   barcelona: {
     ads: [
@@ -136,7 +132,6 @@ export const VENUE_STYLE = {
       emblemColors: ['#0b4fa3', '#e3a21a', '#2e8b57', '#c8102e', '#f4f1e8'],
       stains: 0.8,
     },
-    loops: ['crowdBed', 'traffic'],
   },
 };
 
