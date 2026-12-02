@@ -18,7 +18,7 @@ const FALL_TIME = 1.25;
 const TOUCH_REACH = 0.45;
 
 // Holding the pass button this long turns the pass into a lob.
-const LOB_HOLD = 0.24;
+export const LOB_HOLD = 0.24;
 // A shot can be struck out of the air up to this height / horizontal reach.
 const AERIAL_MIN_Y = 0.55;
 const AERIAL_MAX_Y = 2.3;
@@ -163,7 +163,7 @@ export class PlayerController {
       if (!this.trick) {
         this.updateCharge(dt, it);
         this.updatePassInput(dt, it);
-        if (it.tacklePressed && !this.possession && this.fooled <= 0) this.requestTackle({ slide: !!it.sprint });
+        if (it.tacklePressed && !this.possession && this.fooled <= 0) this.requestTackle({ slide: !!it.sprint || !!it.slidePressed });
       }
     }
 

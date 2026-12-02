@@ -14,7 +14,7 @@ import { createRng } from '../core/rng.js';
 import { Ball } from '../entities/Ball.js';
 import { Footballer } from '../entities/Footballer.js';
 import { KeeperAI } from '../entities/KeeperAI.js';
-import { PlayerController } from '../entities/PlayerController.js';
+import { LOB_HOLD, PlayerController } from '../entities/PlayerController.js';
 import { AudioSystem } from '../systems/AudioSystem.js';
 import { CameraRig } from '../systems/CameraRig.js';
 import { Vfx } from '../systems/Vfx.js';
@@ -266,10 +266,51 @@ export class Game {
   }
 
   syncTouchUi() {
+    document.getElementById('app').classList.toggle('touch-ui', this.touchUi);
+    if (this.touchUi) this.buildTouchLegend();
     const inPlay = ['countdown', 'playing', 'kickoff', 'goal'].includes(this.phase) || (this.phase === 'lobby' && !this.lobbyMenu);
     const show = this.touchUi && inPlay && !this.paused;
     document.getElementById('touch-controls').classList.toggle('hidden', !show);
     document.getElementById('stamina').classList.toggle('hidden', false);
+  }
+
+  /** HOW TO PLAY on touch screens: each button's icon and what it does, in attack and defence. */
+  buildTouchLegend() {
+    const legend = document.getElementById('touch-legend');
+    if (!legend || legend.childElementCount) return;
+    const what = {
+      shoot: 'Shoot (hold to power up)', tackle: 'Tackle',
+      pass: 'Pass (hold: lob)', switch: 'Switch player',
+      skill: 'Skill move', slide: 'Slide tackle',
+      skill2: 'Flair move', special: 'Gamebreaker',
+    };
+    const item = (svg, action, tint) => {
+      const d = document.createElement('div');
+      d.className = 'tl-item';
+      d.style.setProperty('--tint', tint);
+      const icon = svg.cloneNode(true);
+      icon.removeAttribute('class');
+      d.append(icon, Object.assign(document.createElement('span'), { textContent: what[action] }));
+      return d;
+    };
+    const head = (text) => Object.assign(document.createElement('h4'), { textContent: text });
+    // Same colours as the buttons (styles.css: attack and defence tints).
+    const tints = {
+      shoot: '232, 48, 72', pass: '52, 190, 110', skill: '240, 80, 160', skill2: '150, 100, 255',
+      tackle: '70, 140, 255', switch: '40, 200, 200', slide: '255, 150, 40', special: '255, 210, 40',
+    };
+    const att = [];
+    const def = [];
+    for (const b of document.querySelectorAll('#touch-buttons [data-attack]')) {
+      att.push(item(b.querySelector('.ico.att'), b.dataset.attack, tints[b.dataset.attack]));
+      if (b.dataset.defend) def.push(item(b.querySelector('.ico.def'), b.dataset.defend, tints[b.dataset.defend]));
+    }
+    const gb = document.querySelector('#touch-buttons .tbtn.gb');
+    att.push(item(gb.querySelector('.ico'), 'special', tints.special));
+    legend.append(head('WITH THE BALL'), ...att, head('WITHOUT IT'), ...def);
+    const note = document.createElement('p');
+    note.textContent = 'Left side: drag anywhere to move · push to the edge to sprint. The four buttons stay in place; in defence they change job.';
+    legend.append(note);
   }
 
   /** Touch buttons follow the play: attack set with the ball or a loose ball, defence set when they have it. */
@@ -280,9 +321,29 @@ export class Game {
     const held = this.ball.heldBy;
     const defend = this.phase !== 'lobby' && ((o && o.team !== 'home') || (held && held.team === 'away'));
     const ctx = defend ? 'defend' : 'attack';
-    if (tc.dataset.ctx !== ctx) tc.dataset.ctx = ctx;
+    // The four slots never move: in defence each takes its defending action.
+    this.touchSlots ??= [...tc.querySelectorAll('[data-attack]')];
+    if (tc.dataset.ctx !== ctx) {
+      tc.dataset.ctx = ctx;
+      for (const b of this.touchSlots) {
+        b.dataset.action = b.dataset[ctx];
+        b.setAttribute('aria-label', b.querySelector(`.lbl.${ctx === 'attack' ? 'att' : 'def'}`).textContent || 'none');
+        b.classList.toggle('idle', !b.dataset.action);
+      }
+    }
     const ready = this.phase === 'playing' && this.gb.meter >= 1 && this.gb.active <= 0;
     tc.classList.toggle('gb-ready', ready);
+    // Names under the icons for the first few matches only.
+    tc.classList.toggle('labels', (this.progress.data.matchesPlayed ?? 0) < 3);
+    // Charge rings: shot power, and the pass turning into a lob.
+    const h = this.human;
+    const shot = !defend && h?.charge.active ? h.chargeLevel : 0;
+    const lob = !defend && h?.passCharge ? Math.min(1, h.passCharge.t / LOB_HOLD) : 0;
+    const [main, pass] = this.touchSlots;
+    if (main.style.getPropertyValue('--charge') !== String(shot)) main.style.setProperty('--charge', shot.toFixed(3));
+    if (pass.style.getPropertyValue('--charge') !== String(lob)) pass.style.setProperty('--charge', lob.toFixed(3));
+    main.classList.toggle('full', shot > 0.85);
+    pass.classList.toggle('full', lob >= 1);
   }
 
   setMuted(muted) {
@@ -1909,6 +1970,7 @@ export class Game {
       d.bicycleGoals += s.bicycleGoals;
       if (won && m.id === 'firstTo5') d.firstTo5Wins += 1;
       if (this.lastResult.champion) d.tournaments += 1;
+      d.matchesPlayed = (d.matchesPlayed ?? 0) + 1;
     });
     this.platform.gameplayStop();
   }

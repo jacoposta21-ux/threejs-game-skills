@@ -1,4 +1,4 @@
-# RUA 10 — Street Football (v1.11.0 — release candidate)
+# RUA 10 — Street Football (v1.12.0 — release candidate)
 
 A 3D arcade street-football game for the browser: Three.js rendering, Rapier physics, a loose physically simulated ball, skeletal animation, and a Brazilian street court. It is built for CrazyGames-style distribution: one static bundle that loads fast.
 
@@ -17,7 +17,7 @@ Production build, local preview and the CrazyGames upload:
 ```bash
 npm run build      # outputs dist/ (relative paths, deploy anywhere)
 npm run preview    # http://127.0.0.1:4188
-npm run package    # build + checks + release/rua10-crazygames-v1.11.0.zip
+npm run package    # build + checks + release/rua10-crazygames-v1.12.0.zip
 ```
 
 Single self-contained HTML (double-click to play from disk, works offline; about 7.6 MB, physics WASM and models inlined):
@@ -97,6 +97,28 @@ Control follows the ball automatically: when a teammate wins it or receives your
   - On top: a stinger wipe in and out, a white flash on each cut, the scorer's name and number, and a "press any key to skip" hint.
   - Film look: grade, grain and a heavier vignette.
   - The ball trail now draws on the shot.
+
+## v1.12.0 — touch buttons
+
+- **Icons instead of words.** Every touch button has its own line-art icon (original SVG):
+  - shot: ball with speed lines;
+  - pass: curved arrow between two players;
+  - skill: a feint zig-zag;
+  - flair: a star;
+  - tackle: a boot on the ball;
+  - slide: a low boot with dust;
+  - switch: arrows turning round a player;
+  - Gamebreaker: a lightning bolt.
+
+  The names show under the icons for the first three matches only. HOW TO PLAY on a touch screen shows the button legend instead of the keyboard keys.
+- **The buttons no longer jump around.** Four fixed slots in the same places in attack and defence. Without the ball each slot changes job and its icon and colour cross-fade:
+  - shoot → tackle;
+  - pass → switch;
+  - skill → slide tackle (new: before, a slide on touch needed the stick at the rim);
+  - flair fades out.
+- **New look.** Dark glass circles with a coloured rim per action, instead of solid coloured discs, so they cover less of the court.
+- **Charge ring.** Holding SHOOT fills a ring round the button, orange at full power. Holding PASS fills it until the pass becomes a lob.
+- **Touch feedback.** A pressed button sinks and lights up in its colour, and a ring flashes on release (with the existing short vibration).
 
 ## v1.11.0 — presentation
 

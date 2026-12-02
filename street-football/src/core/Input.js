@@ -169,11 +169,16 @@ export class Input {
     }
 
     for (const button of root.querySelectorAll('[data-action]')) {
-      const action = button.dataset.action;
+      // A slot's action follows the play (shoot ↔ tackle...): read it when touched,
+      // and release the same action that was pressed.
+      let action = null;
       let pointer = null;
       const release = (e) => {
         if (e.pointerId !== pointer) return;
         pointer = null;
+        button.classList.remove('flash');
+        void button.offsetWidth;
+        button.classList.add('flash');
         button.classList.remove('pressed');
         if (action in this.touchHeld) this.touchHeld[action] = false;
         this.released.add(action);
@@ -181,6 +186,8 @@ export class Input {
       this.listen(button, 'pointerdown', (e) => {
         e.preventDefault();
         this.lastDevice = 'touch';
+        action = button.dataset.action;
+        if (!action) return; // a slot with nothing to do right now
         pointer = e.pointerId;
         button.setPointerCapture(e.pointerId);
         button.classList.add('pressed');
@@ -240,7 +247,8 @@ export class Input {
     it.specialPressed = on && this.pressed.has('special');
     it.skillPressed = on && this.pressed.has('skill');
     it.switchPressed = on && this.pressed.has('switch');
-    it.tacklePressed = on && this.pressed.has('tackle');
+    it.slidePressed = on && this.pressed.has('slide');
+    it.tacklePressed = on && (this.pressed.has('tackle') || it.slidePressed);
     it.pausePressed = this.pressed.has('pause');
     it.anyPressed = this.pressed.has('any');
     this.pressed.clear();

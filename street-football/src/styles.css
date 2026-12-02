@@ -1353,26 +1353,113 @@ body {
 }
 
 .tbtn {
+  --tint: 255, 255, 255;
+  --charge: 0;
   position: absolute;
   display: grid;
   place-items: center;
   width: 66px;
   height: 66px;
   padding: 0;
-  border: 2px solid rgba(255, 255, 255, 0.35);
+  border: 2.5px solid rgba(var(--tint), 0.9);
   border-radius: 50%;
-  font-family: var(--display);
-  font-size: 14px;
-  letter-spacing: 0.03em;
   color: var(--paper);
-  background: rgba(16, 16, 16, 0.55);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
+  background: radial-gradient(circle at 50% 35%, rgba(40, 40, 40, 0.62), rgba(10, 10, 10, 0.72));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.3), inset 0 0 14px rgba(var(--tint), 0.22);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
   pointer-events: auto;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
-  transition: transform 0.06s, background 0.1s;
+  transition: transform 0.08s ease-out, border-color 0.25s, box-shadow 0.25s, opacity 0.25s;
+}
+
+/* Icons: white line art; the attack and defence icons of a slot cross-fade. */
+.tbtn .ico {
+  grid-area: 1 / 1;
+  width: 58%;
+  height: 58%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 0.22s, transform 0.22s;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
+}
+
+.tbtn .ico .fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.tbtn .ico.def,
+#touch-controls[data-ctx='defend'] .tbtn .ico.att {
+  opacity: 0;
+  transform: scale(0.6) rotate(-25deg);
+}
+
+#touch-controls[data-ctx='defend'] .tbtn .ico.def {
+  opacity: 1;
+  transform: none;
+}
+
+/* Labels: only during the first matches. */
+.tbtn .lbl {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  padding: 1px 6px;
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--paper);
+  background: rgba(10, 10, 10, 0.7);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+#touch-controls.labels[data-ctx='attack'] .tbtn .lbl.att,
+#touch-controls.labels[data-ctx='defend'] .tbtn .lbl.def,
+#touch-controls.labels .tbtn.gb .lbl {
+  display: block;
+}
+
+#touch-controls .tbtn .lbl:empty {
+  display: none !important;
+}
+
+/* Charge ring round the shot and pass buttons. */
+.tbtn .ring {
+  position: absolute;
+  inset: -7px;
+  width: calc(100% + 14px);
+  height: calc(100% + 14px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.tbtn .ring circle {
+  fill: none;
+  stroke: rgba(var(--tint), 1);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc(100 - var(--charge) * 100);
+  opacity: min(1, calc(var(--charge) * 8));
+}
+
+.tbtn.full .ring circle {
+  stroke: #ff8a1f;
+}
+
+.tbtn.full {
+  border-color: #ff8a1f;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 18px rgba(255, 138, 31, 0.7), inset 0 0 16px rgba(255, 138, 31, 0.4);
 }
 
 /* Big action in the corner; the others on an arc of radius 116 px round its centre. */
@@ -1381,7 +1468,6 @@ body {
   bottom: 0;
   width: 96px;
   height: 96px;
-  font-size: 19px;
   border-width: 3px;
 }
 
@@ -1400,39 +1486,28 @@ body {
   bottom: calc(48px + 116px - 33px);
 }
 
-.tbtn.big.att {
-  background: rgba(200, 16, 46, 0.82);
-}
+/* Colour of each slot's action: shoot red, pass green, skill pink, flair purple;
+   in defence tackle blue, switch teal, slide orange. */
+.tbtn.big { --tint: 232, 48, 72; }
+.tbtn.a180 { --tint: 52, 190, 110; }
+.tbtn.a135 { --tint: 240, 80, 160; }
+.tbtn.a90 { --tint: 150, 100, 255; }
+#touch-controls[data-ctx='defend'] .tbtn.big { --tint: 70, 140, 255; }
+#touch-controls[data-ctx='defend'] .tbtn.a180 { --tint: 40, 200, 200; }
+#touch-controls[data-ctx='defend'] .tbtn.a135 { --tint: 255, 150, 40; }
 
-.tbtn.big.def {
-  background: rgba(29, 79, 163, 0.85);
-}
-
-.tbtn[data-action='pass'] {
-  background: rgba(31, 138, 76, 0.78);
-}
-
-.tbtn[data-action='skill'] {
-  background: rgba(232, 51, 139, 0.75);
-}
-
-.tbtn[data-action='skill2'] {
-  background: rgba(122, 59, 232, 0.75);
-}
-
-/* Only the set for the current situation is shown. */
-#touch-controls[data-ctx='attack'] .def,
-#touch-controls[data-ctx='defend'] .att {
-  display: none;
+/* A slot with nothing to do right now stays in place, faded. */
+.tbtn.idle {
+  opacity: 0.32;
 }
 
 .tbtn.gb {
+  --tint: 255, 210, 40;
   right: calc(48px + 116px - 33px);
   bottom: calc(48px + 116px - 33px);
   display: none;
   color: var(--ink);
-  background: #ff8a1f;
-  border-color: var(--yellow);
+  background: radial-gradient(circle at 50% 35%, #ffd23f, #ff8a1f);
   animation: pulse 0.6s ease-in-out infinite alternate;
 }
 
@@ -1440,11 +1515,30 @@ body {
   display: grid;
 }
 
+/* Touch feedback: the button sinks and lights up; a flash ring on release. */
 .tbtn.pressed {
-  transform: scale(0.9);
-  border-color: var(--yellow);
-  background-color: rgba(246, 201, 21, 0.85);
-  color: var(--ink);
+  transform: scale(0.88);
+  background: radial-gradient(circle at 50% 40%, rgba(var(--tint), 0.75), rgba(var(--tint), 0.35));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 20px rgba(var(--tint), 0.75);
+}
+
+.tbtn::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 3px solid rgba(var(--tint), 0.9);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tbtn.flash::after {
+  animation: tbtnFlash 0.32s ease-out;
+}
+
+@keyframes tbtnFlash {
+  from { opacity: 1; transform: scale(0.9); }
+  to { opacity: 0; transform: scale(1.35); }
 }
 
 #touch-hint {
@@ -2390,4 +2484,67 @@ input[type='checkbox'] {
   #banner.count #banner-text {
     animation-duration: 0.01s;
   }
+}
+
+/* HOW TO PLAY on touch screens: the button legend replaces the keyboard grid. */
+#touch-legend {
+  display: none;
+}
+
+#app.touch-ui #touch-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px 14px;
+  width: min(92vw, 760px);
+  margin: 0 auto 12px;
+}
+
+#app.touch-ui #howto .howto-grid {
+  display: none;
+}
+
+#touch-legend h4 {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  font-family: var(--display);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: var(--yellow);
+}
+
+#touch-legend p {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  font-family: var(--body);
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.tl-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.tl-item svg {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 7px;
+  border: 2px solid rgb(var(--tint));
+  border-radius: 50%;
+  background: rgba(10, 10, 10, 0.6);
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tl-item svg .fill {
+  fill: #fff;
+  stroke: none;
 }

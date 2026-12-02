@@ -199,8 +199,9 @@ test('touch: floating stick, sprint at the rim, buttons follow the play', async 
   test.skip(!info.project.name.includes('mobile'), 'touch path');
   await page.goto('/?qa=1');
   await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__?.phase === 'lobby', null, { timeout: 90_000 });
-  const visible = () => page.evaluate(() => [...document.querySelectorAll('#touch-buttons .tbtn')].filter((b) => b.offsetParent).map((b) => b.textContent.trim()));
-  expect(await visible()).toEqual(['SHOOT', 'PASS', 'SKILL', 'FLAIR']);
+  const visible = () => page.evaluate(() => [...document.querySelectorAll('#touch-buttons .tbtn')].filter((b) => b.offsetParent).map((b) => b.dataset.action || '-'));
+  // Four fixed slots: the same buttons in the same places, attack actions here.
+  expect(await visible()).toEqual(['shoot', 'pass', 'skill', 'skill2']);
   const vp = page.viewportSize();
   const x = Math.round(vp.width * 0.3);
   const y = Math.round(vp.height * 0.7);
@@ -223,7 +224,7 @@ test('touch: floating stick, sprint at the rim, buttons follow the play', async 
     opp.possession = true;
     g.updateTouchContext();
   });
-  expect(await visible()).toEqual(['TACKLE', 'SWITCH']);
+  expect(await visible()).toEqual(['tackle', 'switch', 'slide', '-']);
 });
 
 test('a target on the goal shows where a charged shot will go', async ({ page }) => {

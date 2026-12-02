@@ -38,7 +38,7 @@ for (const [name, vp] of [['portrait', { width: 390, height: 844 }], ['landscape
   await page.screenshot({ path: `${out}/${name}-2-stick.png` });
   await touch('touchEnd', 0, 0);
   // Context: attack set in free play; defence set when the opponents have the ball.
-  const visible = () => page.evaluate(() => [...document.querySelectorAll('#touch-buttons .tbtn')].filter((b) => b.offsetParent).map((b) => b.textContent.trim()));
+  const visible = () => page.evaluate(() => [...document.querySelectorAll('#touch-buttons .tbtn')].filter((b) => b.offsetParent).map((b) => b.dataset.action || '-'));
   r.attackButtons = await visible();
   await page.evaluate(() => {
     const g = window.__RUA10__;
@@ -61,11 +61,23 @@ for (const [name, vp] of [['portrait', { width: 390, height: 844 }], ['landscape
   r.defendButtons = await visible();
   await page.screenshot({ path: `${out}/${name}-3-defend.png` });
   // Tap SWITCH / TACKLE are real buttons.
-  const tackle = page.locator('#touch-buttons .tbtn.big.def');
+  const tackle = page.locator('#touch-buttons .tbtn.big');
   const box = await tackle.boundingBox();
   r.tackleBox = box && [Math.round(box.width), Math.round(box.height)];
   await page.evaluate(() => { const g = window.__RUA10__; g.gb.meter = 1; g.updateTouchContext(); });
   r.gbShown = await page.locator('#touch-buttons .tbtn.gb').isVisible();
+  // The SKILL slot is SLIDE in defence: a real tap registers a slide (play frozen so the
+  // situation cannot change under the finger).
+  await page.evaluate(() => {
+    const inp = window.__RUA10__.input;
+    window.__RUA10__.gb.meter = 0;
+    window.__pressedLog = [];
+    const add = inp.pressed.add.bind(inp.pressed);
+    inp.pressed.add = (a) => { window.__pressedLog.push(a); return add(a); };
+  });
+  await page.locator('#touch-buttons .tbtn.a135').tap();
+  r.slideFromButton = await page.evaluate(() => window.__pressedLog.includes('slide'));
+  r.labelsShown = await page.locator('#touch-buttons .tbtn.big .lbl.def').isVisible();
   report[name] = r;
   await ctx.close();
 }
