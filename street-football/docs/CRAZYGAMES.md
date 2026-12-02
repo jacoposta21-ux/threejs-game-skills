@@ -3,7 +3,7 @@
 ## Build the upload
 
 ```bash
-npm run package        # production build + checks → release/rua10-crazygames-v1.12.0.zip
+npm run package        # production build + checks → release/rua10-crazygames-v1.12.1.zip
 ```
 
 The zip holds `dist/` with `index.html` at the root (33 files, 2.94 MB compressed). The script fails if the build contains source maps, `localhost` references, or absolute asset paths. Every path is relative (`base: './'`), so it runs from any CDN folder.
@@ -15,12 +15,14 @@ The SDK script (`https://sdk.crazygames.com/crazygames-sdk-v3.js`) loads only on
 | Game moment | SDK call |
 | --- | --- |
 | Boot starts / first frame ready | `SDK.game.loadingStart()` / `SDK.game.loadingStop()` |
-| Free play begins (home screen, menu closed); countdown starts; resume from pause | `SDK.game.gameplayStart()` |
+| Free play begins (home screen, menu closed; sent only after `loadingStop()`); countdown starts; resume from pause | `SDK.game.gameplayStart()` |
 | Menu opened over free play; pause, focus loss, full time | `SDK.game.gameplayStop()` |
 | Home goal | `SDK.game.happytime()` |
 | PLAY AGAIN after full time (natural break) | `SDK.ad.requestAd('midgame', { adStarted, adFinished, adError })`; the game loop is stopped and audio muted during the ad |
 | Platform mute | `SDK.game.settings.muteAudio` + `addSettingsChangeListener` |
 | Saves (best score, settings, team / court / mode choice, unlock progress, level and XP, daily challenge and streak, gear, hints seen) | `SDK.data.getItem/setItem`, falling back to `localStorage`, then memory |
+
+External services: the game contacts only the CrazyGames SDK. No own backend, accounts, analytics, third-party ads or fonts from other hosts (fonts and audio ship in the build), so it collects no personal data of its own.
 
 > **Verify against the official docs before submitting.** docs.crazygames.com and sdk.crazygames.com could not be reached from the build environment, in any phase. The method names come from the SDK v3 type definitions in the open-source `@adlad/plugin-crazygames` wrapper. Check them in the CrazyGames QA tool after uploading.
 
@@ -78,7 +80,7 @@ On touch: a floating stick on the left (push it to the edge to sprint) and actio
 
 ## Still to do in the CrazyGames portal (needs your account)
 
-1. Upload `release/rua10-crazygames-v1.12.0.zip` and open the QA tool.
+1. Upload `release/rua10-crazygames-v1.12.1.zip` and open the QA tool.
 2. Check that loading start/stop and gameplay start/stop fire, the midgame ad plays after a match, and audio mutes during it.
 3. Paste the listing text above, upload the screenshots and make a cover image (none is included).
 4. Play one match at real speed on a desktop with a GPU and on a phone: this was not possible in the build environment.

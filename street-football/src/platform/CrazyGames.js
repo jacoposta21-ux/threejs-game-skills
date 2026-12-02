@@ -85,23 +85,33 @@ export class Platform {
   }
 
   loadingStart() {
+    this.loading = true;
     if (this.sdk) this.call(() => this.sdk.game.loadingStart());
   }
 
+  /** Loading is over; a gameplay start asked for while loading is sent now, after it. */
   loadingStop() {
+    this.loading = false;
     if (this.sdk) this.call(() => this.sdk.game.loadingStop());
+    if (this.inGameplay && !this.gameplaySent) this.sendGameplay(true);
   }
 
   gameplayStart() {
     if (this.inGameplay) return;
     this.inGameplay = true;
-    if (this.sdk) this.call(() => this.sdk.game.gameplayStart());
+    // The SDK expects loadingStop() before the first gameplayStart().
+    if (!this.loading) this.sendGameplay(true);
   }
 
   gameplayStop() {
     if (!this.inGameplay) return;
     this.inGameplay = false;
-    if (this.sdk) this.call(() => this.sdk.game.gameplayStop());
+    if (this.gameplaySent) this.sendGameplay(false);
+  }
+
+  sendGameplay(on) {
+    this.gameplaySent = on;
+    if (this.sdk) this.call(() => (on ? this.sdk.game.gameplayStart() : this.sdk.game.gameplayStop()));
   }
 
   happytime() {
