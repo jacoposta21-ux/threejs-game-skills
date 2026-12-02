@@ -44,37 +44,51 @@ External services: the game contacts only the CrazyGames SDK. No own backend, ac
 | Right-click menu suppressed on the canvas | ✓ |
 | Original or CC0 assets, no third-party trademarks | ✓ see `docs/ASSETS.md` |
 
-## Store listing (draft)
+## Store listing
+
+The Details form takes plain text (no HTML). Paste the blocks below as they are.
 
 **Title:** RUA 10 — Street Football
 
-**Short description:** 3-v-3 street football with real skill moves. Beat defenders with stepovers, elasticos and roulettes, chain combos for style, fill the Gamebreaker and finish with a bicycle kick, on five street courts from Rio to Tokyo.
+**Category:** Sports
 
-**Description:** RUA 10 is arcade street football in a cage: three a side, no fouls, walls in play.
-- The ball is never glued to your feet. Every touch is a real kick, and skill moves are played with the sole and the side of the boot.
-- Trick a defender for style points and chain moves into combos. A full Gamebreaker meter gives you ten seconds of unstoppable shooting.
-- Play a quick match, race to five goals, chase a style target, go one on one, or win a three-round tournament across New York, London, Tokyo, Barcelona and Brazil.
-- Unlock a second kit for every team.
-- The game opens in free play, so you can practise moves and shots straight away.
+**Tags (max 5):** Soccer, 3D, Skill, Arcade, Mobile
 
-**Controls (keyboard):**
+**Description:**
 
-| Key | Action |
-| --- | --- |
-| WASD | Move |
-| Shift | Sprint |
-| J | Shoot (hold for power) |
-| K | Pass (hold for a lob) |
-| L | Skill |
-| I | Flair |
-| U | Tackle (with Shift: slide) |
-| O | Switch player |
-| H | Gamebreaker |
-| Esc / M | Menu or pause |
+```
+RUA 10 is 3-on-3 street football in a cage: no fouls, walls in play, and the ball never glued to your feet. Every touch is a real kick.
 
-On touch: a floating stick on the left (push it to the edge to sprint) and action buttons on the right that switch between attack and defence.
+Beat your man with 12 skill moves - stepover, roulette, elastico, rainbow flick, sombrero, nutmeg and more - and chain them into combos for style points. Fill the Gamebreaker meter for ten seconds of unstoppable shots, volley crosses out of the air or go for the bicycle kick.
 
-**Category / tags:** Sports, Football (Soccer), 3D, Skill, 1 player.
+Play five street courts, each with its own music and sounds: Rio, New York, London, Tokyo and Barcelona. Six teams, each with its own players and looks.
+
+Modes: Quick Match, First to 5, Style Challenge, 1 v 1 and a three-round Tournament where draws go to golden goal. Easy, Normal and Hard AI - on Hard the opponents use the full move set too.
+
+Level up with every match to unlock boots and celebrations, take on a new daily challenge every day and keep your streak going. Second kits unlock as you play.
+
+The game opens in free play, so you can try moves and shots straight away.
+```
+
+**Controls:**
+
+```
+Keyboard (no mouse needed):
+W A S D - move
+Shift - sprint
+J - shoot (hold to power up, release to shoot; W/S to aim at a post)
+K - pass (hold for a lob, with Shift for a through ball, press again for a one-two)
+L - skill move (add a direction for different moves)
+I - flair move (elastico, sombrero, drag-back)
+U - tackle (with Shift: slide tackle)
+O - switch player
+H - Gamebreaker
+Esc or M - menu / pause
+
+Touch: drag anywhere on the left to move, push the stick to the edge to sprint. Four buttons on the right: shoot, pass, skill and flair with the ball; tackle, switch and slide tackle without it.
+```
+
+**Which tools did you use?** Three.js (WebGL rendering), Rapier (physics), Vite (build), JavaScript, Web Audio API (synthesised music and sound). Characters and base animations: Quaternius (CC0). Code written with the help of Claude Code (AI coding assistant).
 
 **Screenshots:** `docs/screenshots/store-*.jpg` (free play, two match shots in Brazil, the four other courts, team select).
 
