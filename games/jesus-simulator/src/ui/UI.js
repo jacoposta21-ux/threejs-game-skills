@@ -240,6 +240,7 @@ export class UI {
    * hotbar band (bottom): banners and the waypoint stay inside it so they never cover HUD panels.
    */
   measureSafe() {
+    document.body.classList.toggle('compact', window.innerHeight < 620 || window.innerWidth < 1000);
     const hud = $('hud');
     if (hud.hidden) return;
     const col = $('hud-col').getBoundingClientRect();
@@ -247,8 +248,28 @@ export class UI {
     const bottom = document.querySelector('.hud-bottom').getBoundingClientRect();
     const W = window.innerWidth;
     const H = window.innerHeight;
+    // the prompts sit above the hotbar: their slot counts as HUD even while they are hidden
+    const promptTop = H - parseFloat(getComputedStyle($('ride-prompt')).bottom || '0') - 44;
+    let right = tr.left;
+    let top = 24;
+    const bandBottom = Math.min(bottom.top, promptTop) - 24;
+    if (document.body.classList.contains('touch-ui')) {
+      const tt = document.querySelector('.t-top')?.getBoundingClientRect();
+      if (tt && tt.width && tt.left < W / 2 && tt.right > W / 2) top = Math.max(top, tt.bottom + 12); // centred (landscape)
+      // thumb buttons that reach up into the centre band
+      for (const el of document.querySelectorAll('.t-actions .t-btn:not([hidden]), .t-top')) {
+        const b = el.getBoundingClientRect();
+        if (b.width && b.top < bandBottom && b.bottom > top && b.left > W / 2) right = Math.min(right, b.left);
+      }
+    }
     const side = Math.max(col.right, W - tr.left) + 14;
-    this.safe = { l: col.right + 24, r: tr.left - 24, t: 24, b: bottom.top - 40, colBottom: col.bottom, trBottom: tr.bottom, W, H };
+    this.safe = { l: col.right + 24, r: right - 24, t: top, b: bandBottom, colBottom: col.bottom, trBottom: tr.bottom, W, H };
+    if (H > W) {
+      // upright screens: the free band is the full width below the top panels (column, minimap, pause/map)
+      const tt = document.querySelector('.t-top')?.getBoundingClientRect();
+      const below = Math.max(col.bottom, tr.bottom, tt && tt.width ? tt.bottom : 0) + 12;
+      this.safe = { l: 16, r: W - 16, t: below, b: bandBottom, colBottom: col.bottom, trBottom: tr.bottom, W, H };
+    }
     const width = W - 2 * side;
     document.documentElement.style.setProperty('--center-w', `${Math.max(0, Math.round(width))}px`);
     document.body.classList.toggle('narrow-center', width < 330);
@@ -343,9 +364,14 @@ export class UI {
     // keep it in the free centre: never on top of the HUD column, the minimap or the hotbar
     const f = this.safe;
     let edge = !on;
-    if (f && f.r - f.l > 60 && f.b - f.t > 60) {
-      const cx = Math.min(f.r, Math.max(f.l, sx));
-      const cy = Math.min(f.b, Math.max(f.t, sy));
+    if (f && (f.r - f.l < 70 || f.b - f.t < 64)) {
+      el.hidden = true; // no free room for it on this screen right now
+      return;
+    }
+    if (f) {
+      // the marker is about 60 x 56 px: keep its whole box inside the free centre
+      const cx = Math.min(f.r - 32, Math.max(f.l + 32, sx));
+      const cy = Math.min(f.b - 30, Math.max(f.t + 30, sy));
       if (cx !== sx || cy !== sy) {
         edge = true;
         sx = cx;

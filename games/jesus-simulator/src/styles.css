@@ -549,3 +549,13 @@ body.conversing :is(.t-left, .hud-topright, .hud-bottom, .t-actions, .t-stick, .
   .menu-footer { display: none; }
 }
 .reward-fx::before { content: ''; position: absolute; top: 50%; left: 50%; width: 190px; height: 190px; margin: -112px 0 0 -95px; border-radius: 50%; background: radial-gradient(circle, rgba(36, 24, 15, 0.88) 0 55%, rgba(36, 24, 15, 0) 72%); }
+
+/* phones held sideways: a smaller minimap block so the right thumb buttons stay clear of it */
+@media (orientation: landscape) and (max-height: 450px) {
+  .touch-ui .minimap-wrap { width: 96px; height: 96px; }
+  .touch-ui .hud-topright { gap: 4px; }
+  .touch-ui .attention { padding: 4px 9px; }
+  .touch-ui .stars svg { width: 15px; height: 15px; }
+}
+/* world labels step back while a banner is up on small screens */
+body.narrow-center.banner-on .bubbles, :is(.touch-ui, .compact).banner-on .bubbles { opacity: 0.2; transition: opacity 0.2s; }

@@ -22,8 +22,10 @@ const check = (name, ok, detail) => { results.push({ name, ok, detail }); consol
 const errors = [];
 const MIN_FONT = 12;
 
-const DESKTOP = [[1920, 1080], [1600, 900], [1366, 768], [1280, 720], [1280, 600], [1100, 620], [1024, 768], [1024, 600], [960, 540], [900, 500], [800, 600], [800, 450], [700, 400]];
-const TOUCH = [[932, 430], [844, 390], [667, 375], [568, 320], [430, 932], [390, 844], [375, 667], [1180, 820], [1024, 768], [768, 1024]];
+const QUICK = !!process.env.LAYOUT_QUICK;
+const step = (m) => { if (process.env.LAYOUT_DEBUG) console.log(`  · ${m}`); };
+const DESKTOP_ALL = [[1920, 1080], [1600, 900], [1366, 768], [1280, 720], [1280, 600], [1100, 620], [1024, 768], [1024, 600], [960, 540], [900, 500], [800, 600], [800, 450], [700, 400]];
+const TOUCH_ALL = [[1060, 393], [932, 430], [844, 390], [667, 375], [568, 320], [430, 932], [390, 844], [375, 667], [1180, 820], [1024, 768], [768, 1024]];
 
 /** Visible HUD groups; pairs must not intersect. Returns overlaps, off-screen groups and the smallest text. */
 const measure = () => {
@@ -61,7 +63,7 @@ const measure = () => {
       if (hit(r[keys[i]], r[keys[j]])) overlaps.push(`${keys[i]}×${keys[j]}`);
     }
   }
-  const off = keys.filter((k) => r[k].x < -1 || r[k].y < -1 || r[k].x + r[k].w > innerWidth + 1 || r[k].y + r[k].h > innerHeight + 1);
+  const off = keys.filter((k) => r[k].x < -1 || r[k].y < -1 || r[k].x + r[k].w > innerWidth + 1 || r[k].y + r[k].h > innerHeight + 1).map((k) => `${k}@${Math.round(r[k].x)},${Math.round(r[k].y)},${Math.round(r[k].w)}x${Math.round(r[k].h)}`);
   let min = { size: 99, text: '' };
   for (const el of document.querySelectorAll('#hud *')) {
     if (!vis(el)) continue;
@@ -70,7 +72,7 @@ const measure = () => {
     const size = parseFloat(getComputedStyle(el).fontSize);
     if (size < min.size) min = { size, text: `${el.className || el.id}: ${el.textContent.trim().slice(0, 24)}` };
   }
-  return { overlaps, off, min, shown: keys };
+  return { overlaps, off, min, shown: keys, body: document.body.className, vw: innerWidth, vh: innerHeight };
 };
 
 /** A screen (menu, pause, sheet): its card fits, and nothing inside is smaller than the minimum (after zoom). */
@@ -91,6 +93,9 @@ const measureScreen = (sel) => {
   }
   return { fits: b.x >= -1 && b.y >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1 && !outside, outside, zoom, rect: [Math.round(b.x), Math.round(b.y), Math.round(b.right), Math.round(b.bottom), innerWidth, innerHeight], min };
 };
+
+const DESKTOP = QUICK ? [[1280, 720], [800, 450]] : DESKTOP_ALL;
+const TOUCH = QUICK ? [[1060, 393], [390, 844]] : TOUCH_ALL;
 
 async function run(touch) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: touch, isMobile: touch });
@@ -113,11 +118,14 @@ async function run(touch) {
     if (w * h < 300000) await page.screenshot({ path: `${out}/${mode}-${w}x${h}-menu.png` });
   }
   await page.setViewportSize({ width: 1280, height: 720 });
+  step('play');
   if (touch) await page.tap('#btn-play'); else await page.click('#btn-play');
   await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__?.screen === 'playing');
-  await page.evaluate(() => { const s = window.__JESUS_SIM__.session; s.romans.setActive(false); s.suppressLockPause = true; });
+  step('playing');
+  await page.evaluate(() => { const s = window.__JESUS_SIM__.session; s.romans.setActive(false); s.suppressLockPause = true; s.monitorPerformance = () => {}; s.applyQuality('low'); });
   const d0 = await page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__.frame);
   await page.waitForFunction((f) => window.__THREE_GAME_DIAGNOSTICS__.frame > f + 3, d0);
+  step('frames');
   await page.evaluate(async () => {
     const s = window.__JESUS_SIM__.session;
     await window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(true);
@@ -146,6 +154,7 @@ async function run(touch) {
     ui.banner('A GIFT IS REVEALED', 'Holy Levitation', 'Lift an object — or a very surprised soldier — into the air.');
   });
   await bannerOn();
+  step('hud state set');
   const states = ['on foot', 'riding', 'talking'];
   for (const state of states) {
     if (state === 'riding') {
@@ -178,7 +187,7 @@ async function run(touch) {
       const m = await page.evaluate(measure);
       await page.screenshot({ path: `${out}/${mode}-${w}x${h}-${state.replace(' ', '-')}.png` });
       check(`${mode} ${w}x${h} HUD (${state}): no overlaps, on screen, text ≥ ${MIN_FONT}px`, m.overlaps.length === 0 && m.off.length === 0 && m.min.size >= MIN_FONT,
-        `overlaps=${JSON.stringify(m.overlaps)} off=${JSON.stringify(m.off)} min=${JSON.stringify(m.min)} shown=${m.shown.length}`);
+        `overlaps=${JSON.stringify(m.overlaps)} off=${JSON.stringify(m.off)} min=${JSON.stringify(m.min)} shown=${m.shown.length}${m.off.length ? ` body=${m.body} ${m.vw}x${m.vh}` : ''}`);
     }
   }
   await page.evaluate(() => window.__JESUS_SIM__.session.ui.hideConversation());
