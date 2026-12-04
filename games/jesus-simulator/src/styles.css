@@ -526,7 +526,7 @@ body.conversing :is(.t-left, .hud-topright, .hud-bottom, .t-actions, .t-stick, .
 .rf-amount { position: relative; font: 700 84px/1 var(--display); color: #ffe08a; text-shadow: 0 4px 0 #7a3b1d, 0 0 30px rgba(255, 200, 80, 0.9); }
 .rf-label { position: relative; margin-top: 6px; padding: 6px 14px; border-radius: 999px; background: rgba(36, 24, 15, 0.85); box-shadow: inset 0 0 0 2px var(--gold); font: 800 14px var(--ui); letter-spacing: 0.16em; color: var(--gold); }
 .reward-note { background: rgba(242, 193, 78, 0.28); border-left-color: var(--gold-deep); animation: pop-in 0.3s ease both; }
-@keyframes rf-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); } 22% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; transform: translate(-50%, -58%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -70%) scale(0.96); } }
+@keyframes rf-pop { 0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); } 22% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; transform: translate(-50%, -58%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -70%) scale(0.96); } }
 @keyframes rf-spin { from { transform: rotate(0deg) scale(0.6); } to { transform: rotate(80deg) scale(1.1); } }
 
 /* lock hint as a chip under the minimap */
@@ -548,3 +548,4 @@ body.conversing :is(.t-left, .hud-topright, .hud-bottom, .t-actions, .t-stick, .
   #btn-play, #btn-new, #btn-multiplayer, #btn-about { grid-column: 1 / -1; }
   .menu-footer { display: none; }
 }
+.reward-fx::before { content: ''; position: absolute; top: 50%; left: 50%; width: 190px; height: 190px; margin: -112px 0 0 -95px; border-radius: 50%; background: radial-gradient(circle, rgba(36, 24, 15, 0.88) 0 55%, rgba(36, 24, 15, 0) 72%); }
