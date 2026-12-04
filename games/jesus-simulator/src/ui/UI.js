@@ -58,6 +58,8 @@ export class UI {
     row.className = 'hud-col-row';
     row.append($('hud-rep'), $('hud-followers'));
     $('hud-objective').appendChild($('coach'));
+    // the "click to look around" hint lives under the minimap with the key hints, clear of the prompts
+    document.querySelector('.hud-topright').appendChild($('lock-hint'));
     col.append($('hud-objective'), row, $('ride-hud'), $('toasts'));
     $('hud').appendChild(col);
     const compact = () => document.body.classList.toggle('compact', window.innerHeight < 620 || window.innerWidth < 1000);
@@ -102,6 +104,20 @@ export class UI {
     $('hud').hidden = true;
     $('btn-play').textContent = hasSave ? 'PLAY — CONTINUE' : 'PLAY';
     $('btn-new').hidden = !hasSave;
+    this.fitMenu();
+  }
+
+  /** Scale the menu panel so every part of it is visible on any window size. */
+  fitMenu() {
+    const panel = document.querySelector('.menu-panel');
+    const menu = $('menu');
+    if (!panel || menu.hidden) return;
+    panel.style.zoom = '1';
+    const cs = getComputedStyle(menu);
+    const availH = menu.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const availW = menu.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const z = Math.min(1, availH / Math.max(1, panel.scrollHeight), availW / Math.max(1, panel.scrollWidth));
+    panel.style.zoom = z < 0.999 ? z.toFixed(3) : '1';
   }
 
   hideMenu() {
@@ -170,6 +186,7 @@ export class UI {
 
   openAbout() {
     this.openSheet('About', `
+      <p class="note"><b>A work of fiction.</b> Jesus Simulator is a light-hearted comedy game, loosely inspired by stories from the Gospels. Its characters, places, missions, dialogue and events are invented or freely reimagined for fun. It is <b>not</b> an accurate representation of the Bible, of history, or of any religious teaching, and it is not meant to mock anyone's faith.</p>
       <p><b>Jesus Simulator — The Holy Open World Experience</b>, version 1.0. A playful open-world sandbox set in a blocky, sun-baked Galilee: explore, help people, work (gentle) miracles, ride donkeys, and try not to annoy the Roman legion too much.</p>
       <p class="note"><b>Made with</b> Three.js, Rapier 3D physics and the Web Audio API. Every model, texture, character, sound and piece of music is original and generated procedurally in the browser — there are no third-party art or audio assets.</p>
       <p class="note"><b>Saving</b> happens automatically (every 30 seconds, at every discovery and mission step, and when you quit).</p>
@@ -192,8 +209,8 @@ export class UI {
       ${grid || `<div class="howto-grid">
         ${k('W A S D', 'Move')}${k('Mouse', 'Rotate camera')}${k('Shift', 'Sprint')}${k('Space', 'Jump')}
         ${k('E', 'Talk / interact')}${k('Wheel', 'Camera distance')}${k('RMB', 'Shoulder aim view')}${k('LMB / Q', 'Use miracle (hold to keep lifting)')}
-        ${k('1 – 6', 'Select miracle')}${k('F', 'Ride / get off')}${k('Tab', 'Open map')}${k('Esc', 'Pause menu')}
-        ${k('G', 'Followers: wait / follow')}${k('← →', 'Turn camera (keys)')}
+        ${k('1 – 6', 'Select miracle')}${k('F', 'Ride / get off')}${k('M', 'Map')}${k('P', 'Pause menu')}
+        ${k('G', 'Followers: wait / follow')}${k('← →', 'Turn camera (keys)')}${k('X', 'Leave a conversation')}
       </div>`}
       <p class="note"><b>Miracles:</b> each gift is revealed at a special place — the workshop, the market, the well, the synagogue, the highest rooftop and the shore of Galilee. Select one with 1–6, aim with the crosshair and click (or press Q).</p>
       <p class="note"><b>Roman Attention:</b> legionaries patrol the village and guard the checkpoint up the north road. Break things, blast people or shove a soldier where one can see you and the stars go up; at three stars reinforcements arrive. Red cones on the minimap show where soldiers are looking. Break their line of sight and stay hidden until the stars stop flashing, or heal a soldier you hurt — he may look the other way. Get seized and you can still push free; get caught and you spend a few hours at the checkpoint (and pay a fine in Faith). The palisade camp is off-limits.</p>
@@ -215,6 +232,26 @@ export class UI {
 
   showHud() {
     $('hud').hidden = false;
+    this.measureSafe();
+  }
+
+  /**
+   * The free centre of the screen, between the HUD column (left), the minimap block (right) and the
+   * hotbar band (bottom): banners and the waypoint stay inside it so they never cover HUD panels.
+   */
+  measureSafe() {
+    const hud = $('hud');
+    if (hud.hidden) return;
+    const col = $('hud-col').getBoundingClientRect();
+    const tr = document.querySelector('.hud-topright').getBoundingClientRect();
+    const bottom = document.querySelector('.hud-bottom').getBoundingClientRect();
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const side = Math.max(col.right, W - tr.left) + 14;
+    this.safe = { l: col.right + 24, r: tr.left - 24, t: 24, b: bottom.top - 40, colBottom: col.bottom, trBottom: tr.bottom, W, H };
+    const width = W - 2 * side;
+    document.documentElement.style.setProperty('--center-w', `${Math.max(0, Math.round(width))}px`);
+    document.body.classList.toggle('narrow-center', width < 330);
   }
 
   hideHud() {
@@ -301,10 +338,22 @@ export class UI {
       y *= k;
       if (behind && Math.abs(y) < 0.2 && Math.abs(x) < 0.2) y = -LY;
     }
-    const sx = (x * 0.5 + 0.5) * width;
-    const sy = (-y * 0.5 + 0.5) * height;
+    let sx = (x * 0.5 + 0.5) * width;
+    let sy = (-y * 0.5 + 0.5) * height;
+    // keep it in the free centre: never on top of the HUD column, the minimap or the hotbar
+    const f = this.safe;
+    let edge = !on;
+    if (f && f.r - f.l > 60 && f.b - f.t > 60) {
+      const cx = Math.min(f.r, Math.max(f.l, sx));
+      const cy = Math.min(f.b, Math.max(f.t, sy));
+      if (cx !== sx || cy !== sy) {
+        edge = true;
+        sx = cx;
+        sy = cy;
+      }
+    }
     el.hidden = false;
-    el.classList.toggle('edge', !on);
+    el.classList.toggle('edge', edge);
     el.style.setProperty('--a', `${Math.atan2(-y, x)}rad`);
     el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%)`;
     const label = `${Math.round(d)} m`;
@@ -443,14 +492,16 @@ export class UI {
     const touch = document.body.classList.contains('touch-ui');
     $('conv-hint').textContent = touch
       ? (options.length ? 'TAP AN ANSWER · ✕ TO LEAVE' : 'TAP TO CONTINUE')
-      : (options.length ? `PRESS 1–${options.length} TO ANSWER · ESC TO LEAVE` : 'PRESS E TO CONTINUE');
+      : (options.length ? `PRESS 1–${options.length} TO ANSWER · X TO LEAVE` : 'PRESS E TO CONTINUE');
     $('conversation').hidden = false;
     $('prompt').hidden = true;
+    document.body.classList.add('conversing');
     this.hideDialog();
   }
 
   hideConversation() {
     $('conversation').hidden = true;
+    document.body.classList.remove('conversing');
   }
 
   /** Project world-space bubbles to screen; pooled DOM nodes. */
@@ -493,6 +544,18 @@ export class UI {
     $('crosshair').hidden = !aiming;
   }
 
+  /** Big golden "+N FAITH" burst over everything (also over the pause menu): a reward was granted. */
+  rewardFx(amount) {
+    this.lastReward = performance.now();
+    document.querySelector('.reward-fx')?.remove();
+    const el = document.createElement('div');
+    el.className = 'reward-fx';
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<div class="rf-burst"></div><div class="rf-amount">+${amount}</div><div class="rf-label">FAITH ✦ A SIGN FROM ABOVE</div>`;
+    $('app').appendChild(el);
+    setTimeout(() => el.remove(), 2800);
+  }
+
   setLockHint(show) {
     $('lock-hint').hidden = !show;
   }
@@ -525,6 +588,7 @@ export class UI {
     const el = $('banner');
     if (!b) {
       el.hidden = true;
+      document.body.classList.remove('banner-on');
       return;
     }
     $('banner-kicker').textContent = b.kicker;
@@ -534,9 +598,16 @@ export class UI {
     void el.offsetWidth; // restart the animation
     el.hidden = false;
     this.bannerTimer = 4.2;
+    document.body.classList.add('banner-on');
   }
 
   tick(dt) {
+    this.safeTimer = (this.safeTimer || 0) - dt;
+    if (this.safeTimer <= 0) {
+      this.safeTimer = 0.25;
+      this.measureSafe();
+      if (!$('menu').hidden) this.fitMenu();
+    }
     if (this.dialogTimer > 0) {
       this.dialogTimer -= dt;
       if (this.dialogTimer <= 0) this.hideDialog();
@@ -651,6 +722,7 @@ export class UI {
           <div><h4>${m.key}. ${m.name}</h4><p>${m.description}</p>${bless}</div>
           <span class="tag ${ok ? '' : 'muted'}">${ok ? (lvl ? `BLESSED ${'✦'.repeat(lvl)}` : 'REVEALED') : `FIND: ${m.revealAt.toUpperCase()}`}</span></div>`;
       }).join('')}</div><p class="note">You have <b>${Math.floor(ctx.faith)} Faith</b> to spend. Blessings are permanent.</p>
+      ${this.lastReward && performance.now() - this.lastReward < 15000 ? '<p class="note reward-note">✦ <b>A sign from above!</b> Your reward, <b>+10 Faith</b>, has been added.</p>' : ''}
       ${ctx.rewardedAds ? '<p class="note"><button type="button" class="btn bless-btn" id="btn-rewarded">ASK FOR A SIGN · WATCH A VIDEO · +10 FAITH</button></p>' : ''}`;
       $('btn-rewarded')?.addEventListener('click', () => this.bus.emit('ui:rewarded'));
       for (const b of body.querySelectorAll('[data-bless]')) {

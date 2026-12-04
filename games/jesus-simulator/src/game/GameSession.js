@@ -532,8 +532,13 @@ export class GameSession {
     bus.on('npc:ragdoll', () => this.audio.thud(1.2));
     bus.on('roman:arrest', (e) => this.startArrest(e));
 
+    // Pause is P (Esc also works, but browsers use Esc to leave full screen, so the game never shows it).
+    // M opens / closes the map, X leaves a conversation.
     document.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
       if (e.code === 'Escape') this.handleEscape();
+      else if (e.code === 'KeyP') this.togglePause();
+      else if (e.code === 'KeyX' && this.screen === 'playing' && this.dialogue.active) this.dialogue.close();
     });
     // touch buttons: pause and map (the same as Esc and Tab)
     document.addEventListener('touch-action', (e) => {
@@ -548,7 +553,7 @@ export class GameSession {
     bus.on('ui:dialogue-advance', () => this.input.virtualPress('KeyE'));
     bus.on('ui:arrest-continue', () => { if (this.screen === 'arrested') this.input.virtualPress('KeyE'); });
     document.addEventListener('keydown', (e) => {
-      if (e.code === 'Tab' && this.screen === 'map') {
+      if ((e.code === 'Tab' || e.code === 'KeyM') && this.screen === 'map' && !e.repeat) {
         e.preventDefault();
         e.stopPropagation(); // keep Input from re-reading this press as "open map"
         this.closeMap();
@@ -659,6 +664,7 @@ export class GameSession {
   openMap() {
     this.screen = 'map';
     this.input.releaseAll();
+    this.input.exitLock(); // a free cursor on the map
     this.ui.openMap(this.pauseContext());
   }
 
@@ -666,6 +672,20 @@ export class GameSession {
     this.ui.closeMap();
     this.screen = 'playing';
     this.input.releaseAll();
+    this.input.requestLock();
+  }
+
+  togglePause() {
+    if (this.ui.sheetOpen) {
+      this.ui.closeSheet();
+      return;
+    }
+    if (this.screen === 'playing') this.pause();
+    else if (this.screen === 'paused') this.resume();
+    else if (this.screen === 'map') {
+      this.closeMap();
+      this.pause();
+    }
   }
 
   handleEscape() {
@@ -883,7 +903,7 @@ export class GameSession {
       g.rotation.set(pose.pitch, pose.yaw, pose.roll, 'YXZ');
       g.translateX(pose.seat.x);
       g.translateZ(pose.seat.z);
-      g.translateY(pose.seat.y - (pose.standing ? 0 : 0.93));
+      g.translateY(pose.seat.y - (pose.standing ? 0 : 0.93) + (ride.kind === 'cart' || pose.standing ? 0 : this.model.rideTuning.raise));
       renderPos.copy(g.position);
     } else {
       this.model.group.position.copy(renderPos);
@@ -1056,6 +1076,8 @@ export class GameSession {
     if (res === 'shown') {
       this.addFaith(10);
       this.flags['ad.rewarded'] = true;
+      this.audio.reward();
+      this.ui.rewardFx(10);
       this.ui.toast('A sign from above: Faith +10', 'rewarded', 2);
       if (this.screen === 'paused') this.ui.openPause(this.pauseContext(), 'miracles');
     } else this.ui.toast('No sign this time. Try again later.', 'rewarded-none', 3);

@@ -108,6 +108,8 @@ export class JesusModel {
   constructor() {
     this.group = new THREE.Group();
     this.group.name = 'jesus';
+    /** Straddle pose: how high the rider sits above the seat, and how the legs and robe clear the animal. */
+    this.rideTuning = { raise: 0.1, widen: 0.12, spread: 0.75, fwd: 0.3, skirtX: -0.12, skirtShrink: 0.84, skirtZ: 0.05 };
     const m = {
       skin: mat(SKIN, { roughness: 0.7 }),
       hair: mat(HAIR, { roughness: 0.9 }),
@@ -155,7 +157,7 @@ export class JesusModel {
     this.body.add(this.torso);
     this.torso.add(part(roundedBox(0.76, 0.74, 0.44, 0.12), m.robe, 0, 0.37, 0));
     // red sash: diagonal over the shoulder + belt with hanging tail
-    const sash = part(new THREE.BoxGeometry(0.2, 0.98, 0.47), m.sash, 0, 0.36, 0);
+    const sash = part(new THREE.BoxGeometry(0.2, 0.86, 0.47), m.sash, 0, 0.4, 0); // ends at the waist, not below it
     sash.rotation.z = 0.72;
     this.torso.add(sash);
     this.torso.add(part(roundedBox(0.8, 0.12, 0.48, 0.05), m.sash, 0, 0.04, 0));
@@ -273,10 +275,17 @@ export class JesusModel {
         legL = -0.12;
         legR = 0.12;
         leanAdd += 0.12 + Math.min(0.25, s.speed * 0.015);
-      } else {
-        legL = s.ride === 'sit' ? -1.45 : -1.15;
+      } else if (s.ride === 'sit') {
+        legL = -1.45;
         legR = legL;
-        legSpread = s.ride === 'sit' ? 0.12 : 0.42;
+        legSpread = 0.12;
+        leanAdd += Math.min(0.3, s.speed * 0.02) + jig * 0.03;
+      } else {
+        // astride: thighs over the flanks, shins hanging down the sides (not forward into the shoulders)
+        const T = this.rideTuning;
+        legL = -T.fwd;
+        legR = legL;
+        legSpread = T.spread;
         leanAdd += Math.min(0.3, s.speed * 0.02) + jig * 0.03;
       }
       if (!pose) {
@@ -290,6 +299,10 @@ export class JesusModel {
     this.legs[1].rotation.x = legR;
     this.legs[0].rotation.z = -legSpread;
     this.legs[1].rotation.z = legSpread;
+    // hips widen a little in the saddle so the legs clear the animal's back
+    const astride = s.ride && s.ride !== 'sit' && s.ride !== 'stand' ? this.rideBlend : 0;
+    this.legs[0].position.x = -0.16 - astride * this.rideTuning.widen;
+    this.legs[1].position.x = 0.16 + astride * this.rideTuning.widen;
     this.arms[0].rotation.x += (armL - this.arms[0].rotation.x) * k;
     this.arms[1].rotation.x += (armR - this.arms[1].rotation.x) * k;
     this.arms[0].rotation.z += (-armSpread - this.arms[0].rotation.z) * k;
@@ -297,7 +310,11 @@ export class JesusModel {
 
     const bob = Math.abs(Math.cos(this.phase)) * 0.07 * amp;
     const targetLean = speedN * 0.22 * this.moveBlend + air * -0.05 + leanAdd;
-    this.skirt.scale.set(1, 1 - this.rideBlend * 0.45, 1 + this.rideBlend * 0.35);
+    // in the saddle the robe bunches up over the animal's back instead of hanging into it
+    const sit = s.ride === 'sit' ? this.rideBlend : 0;
+    const saddle = this.rideBlend - sit;
+    const RT = this.rideTuning;
+    this.skirt.scale.set(1 + saddle * RT.skirtX, 1 - sit * 0.45 - saddle * RT.skirtShrink, 1 + sit * 0.35 + saddle * RT.skirtZ);
     this.lean += (targetLean - this.lean) * k;
     this.body.position.y = bob + (1 - this.moveBlend) * breath * 0.008 * (1 - air);
     this.torso.rotation.x = this.lean;
@@ -309,6 +326,9 @@ export class JesusModel {
     // positive x-rotation swings the panel's lower edge backwards (trailing), never forward into the head
     this.hairBack.rotation.x = Math.max(0, speedN * 0.35 * this.moveBlend + air * 0.25 + Math.sin(this.phase * 2) * 0.03 * amp);
     this.sashTail.rotation.x = -(speedN * 0.6) - air * 0.4 + Math.sin(this.phase * 2 + 1) * 0.12 * amp;
+    // in the saddle the belt tail is tucked up on the lap instead of hanging into the animal's back
+    this.sashTail.scale.y = 1 - astride * 0.7;
+    this.sashTail.position.y = -0.16 + astride * 0.147; // keep its top on the belt
 
     // landing squash
     this.squash += (0 - this.squash) * damp(9, dt);

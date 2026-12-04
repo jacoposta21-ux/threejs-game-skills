@@ -222,6 +222,13 @@ export class AudioManager {
     });
   }
 
+  /** A bright rising arpeggio with a sparkle on top: a reward was granted. */
+  reward() {
+    const base = 659.25;
+    [0, 4, 7, 12].forEach((st, i) => this.tone({ freq: base * 2 ** (st / 12), gain: 0.1, decay: 0.7, attack: 0.008, type: 'triangle', when: i * 0.07 }));
+    [24, 28, 31].forEach((st, i) => this.tone({ freq: base * 2 ** (st / 12), gain: 0.035, decay: 0.5, type: 'sine', when: 0.3 + i * 0.05 }));
+  }
+
   chime() {
     this.tone({ freq: 784, gain: 0.07, decay: 0.6 });
     this.tone({ freq: 1175, gain: 0.05, decay: 0.8, when: 0.08 });

@@ -491,3 +491,60 @@ kbd { font-size: max(12px, 0.8em); }
   .touch-ui .slot { width: 40px; height: 40px; }
   .touch-ui .hotbar { gap: 4px; }
 }
+
+/* fiction disclaimer */
+.disclaimer { margin: 14px auto 0; max-width: 460px; font: 600 12px/1.45 var(--ui); color: var(--parchment); opacity: 0.85; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.menu-disclaimer { margin: 10px 0 0; max-width: 460px; }
+.pause-disclaimer { margin: 8px 2px 0; max-width: none; text-align: center; color: var(--muted); text-shadow: none; }
+.key-hints { display: flex; gap: 6px; }
+.key-hints span { display: flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: var(--panel); font: 700 12px var(--ui); color: var(--muted); }
+.key-hints kbd { font-size: 12px; padding: 0 5px; }
+
+/* banners use the free centre between the HUD column and the minimap; on narrow screens the side panels step back while one shows */
+.banner { width: min(720px, max(300px, var(--center-w, 92vw))); }
+.banner-title { overflow-wrap: anywhere; }
+body.narrow-center.banner-on .t-left, body.narrow-center.banner-on .hud-topright { opacity: 0; transition: opacity 0.25s; }
+.t-left, .hud-topright { transition: opacity 0.25s; }
+:is(.touch-ui, .compact) .banner { top: 24%; }
+:is(.touch-ui, .compact) .banner-sub { font-size: 14px; }
+#menu { overflow-y: auto; }
+/* a conversation is modal: the side panels, hotbar and thumb controls step back while it is open */
+body.conversing :is(.t-left, .hud-topright, .hud-bottom, .t-actions, .t-stick, .t-top, .waypoint) { visibility: hidden; }
+
+/* scrollbars in the game's parchment-and-gold style (menus, pause, sheets, conversation) */
+* { scrollbar-width: thin; scrollbar-color: #c98a1b rgba(90, 44, 12, 0.14); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: rgba(90, 44, 12, 0.12); border-radius: 999px; }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #ffe08a, #c98a1b); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px rgba(122, 59, 29, 0.35); }
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #fff0b8, #e0a12a); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+.pause-body, .sheet-card, #menu, .conversation, .pause-nav { scrollbar-gutter: stable; }
+
+/* rewarded-ad payoff */
+.reward-fx { position: fixed; left: 50%; top: 46%; z-index: 60; transform: translate(-50%, -50%); display: grid; justify-items: center; pointer-events: none; animation: rf-pop 2.8s ease both; }
+.rf-burst { position: absolute; top: 50%; left: 50%; width: 260px; height: 260px; margin: -150px 0 0 -130px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 224, 138, 0.55) 0 10deg, transparent 10deg 24deg); -webkit-mask: radial-gradient(circle, #000 25%, transparent 70%); mask: radial-gradient(circle, #000 25%, transparent 70%); animation: rf-spin 2.8s linear both; }
+.rf-amount { position: relative; font: 700 84px/1 var(--display); color: #ffe08a; text-shadow: 0 4px 0 #7a3b1d, 0 0 30px rgba(255, 200, 80, 0.9); }
+.rf-label { position: relative; margin-top: 6px; padding: 6px 14px; border-radius: 999px; background: rgba(36, 24, 15, 0.85); box-shadow: inset 0 0 0 2px var(--gold); font: 800 14px var(--ui); letter-spacing: 0.16em; color: var(--gold); }
+.reward-note { background: rgba(242, 193, 78, 0.28); border-left-color: var(--gold-deep); animation: pop-in 0.3s ease both; }
+@keyframes rf-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); } 22% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; transform: translate(-50%, -58%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -70%) scale(0.96); } }
+@keyframes rf-spin { from { transform: rotate(0deg) scale(0.6); } to { transform: rotate(80deg) scale(1.1); } }
+
+/* lock hint as a chip under the minimap */
+.hud-topright .lock-hint { position: static; transform: none; padding: 4px 10px; font: 700 12px var(--ui); color: #fff3cf; box-shadow: inset 0 0 0 1.5px var(--gold); }
+
+/* main menu: sized by the window height so it fits without shrinking text below 12px */
+#menu { padding: clamp(12px, 4vh, 56px) clamp(16px, 5vw, 80px); }
+.menu-panel .title { font-size: clamp(34px, min(6.2vw, 8.5vh), 84px); }
+.menu-panel .cross-mark { font-size: clamp(26px, 5vh, 44px); }
+.menu-panel .subtitle { margin-top: clamp(6px, 1.4vh, 14px); }
+.menu-buttons { margin-top: clamp(12px, 3.2vh, 34px); gap: clamp(6px, 1.3vh, 12px); }
+.menu-buttons .btn { min-height: clamp(40px, 6.2vh, 52px); font-size: clamp(14px, 2.2vh, 18px); }
+.menu-buttons .btn-primary { min-height: clamp(46px, 7.6vh, 64px); font-size: clamp(18px, 3vh, 24px); }
+.menu-buttons .btn-link { min-height: 28px; font-size: 14px; }
+.menu-panel .badge, .menu-panel .disclaimer, .menu-footer { font-size: 13px; }
+.menu-footer { margin-top: clamp(10px, 2.4vh, 26px); }
+@media (max-height: 820px) {
+  .menu-buttons { grid-template-columns: 1fr 1fr; }
+  #btn-play, #btn-new, #btn-multiplayer, #btn-about { grid-column: 1 / -1; }
+  .menu-footer { display: none; }
+}

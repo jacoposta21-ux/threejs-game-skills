@@ -942,24 +942,36 @@ export class NPCManager {
     const dx = tx - npc.pos.x;
     const dz = tz - npc.pos.z;
     const d = Math.hypot(dx, dz);
-    // far behind (riding, lake crossing): rejoin out of view
-    if ((npc.distP > 40 && npc.distC > 30) || npc.distP > 60) {
+    // Followers RUN to catch up. They only reappear in formation when they cannot:
+    //  - very far behind (galloping away, crossing the lake on foot): > 90 m, or > 55 m and out of view;
+    //  - stuck: hardly moved for two 2-second checks in a row while still well behind.
+    if (npc.distP > 90 || (npc.distP > 55 && npc.distC > 40)) {
       this.place(npc, tx, terrainHeight(tx, tz), tz);
+      f.stuckChecks = 0;
+      this.bus.emit('follower:rejoined', { entityId: npc.id, reason: 'far' });
       return { vx: 0, vz: 0, speed: 0, action: 'none' };
     }
-    // stuck behind a wall or a stall: no progress for 2.5 s while well behind -> step back into formation
     f.checkT = (f.checkT || 0) + dt;
-    if (f.checkT > 2.5) {
-      if (d > 5 && f.lastD !== undefined && d > f.lastD - 1) this.place(npc, tx, terrainHeight(tx, tz), tz);
-      f.lastD = d;
+    if (!f.checkFrom) f.checkFrom = { x: npc.pos.x, z: npc.pos.z };
+    if (f.checkT > 2) {
+      const moved = Math.hypot(npc.pos.x - f.checkFrom.x, npc.pos.z - f.checkFrom.z);
+      f.stuckChecks = d > 5 && moved < 1.2 ? (f.stuckChecks || 0) + 1 : 0;
+      f.checkFrom = { x: npc.pos.x, z: npc.pos.z };
       f.checkT = 0;
+      if (f.stuckChecks >= 2) {
+        f.stuckChecks = 0;
+        this.place(npc, tx, terrainHeight(tx, tz), tz);
+        this.bus.emit('follower:rejoined', { entityId: npc.id, reason: 'stuck' });
+        return { vx: 0, vz: 0, speed: 0, action: 'none' };
+      }
     }
     if (d < 0.5) {
       npc.directMove = false;
       if ((ctx.playerSpeed || 0) < 0.3) npc.faceYaw = Math.atan2(p.x - npc.pos.x, p.z - npc.pos.z);
       return { vx: 0, vz: 0, speed: 0, action: 'none' };
     }
-    const sp = d > 8 ? 6.6 : d > 3 ? 4.4 : Math.max(1.2, d * 1.4);
+    // walk near the slot, jog a little behind, sprint (faster than Yeshua's own sprint) when far behind
+    const sp = d > 14 ? 9.4 : d > 8 ? 7.2 : d > 3 ? 4.4 : Math.max(1.2, d * 1.4);
     npc.directMove = npc.distP > 26; // cheap movement when far, real collisions when near
     return { vx: (dx / d) * sp, vz: (dz / d) * sp, speed: sp, action: 'none' };
   }
