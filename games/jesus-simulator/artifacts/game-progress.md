@@ -187,3 +187,32 @@ Player **explores** to **discover the 7 landmarks of Nazareth**; the minimap and
 - **Not verified:**
   - The real CrazyGames SDK and QA tool. The docs could not be opened from this environment.
   - Real phones.
+
+## CrazyGames review, round 2 (after Full Launch)
+- **Done:** see README "CrazyGames review, round 2".
+  - Fiction disclaimer.
+  - Controls: P pauses, M opens the map and frees the cursor, X leaves a conversation; no Esc shown anywhere.
+  - Menu fits every screen.
+  - Safe centre for banners and the waypoint.
+  - Themed scrollbars.
+  - Rewarded-ad payoff.
+  - Followers run to catch up.
+  - Rider clipping fixed.
+  - Fixes taken from the reviewer's own screenshots (iPhone landscape 1060×393).
+- **Evidence (this run):**
+
+  | Suite | Result |
+  | --- | --- |
+  | layout | 121/121 (13 desktop + 11 touch sizes × 3 HUD states, menu and pause) |
+  | review2 | 9/9 |
+  | ride-clip | 4/4 |
+  | hair | pass |
+  | onboarding | 10/10 |
+  | mobile | 16/16 |
+  | platform | 10/10 |
+  | adblock | 4/4 |
+  | sdk-real | 5/5 |
+  | playtest | 72/73 + phase 6 rerun 14/14 |
+
+  The follower check was updated for running catch-up.
+- **This container is slower** (about 0.6 fps in SwiftShader), so the playtest timeouts were raised.

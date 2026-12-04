@@ -279,16 +279,16 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
   check('Recruiting: an invitation at Faith 25+, a healed sufferer joins', invIdx > 0 && d.followers.some((f) => f.id === asked) && d.followers.some((f) => f.id === 'npc.villager.3'),
     `invite option at ${invIdx} followers=${JSON.stringify(d.followers.map((f) => f.id))}`);
 
-  // 9. ride far away: followers rejoin out of sight
+  // 9. ride far away: followers run after Yeshua (they only reappear behind him when very far or stuck)
   await setup(() => {
     const S = window.__JESUS_SIM__.session;
     S.mountForTest('vehicle.donkey.joseph');
     S.vehicles.place(S.vehicles.ridden, -90, -2, -Math.PI / 2);
     S.driveForTest([[-125, 2]], 3, true);
   });
-  await sim(1);
+  await sim(6);
   d = await diag();
-  check('Followers catch up when you ride off', d.followers.length >= 4 && d.followers.every((f) => f.waiting || f.d < 12), JSON.stringify(d.followers.map((f) => f.d)));
+  check('Followers catch up when you ride off (running, reappearing only when very far)', d.followers.length >= 4 && d.followers.every((f) => f.waiting || f.d < 12), JSON.stringify(d.followers.map((f) => f.d)));
   await setup(() => { const S = window.__JESUS_SIM__.session; S.vehicles.dismount(S.player, S.playerState, { force: true }); });
 
   // 10. a Blessing bought with a real click: Faith spent, Divine Push reaches further
