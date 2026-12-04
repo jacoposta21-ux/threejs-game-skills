@@ -72,7 +72,7 @@ const measure = () => {
     const size = parseFloat(getComputedStyle(el).fontSize);
     if (size < min.size) min = { size, text: `${el.className || el.id}: ${el.textContent.trim().slice(0, 24)}` };
   }
-  return { overlaps, off, min, shown: keys, body: document.body.className, vw: innerWidth, vh: innerHeight };
+  return { overlaps, off, min, shown: keys, body: document.body.className, vw: innerWidth, vh: innerHeight, wp: document.querySelector('#waypoint').style.transform, safe: JSON.stringify(window.__JESUS_SIM__.session.ui.safe) };
 };
 
 /** A screen (menu, pause, sheet): its card fits, and nothing inside is smaller than the minimum (after zoom). */
@@ -94,8 +94,10 @@ const measureScreen = (sel) => {
   return { fits: b.x >= -1 && b.y >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1 && !outside, outside, zoom, rect: [Math.round(b.x), Math.round(b.y), Math.round(b.right), Math.round(b.bottom), innerWidth, innerHeight], min };
 };
 
-const DESKTOP = QUICK ? [[1280, 720], [800, 450]] : DESKTOP_ALL;
-const TOUCH = QUICK ? [[1060, 393], [390, 844]] : TOUCH_ALL;
+// LAYOUT_ONLY="touch:568x320,667x375;desktop:800x450" runs just those sizes
+const only = Object.fromEntries((process.env.LAYOUT_ONLY || '').split(';').filter(Boolean).map((g) => { const [k, v] = g.split(':'); return [k, v.split(',').map((x) => x.split('x').map(Number))]; }));
+const DESKTOP = only.desktop || (process.env.LAYOUT_ONLY ? [] : QUICK ? [[1280, 720], [800, 450]] : DESKTOP_ALL);
+const TOUCH = only.touch || (process.env.LAYOUT_ONLY ? [] : QUICK ? [[1060, 393], [390, 844]] : TOUCH_ALL);
 
 async function run(touch) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: touch, isMobile: touch });
@@ -103,6 +105,7 @@ async function run(touch) {
   page.setDefaultTimeout(180000);
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.stack || e.message));
+  if (process.env.LAYOUT_DEBUG) { page.on('console', (m) => { if (m.text().startsWith('WP')) console.log(m.text()); }); await page.addInitScript(() => { window.__wpDebug = true; }); }
   await page.goto(url);
   await page.waitForSelector('#menu:not([hidden])');
   // measure the layout at rest: entrance animations would shift boxes for a moment
@@ -146,6 +149,7 @@ async function run(touch) {
       const tgt = c.position.clone().add(dir);
       ui.measureSafe();
       ui.updateWaypoint({ x: tgt.x, y: tgt.y, z: tgt.z }, c, innerWidth, innerHeight, s.playerState.position);
+      if (window.__wpDebug) console.log('WP', innerWidth, innerHeight, document.querySelector('#waypoint').style.transform, document.querySelector('#waypoint').hidden);
     };
   });
   const bannerOn = () => page.evaluate(() => {
@@ -183,11 +187,19 @@ async function run(touch) {
     for (const [w, h] of sizes) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(150);
-      await page.evaluate((st) => { window.__JESUS_SIM__.session.ui.measureSafe(); if (st === 'on foot') window.__placeWaypoint(); }, state);
-      const m = await page.evaluate(measure);
+      const m = await page.evaluate(([st, fn]) => {
+        const ui = window.__JESUS_SIM__.session.ui;
+        ui.measureSafe();
+        const before = document.querySelector('#waypoint').style.transform;
+        const safeAt = JSON.stringify(ui.safe);
+        if (st === 'on foot') window.__placeWaypoint();
+        const r = (0, eval)(`(${fn})`)(); // place and measure in one step: no frame in between
+        r.trace = { before, safeAt, after: document.querySelector('#waypoint').style.transform, hidden: document.querySelector('#waypoint').hidden };
+        return r;
+      }, [state, measure.toString()]);
       await page.screenshot({ path: `${out}/${mode}-${w}x${h}-${state.replace(' ', '-')}.png` });
       check(`${mode} ${w}x${h} HUD (${state}): no overlaps, on screen, text ≥ ${MIN_FONT}px`, m.overlaps.length === 0 && m.off.length === 0 && m.min.size >= MIN_FONT,
-        `overlaps=${JSON.stringify(m.overlaps)} off=${JSON.stringify(m.off)} min=${JSON.stringify(m.min)} shown=${m.shown.length}${m.off.length ? ` body=${m.body} ${m.vw}x${m.vh}` : ''}`);
+        `overlaps=${JSON.stringify(m.overlaps)} off=${JSON.stringify(m.off)} min=${JSON.stringify(m.min)} shown=${m.shown.length}${m.off.length ? ` body=${m.body} ${m.vw}x${m.vh} wp=${m.wp} safe=${m.safe} trace=${JSON.stringify(m.trace)}` : ''}`);
     }
   }
   await page.evaluate(() => window.__JESUS_SIM__.session.ui.hideConversation());
@@ -207,8 +219,8 @@ async function run(touch) {
   await ctx.close();
 }
 
-await run(false);
-await run(true);
+if (DESKTOP.length) await run(false);
+if (TOUCH.length) await run(true);
 check('No console or page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 fs.writeFileSync(`${out}/results.json`, JSON.stringify({ results, errors }, null, 2));
 await browser.close();

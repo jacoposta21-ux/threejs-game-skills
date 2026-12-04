@@ -63,7 +63,7 @@ export class UI {
     col.append($('hud-objective'), row, $('ride-hud'), $('toasts'));
     $('hud').appendChild(col);
     const compact = () => document.body.classList.toggle('compact', window.innerHeight < 620 || window.innerWidth < 1000);
-    window.addEventListener('resize', compact);
+    window.addEventListener('resize', () => { compact(); this.measureSafe(); });
     compact();
   }
 

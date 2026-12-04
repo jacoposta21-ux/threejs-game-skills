@@ -559,3 +559,26 @@ body.conversing :is(.t-left, .hud-topright, .hud-bottom, .t-actions, .t-stick, .
 }
 /* world labels step back while a banner is up on small screens */
 body.narrow-center.banner-on .bubbles, :is(.touch-ui, .compact).banner-on .bubbles { opacity: 0.2; transition: opacity 0.2s; }
+
+/* very short screens (small phones held sideways, ≤ 400px tall) */
+@media (max-height: 400px) {
+  .menu-panel .cross-mark { display: none; }
+  .menu-panel .title { font-size: 30px; }
+  .menu-panel .subtitle { font-size: 13px; margin-top: 4px; letter-spacing: 0.22em; }
+  .menu-buttons { margin-top: 10px; gap: 6px; }
+  .menu-buttons .btn { min-height: 38px; font-size: 14px; }
+  .menu-buttons .btn-primary { min-height: 44px; font-size: 18px; }
+  .menu-panel .disclaimer { margin-top: 6px; }
+}
+@media (max-height: 340px) {
+  .pause-nav h2 { display: none; }
+  .pause-nav { gap: 4px; padding: 8px; }
+  .pause-nav .btn { min-height: 33px; font-size: 12px; }
+  .pause-disclaimer { display: none; }
+  .touch-ui .t-actions { transform: scale(0.82); transform-origin: right bottom; }
+  .touch-ui .slot { width: 36px; height: 36px; }
+  .touch-ui .slot svg { width: 24px; height: 24px; }
+  .touch-ui .minimap-wrap { width: 84px; height: 84px; }
+  .touch-ui .hud-prompt { max-width: 200px; }
+  .touch-ui .t-stick:not(.on) { opacity: 0; } /* the joystick appears where the thumb lands */
+}

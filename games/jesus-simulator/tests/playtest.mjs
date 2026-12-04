@@ -28,7 +28,7 @@ const diag = () => page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__);
 // waits in *simulated* time: software GPUs run slowly, so wait on game frames, not wall-clock
 const waitFrames = async (n) => {
   const start = (await diag()).frame;
-  await page.waitForFunction((s) => window.__THREE_GAME_DIAGNOSTICS__.frame >= s, start + n, { timeout: 120000 });
+  await page.waitForFunction((s) => window.__THREE_GAME_DIAGNOSTICS__.frame >= s, start + n, { timeout: Number(process.env.FRAME_TIMEOUT || 600000) }); // software rendering can be very slow
 };
 const hold = async (key, frames) => { await page.keyboard.down(key); await waitFrames(frames); await page.keyboard.up(key); };
 const setup = (fn, arg) => page.evaluate(fn, arg);
@@ -38,7 +38,7 @@ const setup = (fn, arg) => page.evaluate(fn, arg);
 const offDuty = () => page.evaluate(() => window.__JESUS_SIM__.session.romans.setActive(false));
 
 await page.goto(url);
-await page.waitForSelector('#menu:not([hidden])', { timeout: 60000 });
+await page.waitForSelector('#menu:not([hidden])', { timeout: 300000 });
 await offDuty();
 await page.evaluate(() => localStorage.clear());
 await page.click('#btn-play');
@@ -181,7 +181,7 @@ await page.click('.pause-nav [data-tab="quit"]');
 await waitFrames(3);
 await page.evaluate(() => localStorage.setItem('jesus-simulator.save.v1', '{not json'));
 await page.reload();
-await page.waitForSelector('#menu:not([hidden])', { timeout: 60000 });
+await page.waitForSelector('#menu:not([hidden])', { timeout: 300000 });
 await offDuty();
 const playLabel = await page.textContent('#btn-play');
 await page.click('#btn-play');
