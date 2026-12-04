@@ -43,8 +43,9 @@ Your progress is saved automatically. Every region has its own music.
 - **E**: talk / interact
 - **F**: get on or off a ride
 - **G**: followers wait / follow
-- **Tab**: map
-- **Esc**: pause menu
+- **M**: map
+- **P**: pause menu
+- **X**: leave a conversation
 
 On phones and tablets:
 - **Left thumb**: joystick (push past the ring to run)

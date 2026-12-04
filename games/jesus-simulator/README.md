@@ -46,7 +46,7 @@ If Playwright can't find a browser, point it at an installed Chromium with `CHRO
 | Shift | Sprint |
 | Space | Jump (hold for higher) |
 | E | Talk to villagers · interact with signs, the well, the olive press… |
-| 1 / 2 / 3 (in a conversation) | Choose an answer · Esc leaves the conversation |
+| 1 / 2 / 3 (in a conversation) | Choose an answer · X (or the ✕ button) leaves the conversation |
 | Mouse wheel | Camera distance |
 | Right mouse | Shoulder aim view |
 | 1–6 | Select a miracle |
@@ -56,8 +56,8 @@ If Playwright can't find a browser, point it at an installed Chromium with `CHRO
 | W / S · A / D (riding) | Pace (trot, back up) · steer |
 | Shift · Space (riding) | Gallop · hop (animals) |
 | G | Followers: wait here / come with me |
-| Tab | Map |
-| Esc | Pause menu |
+| M | Map (frees the cursor; M again closes it) |
+| P | Pause menu (P again resumes). Esc also works, but browsers use it to leave full screen, so the game never shows it. |
 
 ### Touch (phones and tablets)
 
@@ -77,6 +77,25 @@ Touch controls switch on by themselves on a touch screen (a coarse pointer). `?t
 | Conversation | Tap an answer · ✕ leaves · tap the panel to continue |
 
 The HUD regroups around the thumbs: objective, Faith/Chaos, followers and the riding panel stack top-left; minimap top-right; the hotbar sits between the thumbs (above them when the phone is upright). Phones held upright get a wider field of view. Phones start on the Low graphics preset and tablets on Medium.
+
+## CrazyGames review, round 2
+
+- **Fiction disclaimer** on the loading screen, in the menu, in the pause menu and in About: the game is a work of fiction and comedy, loosely inspired by Gospel stories, and not an accurate representation of the Bible or its teachings.
+- **Controls:** P pauses and resumes, M opens and closes the map and frees the cursor, X leaves a conversation. The HUD shows "M Map · P Pause" under the minimap. Esc still works but is never shown.
+- **Screens of every size:**
+  - The main menu is sized by the window height, with a 2-column button grid on short windows, and scales down as a last resort.
+  - Banners and the gold waypoint stay in the free centre between the HUD column and the minimap.
+  - A conversation hides the side panels while it is open.
+  - The "click to look around" hint sits under the minimap.
+  - `npm run test:layout` checks 13 desktop and 10 touch sizes in three HUD states, plus the menu and the pause menu.
+- **Themed scrollbars**, gold on parchment.
+- **Rewarded ad payoff:** a golden "+10 FAITH" burst over the pause menu, a reward sound, and a note in Pause → Miracles.
+- **Followers run** to catch up, sprinting faster than Yeshua. They reappear in formation only when stuck (no progress in two 2-second checks) or very far away (over 90 m, or over 55 m and out of view).
+- **Riding:**
+  - In the saddle Yeshua sits slightly higher, his legs go down the flanks, the robe bunches up and the belt tail tucks up.
+  - The diagonal sash ends at the waist.
+  - `npm run test:ride-clip` checks every mesh vertex against each animal's torso: before the fix 166–323 vertices were inside it; now there are 0, on all four kinds of ride.
+- `npm run test:review2` covers the controls, the disclaimer, the reward feedback and the followers.
 
 ## Full Launch update (CrazyGames feedback)
 
