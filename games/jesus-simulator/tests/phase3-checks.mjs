@@ -20,6 +20,7 @@ export async function phase3Checks({ page, check, diag, waitFrames, hold, out })
   await page.click('.pause-nav [data-tab="quit"]');
   await waitFrames(3);
   await page.click('#btn-new');
+  await page.click('#btn-new-confirm'); // "Are you sure you want to start from the beginning?"
   await waitFrames(6);
 
   // 1. locked miracles refuse to cast

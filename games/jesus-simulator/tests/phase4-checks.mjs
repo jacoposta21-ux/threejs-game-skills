@@ -55,6 +55,7 @@ export async function phase4Checks({ page, check, diag, waitFrames, hold, out })
   await page.click('.pause-nav [data-tab="quit"]');
   await waitFrames(3);
   await page.click('#btn-new');
+  await page.click('#btn-new-confirm'); // "Are you sure you want to start from the beginning?"
   await waitFrames(6);
   await setup(() => { const S = window.__JESUS_SIM__.session; S.romans.setActive(true); S.unlockAllForTest(); S.playerState.faith = 10; });
   await waitFrames(3);
