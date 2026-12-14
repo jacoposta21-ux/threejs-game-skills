@@ -78,6 +78,30 @@ Touch controls switch on by themselves on a touch screen (a coarse pointer). `?t
 
 The HUD regroups around the thumbs: objective, Faith/Chaos, followers and the riding panel stack top-left; minimap top-right; the hotbar sits between the thumbs (above them when the phone is upright). Phones held upright get a wider field of view. Phones start on the Low graphics preset and tablets on Medium.
 
+## CrazyGames review, round 3
+
+- **Direction indicator:** at the screen edge the marker is a gold arrow in a dark disc, pointing at the objective, with the distance under it.
+- **"Start a new game"** with progress asks first: "Are you sure you want to start from the beginning?" (Keep my journey / Yes, start over).
+- **Midgame ads at clear breaks:**
+  - Ad frequency is left to CrazyGames; the game has no timer of its own and only picks natural breaks.
+  - **Mission complete:** as soon as the final conversation closes, a "MISSION COMPLETE … Congratulations! Let's continue the journey" card stops play. The ad follows, then E / Space / tap continues. Yeshua cannot move meanwhile.
+  - **Chapter complete:** the same card with "CHAPTER … COMPLETE", then the ad.
+  - **Arrest:** pressing E / Space on the arrest card.
+  - **Main menu:** Continue, and "Start a new game" after its confirmation. A first PLAY with no save shows no ad.
+- **Swimming:** water deeper than chest height is swum at the surface (breaststroke animation, 2.4 m/s, sprint 3.4 m/s, no jump). When Walk on Water ends over deep water, Yeshua swims where he is, with no teleport to the dock.
+- **Rewarded videos:**
+  - A large glowing "Ask for a sign · +10 Faith" card at the top of Pause → Miracles, with a "▶ +10" badge on the tab. After it is claimed, "NEXT SIGN IN m:ss" counts down 90 s.
+  - **Fast travel** to any discovered place from the map (M). On CrazyGames it is a rewarded video; with no host ads it is free.
+  - **"Ask for mercy"** in the pause menu while wanted clears Roman Attention.
+- **Village physics:**
+  - Props have realistic masses (a crate weighs about 56 kg instead of 0.26 kg).
+  - The crate trim no longer z-fights with its top face.
+  - A stuck NPC steps around the obstacle on one side, then the other. Then it skips that waypoint or picks another errand. Only someone far from Yeshua is quietly moved on.
+- **Bigger text:** the world map is drawn at its displayed resolution with ~14 px labels that never overlap the pins or each other. No UI text is below 13 px (`npm run test:layout` now enforces 13 px).
+- **Tests:**
+  - `npm run test:review3` (10 checks).
+  - `npm run test:props-npc` (village stability: NPCs vs props, walking into crates, a Divine Push scattering props into lanes).
+
 ## CrazyGames review, round 2
 
 - **Fiction disclaimer** on the loading screen, in the menu, in the pause menu and in About: the game is a work of fiction and comedy, loosely inspired by Gospel stories, and not an accurate representation of the Bible or its teachings.
