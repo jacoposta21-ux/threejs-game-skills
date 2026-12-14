@@ -665,3 +665,7 @@ kbd { font-size: max(13px, 0.8em); }
 @media (max-height: 340px) {
   .touch-ui:has(#prompt:not([hidden]), #ride-prompt:not([hidden])) #coach .coach-text { display: none; }
 }
+/* narrow portrait phones: while a gift is explained, the mission card shows only its kicker line */
+@media (orientation: portrait) and (max-width: 420px) {
+  .touch-ui #hud-objective.coaching .obj-title { display: none; }
+}
