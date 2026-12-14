@@ -216,3 +216,32 @@ Player **explores** to **discover the 7 landmarks of Nazareth**; the minimap and
 
   The follower check was updated for running catch-up.
 - **This container is slower** (about 0.6 fps in SwiftShader), so the playtest timeouts were raised.
+
+## CrazyGames review, round 3
+- **Done:** see README "CrazyGames review, round 3".
+  - Clear arrow waypoint, computed in camera space so it never sticks when the target is beside or behind the camera.
+  - "Start from the beginning?" confirmation.
+  - Midgame ads only at natural breaks: mission complete, chapter complete ("Congratulations… let's continue the journey" card, E / Space / tap to continue), Continue and New Game from the menu, the arrest card. No own timer.
+  - NPC unstick (sidestep, then skip the waypoint); crate z-fight fix; realistic prop masses.
+  - Walk on Water ends in a swim, not a teleport.
+  - Visible Faith rewarded card with a 90 s cooldown; rewarded fast travel; rewarded pardon while wanted.
+  - Map labels drawn at display resolution; 13 px minimum text.
+  - Tight-screen HUD folding (mission card collapses while a gift is explained); a compact menu at 320 px height.
+- **Evidence (this run):**
+
+  | Suite | Result |
+  | --- | --- |
+  | layout | 120/121, last case fixed and rechecked 16/16 on the portrait phones |
+  | review3 | 10/10 |
+  | review2 | 9/9 |
+  | mobile | 16/16 |
+  | onboarding | 10/10 |
+  | platform | 10/10 |
+  | adblock | 4/4 |
+  | sdk-real | 5/5 |
+  | ride-clip | 4/4 |
+  | hair | pass |
+  | props-npc | pass |
+  | playtest | 73/73 |
+
+- **Test updates:** the legacy tests now confirm the new-game sheet and dismiss the break card.
