@@ -654,21 +654,33 @@ export class NPCManager {
     let sp = npc.walkSpeed * (npc.walkBoost || 1) * (npc.injured ? 0.45 : 1);
     if (last || pt.direct) sp = Math.min(sp, Math.max(0.6, d * 2.5));
     npc.directMove = !!pt.direct;
-    // stuck detection (only for collision-driven movement)
+    // stuck detection (only for collision-driven movement): walk around the obstacle, try the
+    // other side, then skip that waypoint or pick another errand. Only someone nobody can see
+    // (far from Yeshua) is quietly moved on.
     npc.progressT += dt;
-    if (npc.progressT > 2) {
+    if (npc.progressT > 1.2) {
       const moved = npc.pos.distanceTo(npc.progressPos);
       npc.progressT = 0;
       npc.progressPos.copy(npc.pos);
-      if (moved < 0.35 && !pt.direct) {
+      if (moved < 0.3 && !pt.direct) {
         npc.stuck += 1;
-        if (npc.stuck >= 2 && (npc.distP > 22 || npc.stuck >= 4)) {
+        npc.sideSign = -(npc.sideSign || 1);
+        if (npc.stuck <= 2) {
+          // step around it, first one side then the other, a little backwards too
+          npc.sidestep = { x: (-dz / (d || 1)) * npc.sideSign - (dx / (d || 1)) * 0.4, z: (dx / (d || 1)) * npc.sideSign - (dz / (d || 1)) * 0.4, t: 1.1 };
+        } else if (npc.distP > 30) {
           this.place(npc, pt.x, pt.y ?? terrainHeight(pt.x, pt.z), pt.z);
           npc.stuck = 0;
-          this.bus.emit('npc:unstuck', { entityId: npc.id });
+          this.bus.emit('npc:unstuck', { entityId: npc.id, how: 'moved-out-of-sight' });
+        } else if (npc.pathIdx < npc.path.length - 1) {
+          npc.pathIdx += 1; // route on to the next waypoint
+          npc.stuck = 0;
+          this.bus.emit('npc:unstuck', { entityId: npc.id, how: 'rerouted' });
         } else {
-          const a = this.rng() < 0.5 ? 1 : -1;
-          npc.sidestep = { x: -dz / (d || 1) * a, z: dx / (d || 1) * a, t: 0.8 };
+          this.arrive(npc); // close enough: do the errand here and choose the next one afterwards
+          npc.stuck = 0;
+          this.bus.emit('npc:unstuck', { entityId: npc.id, how: 'gave-up' });
+          return { vx: 0, vz: 0, speed: 0 };
         }
       } else npc.stuck = 0;
     }
@@ -676,8 +688,8 @@ export class NPCManager {
     let vz = (dz / d) * sp;
     if (npc.sidestep) {
       npc.sidestep.t -= dt;
-      vx += npc.sidestep.x * 1.4;
-      vz += npc.sidestep.z * 1.4;
+      vx += npc.sidestep.x * 1.8;
+      vz += npc.sidestep.z * 1.8;
       if (npc.sidestep.t <= 0) npc.sidestep = null;
     }
     return { vx, vz, speed: sp };

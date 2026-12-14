@@ -231,7 +231,8 @@ export class GameSession {
 
   bindEvents() {
     const bus = this.bus;
-    bus.on('ui:play', ({ newGame }) => this.startPlay(newGame));
+    bus.on('ui:play', ({ newGame }) => this.startPlay(newGame, true));
+    bus.on('ui:break-continue', () => { if (this.brk) this.brk.tapped = true; });
     bus.on('ui:resume', () => this.resume());
     bus.on('ui:bless', ({ miracleId }) => this.buyBlessing(miracleId));
     bus.on('ui:rewarded', () => this.rewardedFaith());
@@ -276,9 +277,9 @@ export class GameSession {
       this.platform.happytime();
       if (missionId === 'mission.explore-galilee') {
         this.addFaith(10);
-        this.ui.banner('CHAPTER II COMPLETE', 'Galilee Explored', 'Farm, lake, fort and desert: you have walked (and ridden) all of it. Faith +10');
+        this.queueBreak({ kicker: 'CHAPTER II COMPLETE', title: 'Galilee Explored', lines: ['Farm, lake, fort and desert: you have walked (and ridden) all of it.', 'Faith +10'], reason: 'chapter' });
       } else {
-        this.ui.banner('CHAPTER I COMPLETE', 'Nazareth Explored', 'You know every corner of home. Now the roads of Galilee are yours — borrow a donkey and go.');
+        this.queueBreak({ kicker: 'CHAPTER I COMPLETE', title: 'Nazareth Explored', lines: ['You know every corner of home. Now the roads of Galilee are yours — borrow a donkey and go.'], reason: 'chapter' });
       }
       this.saveGame();
     });
@@ -307,8 +308,7 @@ export class GameSession {
     bus.on('mission:done', ({ missionId, title, reward }) => {
       this.platform.happytime();
       this.audio.discovery();
-      this.ui.banner('MISSION COMPLETE', title, reward?.text || '');
-      this.pendingBreak = { reason: 'mission', t: 5 }; // a natural break once the banner and the conversation are over
+      this.queueBreak({ kicker: 'MISSION COMPLETE', title, lines: reward?.text ? [reward.text] : [], reason: 'mission' });
       if (reward?.faith) this.addFaith(reward.faith);
       if (reward?.chaos) this.playerState.chaos = Math.max(0, this.playerState.chaos + reward.chaos);
       if (reward?.perk) this.flags[`perk.${reward.perk}`] = true;
@@ -323,7 +323,7 @@ export class GameSession {
       this.saveGame();
       if (this.missions.done().length === MISSIONS.length) {
         this.addFaith(20);
-        this.ui.banner('CHAPTER III COMPLETE', 'The Ministry', 'Every task in Galilee is done. Faith +20');
+        this.queueBreak({ kicker: 'CHAPTER III COMPLETE', title: 'The Ministry', lines: ['Every task in Galilee is done.', 'Faith +20'], reason: 'chapter' });
       }
     });
     bus.on('follower:wait', () => { const n = this.followerCommandTarget; if (n?.follower) { n.follower.waiting = true; n.follower.wait = { x: n.pos.x, z: n.pos.z }; } });
@@ -583,7 +583,51 @@ export class GameSession {
     this.bus.emit('session:menu');
   }
 
-  startPlay(newGame) {
+  // ---------------------------------------------------------------- breaks (mission / chapter complete)
+  queueBreak(b) {
+    (this.breakQueue ||= []).push(b);
+  }
+
+  openBreak() {
+    const list = this.breakQueue;
+    this.breakQueue = [];
+    // a mission that also completes a chapter: one card, the chapter on top
+    const main = list.find((b) => b.reason === 'chapter') || list[0];
+    const lines = list.flatMap((b) => (b === main ? b.lines : [`${b.kicker[0]}${b.kicker.slice(1).toLowerCase()}: ${b.title}`, ...b.lines]));
+    this.screen = 'break';
+    this.brk = { t: 0, adDone: false, ready: false, reason: main.reason };
+    this.input.releaseAll();
+    this.input.exitLock();
+    if (this.dialogue.active) this.dialogue.close();
+    this.audio.discovery();
+    this.ui.showBreak({ kicker: main.kicker, title: main.title, lines });
+    this.bus.emit('session:break', { reason: main.reason, title: main.title });
+  }
+
+  updateBreak(dt, raw) {
+    const b = this.brk;
+    if (!b) return;
+    b.t += dt;
+    if (!b.adDone && b.t > 1.4) {
+      // the notice has been read: now the midgame ad (when the host has ads), then "continue"
+      b.adDone = true;
+      Promise.resolve(this.maybeMidgame(b.reason)).finally(() => {
+        b.ready = true;
+        this.ui.setBreakReady(true);
+      });
+    }
+    if (b.ready && (raw.interact || raw.jump || b.tapped)) this.closeBreak();
+  }
+
+  closeBreak() {
+    this.brk = null;
+    this.ui.hideBreak();
+    this.screen = 'playing';
+    this.input.releaseAll();
+    this.input.requestLock();
+  }
+
+  startPlay(newGame, fromMenu = false) {
     this.audio.unlock();
     this.audio.startAmbience();
     const { data, corrupted } = newGame ? { data: null, corrupted: false } : this.saves.loadGame();
@@ -638,7 +682,11 @@ export class GameSession {
     this.hideCoach();
     this.ui.setRideHud(null);
     this.bus.emit('session:start', { entityId: this.playerState.id, newGame: !data });
-    if (!newGame) this.maybeMidgame('continue');
+    this.breakQueue = [];
+    this.brk = null;
+    this.ui.hideBreak();
+    // coming from the main menu (Continue / Start a new game) is a natural break; the very first launch is not
+    if (fromMenu) this.maybeMidgame(newGame ? 'new-game' : 'continue');
   }
 
   pause() {
@@ -847,6 +895,9 @@ export class GameSession {
     } else if (this.screen === 'arrested') {
       this.intent = null;
       this.updateArrest(dt, raw);
+    } else if (this.screen === 'break') {
+      this.intent = null;
+      this.updateBreak(dt, raw);
     } else {
       this.intent = null;
       if (this.screen === 'menu') {
@@ -1023,14 +1074,8 @@ export class GameSession {
 
     // objective HUD
     this.updateObjective();
-    if (this.pendingBreak && !this.dialogue.active && !this.vehicles.ridden) {
-      this.pendingBreak.t -= dt;
-      if (this.pendingBreak.t <= 0) {
-        const { reason } = this.pendingBreak;
-        this.pendingBreak = null;
-        this.maybeMidgame(reason);
-      }
-    }
+    // a completed mission or chapter stops play on a card (and a midgame ad) as soon as the conversation is over
+    if (this.breakQueue?.length && !this.dialogue.active && !this.arrest) this.openBreak();
     if (this.coach) {
       // the how-to card stays until the gift is used (always, while the tutorial asks for it)
       this.coach.t -= dt;
@@ -1065,7 +1110,8 @@ export class GameSession {
    * host SDK ever shows an ad; if it fails or is blocked, play simply goes on.
    */
   async maybeMidgame(reason) {
-    if (!this.platform.supportsAds || this.playSinceAd < 180 || this.screen === 'ad') return 'not-now';
+    // ad frequency is handled by CrazyGames; the game only picks natural breaks
+    if (!this.platform.supportsAds || this.screen === 'ad') return 'not-now';
     return this.runAd('midgame', reason);
   }
 

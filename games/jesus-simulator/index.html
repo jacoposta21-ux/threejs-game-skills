@@ -84,7 +84,7 @@
           <div class="ride-keys only-desk"><kbd>W</kbd><kbd>S</kbd> pace · <kbd>A</kbd><kbd>D</kbd> steer · <kbd>Shift</kbd> gallop · <kbd>F</kbd> get off</div>
         </div>
         <div class="bubbles" id="bubbles"></div>
-        <div class="waypoint" id="waypoint" hidden><span class="wp-arrow"></span><span class="wp-dist" id="waypoint-dist"></span></div>
+        <div class="waypoint" id="waypoint" hidden><span class="wp-arrow"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 19h22V9l16 15-16 15V29H6z"/></svg></span><span class="wp-dist" id="waypoint-dist"></span></div>
         <div class="coach" id="coach" hidden><div class="coach-kicker" id="coach-kicker"></div><div class="coach-text" id="coach-text"></div></div>
         <div class="conversation" id="conversation" hidden>
           <div class="conv-head"><span class="conv-name" id="conv-name"></span><span class="conv-role" id="conv-role"></span><button class="conv-leave" id="conv-leave" type="button" aria-label="Leave the conversation">✕</button></div>
@@ -103,6 +103,15 @@
         <div class="grab-meter" id="grab-meter" hidden>
           <div class="grab-text">SEIZED! <b>RUN</b> or <b>PUSH</b> to break free</div>
           <div class="grab-bar"><i id="grab-fill"></i></div>
+        </div>
+        <div class="break-card" id="break-card" hidden>
+          <div class="break-inner">
+            <div class="break-kicker" id="break-kicker"></div>
+            <h2 class="break-title" id="break-title"></h2>
+            <p class="break-text" id="break-text"></p>
+            <p class="break-note">Congratulations! Let's continue the journey…</p>
+            <p class="break-hint" id="break-hint" hidden><span class="only-desk"><kbd>E</kbd> / <kbd>Space</kbd> continue</span><span class="only-touch">Tap to continue</span></p>
+          </div>
         </div>
         <div class="arrest-card" id="arrest-card" hidden>
           <div class="arrest-inner">

@@ -24,7 +24,8 @@
     "test:sdk-real": "node tests/sdk-real.mjs http://127.0.0.1:4188/ artifacts/sdk-real",
     "test:hair": "node tests/hair-check.mjs http://127.0.0.1:4188/?menu=1 artifacts/hair",
     "test:ride-clip": "node tests/ride-clip.mjs http://127.0.0.1:4188/?menu=1 artifacts/ride-clip",
-    "test:review2": "node tests/review2.mjs http://127.0.0.1:4188/?menu=1 artifacts/review2"
+    "test:review2": "node tests/review2.mjs http://127.0.0.1:4188/?menu=1 artifacts/review2",
+    "test:props-npc": "node tests/props-npc.mjs http://127.0.0.1:4188/?menu=1 artifacts/props-npc"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

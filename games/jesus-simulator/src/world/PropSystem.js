@@ -23,6 +23,9 @@ function fishGeometry() {
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /**
+ * Props have realistic masses (a crate ~56 kg, a barrel ~60 kg): feather-light
+ * bodies jitter and get flung by tiny contact corrections. Miracle impulses
+ * scale with mass, so pushes look the same.
  * Simulated market props with strict limits: barrels, crates, breakable clay
  * pots, rollable fruit piles and a fixed pool of pot shards. Bodies sleep until
  * disturbed; disturbed props are quietly restocked once the player is far away.
@@ -54,39 +57,40 @@ export class PropSystem {
           { geometry: new THREE.CylinderGeometry(0.39, 0.39, 0.07, 12), color: '#4a3a2c', t: { y: -0.3 } },
         ]),
         material: m.wood,
-        phys: { shape: 'cyl', r: 0.38, hh: 0.48, density: 0.6, restitution: 0.25 },
+        phys: { shape: 'cyl', r: 0.38, hh: 0.48, density: 140, restitution: 0.25 }, // ~60 kg
       },
       crate: {
         geometry: mergeColored([
           { geometry: new THREE.BoxGeometry(0.8, 0.8, 0.8), color: '#b5844f' },
-          { geometry: new THREE.BoxGeometry(0.84, 0.1, 0.84), color: '#6b4a2e', t: { y: 0.35 } },
-          { geometry: new THREE.BoxGeometry(0.84, 0.1, 0.84), color: '#6b4a2e', t: { y: -0.35 } },
+          // trim bands stop 1 cm short of the top and bottom faces: coplanar faces flicker (z-fighting)
+          { geometry: new THREE.BoxGeometry(0.84, 0.1, 0.84), color: '#6b4a2e', t: { y: 0.34 } },
+          { geometry: new THREE.BoxGeometry(0.84, 0.1, 0.84), color: '#6b4a2e', t: { y: -0.34 } },
         ]),
         material: m.wood,
-        phys: { shape: 'box', hx: 0.4, hy: 0.4, hz: 0.4, density: 0.5, restitution: 0.15 },
+        phys: { shape: 'box', hx: 0.4, hy: 0.4, hz: 0.4, density: 110, restitution: 0.15 }, // ~56 kg
       },
       pot: {
         geometry: mergeColored([{ geometry: potGeometry(0.7, 0.3, 10), color: '#c0703f', t: { y: -0.35 } }]),
         material: m.clay,
-        phys: { shape: 'cyl', r: 0.28, hh: 0.35, density: 0.9, restitution: 0.1 },
+        phys: { shape: 'cyl', r: 0.28, hh: 0.35, density: 120, restitution: 0.1 }, // ~21 kg
         breakable: true,
       },
       bread: {
         geometry: breadGeometry(),
         material: m.plain,
-        phys: { shape: 'box', hx: 0.2, hy: 0.08, hz: 0.12, density: 0.35, restitution: 0.3, friction: 0.7 },
+        phys: { shape: 'box', hx: 0.2, hy: 0.08, hz: 0.12, density: 150, restitution: 0.3, friction: 0.7 },
         small: true,
       },
       fish: {
         geometry: fishGeometry(),
         material: m.plain,
-        phys: { shape: 'box', hx: 0.24, hy: 0.05, hz: 0.08, density: 0.6, restitution: 0.45, friction: 0.4 },
+        phys: { shape: 'box', hx: 0.24, hy: 0.05, hz: 0.08, density: 300, restitution: 0.45, friction: 0.4 },
         small: true,
       },
       fruit: {
         geometry: mergeColored([{ geometry: new THREE.IcosahedronGeometry(0.12, 1), color: '#ffffff' }]),
         material: m.plain,
-        phys: { shape: 'ball', r: 0.12, density: 0.7, restitution: 0.35, friction: 0.5 },
+        phys: { shape: 'ball', r: 0.12, density: 300, restitution: 0.35, friction: 0.5 },
         small: true,
       },
     };
@@ -198,7 +202,7 @@ export class PropSystem {
     this.shardMesh.castShadow = false;
     this.root.add(this.shardMesh);
     for (let i = 0; i < this.limits.shards; i += 1) {
-      const { body } = this.physics.createDynamic({ shape: 'box', hx: 0.1, hy: 0.025, hz: 0.08, x: 0, y: -50 - i, z: 0, density: 1.2, restitution: 0.2 });
+      const { body } = this.physics.createDynamic({ shape: 'box', hx: 0.1, hy: 0.025, hz: 0.08, x: 0, y: -50 - i, z: 0, density: 900, restitution: 0.2 });
       body.setEnabled(false);
       this.shards.push({ body, active: false, life: 0, index: i });
       this.shardMesh.setMatrixAt(i, HIDDEN);

@@ -40,6 +40,7 @@ export class UI {
     // tapping the conversation (outside the answers) continues it, like E
     $('conversation').addEventListener('click', (e) => { if (!e.target.closest('.conv-opt, .conv-leave')) this.bus.emit('ui:dialogue-advance'); });
     $('arrest-card').addEventListener('click', () => this.bus.emit('ui:arrest-continue'));
+    $('break-card').addEventListener('click', () => this.bus.emit('ui:break-continue'));
     document.addEventListener('mouseover', (e) => {
       if (e.target instanceof Element && e.target.closest('.btn:not(:disabled)')) this.audio.uiHover();
     });
@@ -92,7 +93,7 @@ export class UI {
       fn();
     });
     click('btn-play', () => this.bus.emit('ui:play', { newGame: false }));
-    click('btn-new', () => this.bus.emit('ui:play', { newGame: true }));
+    click('btn-new', () => this.confirmNewGame());
     click('btn-settings', () => this.openSettings());
     click('btn-howto', () => this.openHowTo());
     click('btn-about', () => this.openAbout());
@@ -125,6 +126,21 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- sheets
+  /** Starting over erases the journey: ask first. */
+  confirmNewGame() {
+    this.openSheet('Start a new game?', `
+      <p class="confirm-text">Are you sure you want to start from the beginning? Your current journey — landmarks, gifts, missions and followers — will be lost.</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn" id="btn-new-cancel">Keep my journey</button>
+        <button type="button" class="btn btn-primary btn-danger" id="btn-new-confirm">Yes, start over</button>
+      </div>`);
+    $('btn-new-cancel').addEventListener('click', () => this.closeSheet());
+    $('btn-new-confirm').addEventListener('click', () => {
+      $('sheet').hidden = true;
+      this.bus.emit('ui:play', { newGame: true });
+    });
+  }
+
   openSheet(title, html) {
     $('sheet-title').textContent = title;
     $('sheet-body').innerHTML = html;
@@ -402,6 +418,23 @@ export class UI {
     const grab = opts.grab || 0;
     $('grab-meter').hidden = grab <= 0.02;
     if (grab > 0.02) $('grab-fill').style.setProperty('--p', String(grab));
+  }
+
+  /** "Mission / chapter complete" card: the game stops here (and a midgame ad may play) until the player continues. */
+  showBreak({ kicker, title, lines }) {
+    $('break-kicker').textContent = kicker;
+    $('break-title').textContent = title;
+    $('break-text').innerHTML = lines.map((l) => `<span>${l}</span>`).join('');
+    $('break-hint').hidden = true;
+    $('break-card').hidden = false;
+  }
+
+  setBreakReady(ready) {
+    $('break-hint').hidden = !ready;
+  }
+
+  hideBreak() {
+    $('break-card').hidden = true;
   }
 
   showArrest({ line, facts }) {
