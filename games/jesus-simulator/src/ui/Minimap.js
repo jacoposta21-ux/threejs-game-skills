@@ -306,10 +306,8 @@ export function drawWorldMap(canvas, base, pos, playerYaw, discovered, nextId, m
     g.stroke();
     label(x, y, poi.label, { bg: 'rgba(120, 28, 20, 0.88)', fg: '#fff3d6' });
   }
-  // discovered places first (they matter most when space is tight); undiscovered ones show "?"
-  for (const p of [...pins].sort((a, b) => Number(b.found) - Number(a.found))) {
-    label(p.x, p.y, p.found ? p.l.name : '?', { bg: 'rgba(255, 248, 234, 0.92)', fg: '#4a2c16' });
-  }
+  // names of discovered places (an undiscovered pin already shows "?")
+  for (const p of pins) if (p.found) label(p.x, p.y, p.l.name, { bg: 'rgba(255, 248, 234, 0.92)', fg: '#4a2c16' });
   for (const m of markers) questMark(g, toMap(m.x), toMap(m.z), m.kind, m.tracked, 1.5 * u);
   g.save();
   g.translate(toMap(pos.x), toMap(pos.z));

@@ -53,16 +53,17 @@ await waitFrames(3);
 const firstPlayAds = await ads();
 
 // ---- 1. edge arrow
-await S(() => window.__JESUS_SIM__.session.player.teleport(-20, 0, 40, 0));
-await waitFrames(4);
-const arrow = await page.evaluate(() => {
+// a target straight behind the camera: the marker must sit at the edge as an arrow
+const edge = await page.evaluate(async () => {
   const s = window.__JESUS_SIM__.session;
-  s.cam.yaw = Math.atan2(s.playerState.position.x + 30, s.playerState.position.z - 15); // look away from the workshop
-  return null;
-});
-await waitFrames(4);
-const edge = await page.evaluate(() => { const w = document.querySelector('#waypoint'); const svg = w.querySelector('.wp-arrow svg'); return { edge: w.classList.contains('edge'), hidden: w.hidden, arrow: !!svg && getComputedStyle(w.querySelector('.wp-arrow')).display !== 'none', rot: svg ? getComputedStyle(svg).transform : '' }; });
+  await window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(true);
+  const c = s.camera;
+  const back = c.getWorldDirection(c.position.clone()).multiplyScalar(-30).add(c.position);
+  s.ui.measureSafe();
+  s.ui.updateWaypoint({ x: back.x, y: back.y, z: back.z }, c, innerWidth, innerHeight, s.playerState.position);
+  const w = document.querySelector('#waypoint'); const svg = w.querySelector('.wp-arrow svg'); return { edge: w.classList.contains('edge'), hidden: w.hidden, arrow: !!svg && getComputedStyle(w.querySelector('.wp-arrow')).display !== 'none', rot: svg ? getComputedStyle(svg).transform : '' }; });
 await page.screenshot({ path: `${out}/edge-arrow.png` });
+await S(() => window.__THREE_GAME_TEST_HOOKS__.setPausedForScreenshot(false));
 check('The edge direction indicator is an arrow that rotates toward the objective (not a triangle)', edge.edge && !edge.hidden && edge.arrow && edge.rot !== 'none', JSON.stringify(edge));
 
 // ---- 2. menu: Continue → midgame; Start a new game asks first, then → midgame
@@ -191,7 +192,9 @@ await page.click('.pause-nav [data-tab="resume"]').catch(() => {});
 await waitFrames(3);
 
 // ---- 9. fast travel from the map (rewarded), and map labels at display resolution
-await S(() => { const s = window.__JESUS_SIM__.session; s.player.teleport(2.5, 0, 2.5, 0); s.simulate(0.3); s.player.teleport(-60, 0, 40, 0); s.simulate(0.3); }); // discover the well, walk away
+await S(() => window.__JESUS_SIM__.session.player.teleport(2.5, 0, 2.5, 0)); // discover the well…
+await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__.discovered.includes('landmark.town-well'), null, { timeout: 120000 });
+await S(() => window.__JESUS_SIM__.session.player.teleport(-60, 0, 40, 0)); // …and walk away
 await waitFrames(3);
 await page.keyboard.press('KeyM');
 await waitFrames(3);

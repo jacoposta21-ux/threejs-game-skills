@@ -234,7 +234,8 @@ export class GameSession {
 
   bindEvents() {
     const bus = this.bus;
-    bus.on('ui:play', ({ newGame }) => this.startPlay(newGame, true));
+    // from the menu, Continue and "Start a new game" are natural breaks (a first PLAY without a save is not)
+    bus.on('ui:play', ({ newGame }) => this.startPlay(newGame, newGame || this.saves.hasSave()));
     bus.on('ui:break-continue', () => { if (this.brk) this.brk.tapped = true; });
     bus.on('ui:resume', () => this.resume());
     bus.on('ui:bless', ({ miracleId }) => this.buyBlessing(miracleId));
