@@ -360,16 +360,27 @@ export class UI {
       el.hidden = true;
       return;
     }
+    // camera space first: a target beside or behind the camera has no usable screen projection
+    // (it would divide by ~0), so its arrow just follows the camera-space direction
     const v = this._wv || (this._wv = camera.position.clone());
-    v.set(t.x, t.y, t.z).project(camera);
-    let x = v.x;
-    let y = v.y;
+    camera.updateMatrixWorld();
+    v.set(t.x, t.y, t.z).applyMatrix4(camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
+    const behind = v.z > -0.5;
+    let x;
+    let y;
+    if (behind) {
+      x = v.x;
+      y = v.y;
+      if (Math.abs(x) + Math.abs(y) < 1e-6) y = -1;
+    } else {
+      v.applyMatrix4(camera.projectionMatrix);
+      x = v.x;
+      y = v.y;
+    }
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      el.hidden = true; // degenerate projection (target on the camera itself): never leave a stale marker
+      el.hidden = true; // never leave a stale marker on screen
       return;
     }
-    const behind = v.z > 1;
-    if (behind) { x = -x; y = -y; }
     const LX = 0.86;
     const LY = 0.56; // keep clear of the top and bottom HUD bands
     const on = !behind && Math.abs(x) <= LX && Math.abs(y) <= LY;
