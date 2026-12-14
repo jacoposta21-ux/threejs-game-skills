@@ -103,9 +103,13 @@ await page.waitForFunction(() => window.__sdkCalls.includes('requestAd:midgame')
 const calls = await page.evaluate(() => window.__sdkCalls.slice());
 await page.waitForFunction(() => window.__sdkCalls.includes('adFinished'), null, { timeout: 60000 }).catch(() => {});
 await waitFrames(page, 4);
+// the break card waits for the player: E / Space continues the journey
+const atBreak = await page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__.screen);
+await page.keyboard.press('KeyE');
+await waitFrames(page, 4);
 d = await page.evaluate(() => ({ screen: window.__THREE_GAME_DIAGNOSTICS__.screen, muted: window.__JESUS_SIM__.session.audio.platformMuted }));
-check('Mission complete → midgame ad at the break; play resumes afterwards', calls.indexOf('happytime') > -1 && calls.indexOf('requestAd:midgame') > calls.indexOf('happytime') && d.screen === 'playing' && !d.muted,
-  `calls=${JSON.stringify(calls.slice(-8))} after=${JSON.stringify(d)}`);
+check('Mission complete → midgame ad at the break; E continues play afterwards', calls.indexOf('happytime') > -1 && calls.indexOf('requestAd:midgame') > calls.indexOf('happytime') && atBreak === 'break' && d.screen === 'playing' && !d.muted,
+  `calls=${JSON.stringify(calls.slice(-8))} atBreak=${atBreak} after=${JSON.stringify(d)}`);
 await ctx.close();
 
 check('No console or page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

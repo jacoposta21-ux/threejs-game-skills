@@ -38,6 +38,16 @@ const setup = (fn, arg) => page.evaluate(fn, arg);
 // with those checks (e.g. arrest Jesus mid-test); phase 4 turns it back on.
 const offDuty = () => page.evaluate(() => window.__JESUS_SIM__.session.romans.setActive(false));
 
+// the legacy phase checks drive whole missions in a row: the "continue the journey" break card
+// (and its midgame ad) between them is covered by tests/review3.mjs, so here it is skipped
+await page.addInitScript(() => {
+  const iv = setInterval(() => {
+    const S = window.__JESUS_SIM__?.session;
+    if (!S) return;
+    clearInterval(iv);
+    S.openBreak = function skipBreak() { this.breakQueue = []; };
+  }, 20);
+});
 await page.goto(url);
 await page.waitForSelector('#menu:not([hidden])', { timeout: 300000 });
 await offDuty();

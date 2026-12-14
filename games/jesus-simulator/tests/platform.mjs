@@ -161,6 +161,11 @@ await page.evaluate(() => {
 });
 await waitFrames(page, 2);
 check('Happy moments are reported (mission complete → happytime)', (await calls(page)).includes('happytime'), '');
+// the mission-complete break card: wait until it can be dismissed, then continue the journey
+await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__.screen === 'break', null, { timeout: 120000 }).catch(() => {});
+await page.waitForFunction(() => window.__JESUS_SIM__.session.brk?.ready, null, { timeout: 300000 }).catch(() => {});
+await page.keyboard.press('KeyE');
+await waitFrames(page, 3);
 
 // regional music
 const music = {};

@@ -144,8 +144,12 @@ async function run(touch) {
     for (const el of document.querySelectorAll('.t-ride, .t-follow')) el.hidden = false;
     window.__placeWaypoint = () => {
       const c = s.camera;
-      const left = c.position.clone().add({ x: 0, y: 0, z: 0 });
-      const dir = c.getWorldDirection(left.clone()).cross({ x: 0, y: 1, z: 0 }).normalize().multiplyScalar(-40);
+      c.updateMatrixWorld();
+      // 40 m to the camera's left, on the ground plane (the camera's right axis is never degenerate)
+      const dir = c.position.clone().setFromMatrixColumn(c.matrixWorld, 0);
+      dir.y = 0;
+      if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0);
+      dir.normalize().multiplyScalar(-40);
       const tgt = c.position.clone().add(dir);
       ui.measureSafe();
       ui.updateWaypoint({ x: tgt.x, y: tgt.y, z: tgt.z }, c, innerWidth, innerHeight, s.playerState.position);

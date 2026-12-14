@@ -643,3 +643,25 @@ kbd { font-size: max(13px, 0.8em); }
 .menu-panel .subtitle { font-size: max(13px, min(1.4vw, 16px)); }
 @media (max-height: 400px) { .menu-panel .subtitle { font-size: 13px; } }
 .compact .slot .key { font-size: 13px; }
+
+/* tight screens: while a new gift is being explained, the mission card keeps only its title,
+   so the left column never runs into the action prompts (13px minimum text makes it taller) */
+@media (max-height: 440px), (max-width: 420px) {
+  :is(.touch-ui, .compact) #hud-objective.coaching .obj-detail { display: none; }
+}
+/* narrow portrait phones: the left column stops before the region / clock label on the right */
+@media (orientation: portrait) {
+  .touch-ui .t-left { width: min(54vw, calc(100vw - 182px)); }
+}
+/* 320px-tall phones held sideways: the menu fits without being scaled below 13px text */
+@media (max-height: 340px) {
+  .menu-panel .title { font-size: 26px; }
+  .menu-buttons { margin-top: 6px; gap: 5px; }
+  .menu-buttons .btn { min-height: 34px; }
+  .menu-buttons .btn-primary { min-height: 40px; }
+  .menu-panel .disclaimer { margin-top: 4px; }
+}
+/* 320px-tall phones: while an action prompt is up, the gift card folds to its title (it unfolds again after) */
+@media (max-height: 340px) {
+  .touch-ui:has(#prompt:not([hidden]), #ride-prompt:not([hidden])) #coach .coach-text { display: none; }
+}

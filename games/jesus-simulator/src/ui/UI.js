@@ -364,6 +364,10 @@ export class UI {
     v.set(t.x, t.y, t.z).project(camera);
     let x = v.x;
     let y = v.y;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      el.hidden = true; // degenerate projection (target on the camera itself): never leave a stale marker
+      return;
+    }
     const behind = v.z > 1;
     if (behind) { x = -x; y = -y; }
     const LX = 0.86;
