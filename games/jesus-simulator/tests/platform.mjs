@@ -109,9 +109,8 @@ await page.evaluate(() => window.__JESUS_SIM__.session.saveGame());
 const stored = await page.evaluate(() => [...window.__sdkStore.keys()]);
 check('Saves go to the host data module', stored.some((k) => k.includes('save')) && stored.some((k) => k.includes('settings') || true), JSON.stringify(stored));
 
-// no midgame ad in the first 3 minutes of play
-const early = await page.evaluate(() => window.__JESUS_SIM__.session.maybeMidgame('test'));
-// after 3+ minutes: an arrest release is a natural break
+// ad frequency is CrazyGames' job: the game has no timer of its own and only picks natural breaks
+// an arrest release is a natural break
 await page.evaluate(() => {
   const S = window.__JESUS_SIM__.session;
   S.playSinceAd = 200;
@@ -135,8 +134,8 @@ await waitFrames(page, 6);
 d = await diag(page);
 c = await calls(page);
 const adAt = c.indexOf('requestAd:midgame');
-check('Midgame ad only at a natural break after 3 min: game paused and muted during it', early === 'not-now' && adAt > -1 && during.screen === 'ad' && during.muted && during.gameplay === false && d.screen === 'playing' && !d.music.muted && c.lastIndexOf('gameplayStart') > c.indexOf('adFinished'),
-  `early=${early} during=${JSON.stringify(during)} after=${d.screen} calls=${JSON.stringify(c.slice(adAt - 1))}`);
+check('Midgame ad at a natural break (the arrest release): game paused and muted during it', adAt > -1 && during.screen === 'ad' && during.muted && during.gameplay === false && d.screen === 'playing' && !d.music.muted && c.lastIndexOf('gameplayStart') > c.indexOf('adFinished'),
+  `during=${JSON.stringify(during)} after=${d.screen} calls=${JSON.stringify(c.slice(adAt - 1))}`);
 
 await page.evaluate(() => window.__JESUS_SIM__.session.romans.setActive(false));
 const faith0 = (await diag(page)).faith;
