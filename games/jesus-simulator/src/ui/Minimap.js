@@ -251,30 +251,47 @@ function questMark(g, x, y, kind, glow, scale = 1) {
 
 /** Full-screen valley map used by TAB and the pause menu. */
 export function drawWorldMap(canvas, base, pos, playerYaw, discovered, nextId, markers = []) {
+  // draw at the size the map is actually shown (sharp, and text stays ~14 CSS px on any screen)
+  const css = canvas.clientWidth || canvas.width;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const want = Math.max(240, Math.round(css * dpr));
+  if (canvas.width !== want) { canvas.width = want; canvas.height = want; }
+  const u = canvas.width / css; // canvas px per CSS px
   const g = canvas.getContext('2d');
   const size = canvas.width;
   const k = size / BASE;
   g.clearRect(0, 0, size, size);
   g.drawImage(base, 0, 0, size, size);
   const toMap = (v) => toBase(v) * k;
-
-  // regions beyond the valley
-  g.font = '700 15px Palatino Linotype, Georgia, serif';
-  g.textAlign = 'center';
-  for (const r of REGIONS) {
-    if (r.open) continue; // every region is open since Phase 5 (kept for future chapters)
-    const ang = Math.atan2(r.z, r.x);
-    const x = size / 2 + Math.cos(ang) * size * 0.43;
-    const y = size / 2 + Math.sin(ang) * size * 0.43;
-    g.fillStyle = 'rgba(43, 27, 16, 0.72)';
-    const label = `${r.name} →`;
-    const w = g.measureText(label).width + 22;
+  const placed = [];
+  const free = (r) => r.x >= 2 && r.y >= 2 && r.x + r.w <= size - 2 && r.y + r.h <= size - 2
+    && !placed.some((o) => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h);
+  /** A label pill next to a point: below, above, right or left, whichever is free (below if none is). */
+  const label = (x, y, text, { bg, fg, font = 14, gap = 12 } = {}) => {
+    g.font = `700 ${font * u}px Trebuchet MS, sans-serif`;
+    const w = g.measureText(text).width + 12 * u;
+    const h = (font + 8) * u;
+    const cands = [
+      { x: x - w / 2, y: y + gap * u },
+      { x: x - w / 2, y: y - gap * u - h },
+      { x: x + gap * u, y: y - h / 2 },
+      { x: x - gap * u - w, y: y - h / 2 },
+    ].map((c) => ({ ...c, w, h }));
+    const r = cands.find(free) || cands[0];
+    placed.push(r);
+    g.fillStyle = bg;
     g.beginPath();
-    g.roundRect(x - w / 2, y - 14, w, 28, 14);
+    g.roundRect(r.x, r.y, r.w, r.h, 7 * u);
     g.fill();
-    g.fillStyle = '#f7ecd4';
-    g.fillText(label, x, y + 5);
-  }
+    g.fillStyle = fg;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, r.x + r.w / 2, r.y + r.h / 2 + 0.5 * u);
+  };
+
+  const pins = LANDMARKS.map((l) => ({ l, x: toMap(l.x), y: toMap(l.z), found: discovered.has(l.id) }));
+  for (const p of pins) placed.push({ x: p.x - 12 * u, y: p.y - 12 * u, w: 24 * u, h: 24 * u }); // labels never cover pins
+  for (const p of pins) landmarkPin(g, p.x, p.y, p.found, p.l.id === nextId, 1.5 * u);
 
   for (const poi of [{ ...CHECKPOINT, label: 'Roman Checkpoint' }, { x: OUTPOST.x, z: OUTPOST.z + 22, label: 'Roman Fort' }]) {
     // Roman points of interest (not landmarks)
@@ -282,39 +299,20 @@ export function drawWorldMap(canvas, base, pos, playerYaw, discovered, nextId, m
     const y = toMap(poi.z);
     g.fillStyle = '#a3241c';
     g.strokeStyle = '#fff3d6';
-    g.lineWidth = 2.5;
+    g.lineWidth = 2.5 * u;
     g.beginPath();
-    g.moveTo(x, y - 11); g.lineTo(x + 9, y); g.lineTo(x, y + 11); g.lineTo(x - 9, y); g.closePath();
+    g.moveTo(x, y - 11 * u); g.lineTo(x + 9 * u, y); g.lineTo(x, y + 11 * u); g.lineTo(x - 9 * u, y); g.closePath();
     g.fill();
     g.stroke();
-    g.font = '700 14px Trebuchet MS, sans-serif';
-    const label = poi.label;
-    const w = g.measureText(label).width + 14;
-    g.fillStyle = 'rgba(120, 28, 20, 0.85)';
-    g.beginPath();
-    g.roundRect(x - w / 2, y + 14, w, 22, 8);
-    g.fill();
-    g.fillStyle = '#fff3d6';
-    g.fillText(label, x, y + 30);
+    label(x, y, poi.label, { bg: 'rgba(120, 28, 20, 0.88)', fg: '#fff3d6' });
   }
-  for (const l of LANDMARKS) {
-    const x = toMap(l.x);
-    const y = toMap(l.z);
-    const found = discovered.has(l.id);
-    landmarkPin(g, x, y, found, l.id === nextId, 1.4);
-    g.font = '700 14px Trebuchet MS, sans-serif';
-    const label = found ? l.name : '???';
-    const w = g.measureText(label).width + 14;
-    g.fillStyle = 'rgba(255, 248, 234, 0.88)';
-    g.beginPath();
-    g.roundRect(x - w / 2, y + 14, w, 22, 8);
-    g.fill();
-    g.fillStyle = '#4a2c16';
-    g.fillText(label, x, y + 30);
+  // discovered places first (they matter most when space is tight); undiscovered ones show "?"
+  for (const p of [...pins].sort((a, b) => Number(b.found) - Number(a.found))) {
+    label(p.x, p.y, p.found ? p.l.name : '?', { bg: 'rgba(255, 248, 234, 0.92)', fg: '#4a2c16' });
   }
-  for (const m of markers) questMark(g, toMap(m.x), toMap(m.z), m.kind, m.tracked, 1.4);
+  for (const m of markers) questMark(g, toMap(m.x), toMap(m.z), m.kind, m.tracked, 1.5 * u);
   g.save();
   g.translate(toMap(pos.x), toMap(pos.z));
-  playerArrow(g, Math.PI - playerYaw, 14);
+  playerArrow(g, Math.PI - playerYaw, 15 * u);
   g.restore();
 }

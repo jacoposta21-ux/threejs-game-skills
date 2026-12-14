@@ -44,6 +44,9 @@ const AUTOSAVE_SECONDS = 30;
  *   input -> fixed (player controller -> physics -> props) -> camera/model/world -> UI/audio -> render.
  * A future multiplayer build would host several PlayerStates in one session.
  */
+/** After a rewarded Faith video, the next one is offered again after 90 seconds. */
+const REWARD_COOLDOWN_MS = 90_000;
+
 export class GameSession {
   constructor(canvas) {
     this.canvas = canvas;
@@ -236,6 +239,8 @@ export class GameSession {
     bus.on('ui:resume', () => this.resume());
     bus.on('ui:bless', ({ miracleId }) => this.buyBlessing(miracleId));
     bus.on('ui:rewarded', () => this.rewardedFaith());
+    bus.on('ui:travel', ({ id }) => this.fastTravel(id));
+    bus.on('ui:mercy', () => this.rewardedMercy());
     bus.on('ui:save-quit', () => {
       this.saveGame();
       this.ui.closePause();
@@ -484,11 +489,13 @@ export class GameSession {
       this.addFaith(1);
     });
     bus.on('copy:recycled', ({ x, y, z }) => this.effects.burst({ x, y: y + 0.1, z, count: 8, color: '#fff3c4', speed: 1, up: 0.8, life: 0.5, size: 0.2 }));
-    bus.on('player:deep-water', () => this.ui.toast(this.miracles.isUnlocked('miracle.walk-on-water') ? 'Too deep to wade. Press 4 and cast Walk on Water.' : 'Too deep to wade any further.', 'deep', 5));
+    bus.on('player:swim', () => {
+      if (!this.miracles.water) this.ui.toast(this.miracles.isUnlocked('miracle.walk-on-water') ? 'Swimming! (Walk on Water lets you stroll on the lake instead.)' : 'Swimming! The shore is that way.', 'swim', 6);
+    });
     bus.on('miracle:fading', () => this.ui.toast('Your steps feel heavier… get back to shore!', 'fading', 4));
     bus.on('miracle:end', ({ miracleId, reason }) => {
-      if (miracleId === 'miracle.walk-on-water' && reason === 'sank') {
-        this.ui.toast('O ye of little faith! (You sank. Someone fished you out onto the dock.)', 'sank', 6);
+      if (miracleId === 'miracle.walk-on-water' && reason === 'swim') {
+        this.ui.toast('O ye of little faith! The water gives way — swim back to shore.', 'sank', 6);
         this.addChaos(0.5);
       }
     });
@@ -777,6 +784,9 @@ export class GameSession {
       perks: Object.keys(this.flags).filter((k) => k.startsWith('perk.')),
       markers: this.missionDots(),
       rewardedAds: !!this.platform?.supportsAds,
+      rewardReadyAt: this.rewardReadyAt || 0,
+      wanted: this.romans.attention.stars,
+      travel: LANDMARKS.filter((l) => this.worldState.discovered.has(l.id)).map((l) => ({ id: l.id, name: l.name })),
       met: this.met.size,
     };
   }
@@ -963,6 +973,7 @@ export class GameSession {
     this.model.update(animDt, {
       speed: st.speed, sprint: st.sprinting, grounded: st.grounded || !!ride, vy: st.velocity.y, aiming: st.aiming && this.screen === 'playing',
       ride: ride ? (ride.model.standing ? 'stand' : ride.kind === 'cart' ? 'sit' : 'straddle') : null,
+      swim: !ride && !!st.swimming,
     });
     return renderPos;
   }
@@ -1118,8 +1129,10 @@ export class GameSession {
   /** Rewarded ad from the pause menu: Faith +10 once it has played. */
   async rewardedFaith() {
     if (!this.platform.supportsAds || this.screen === 'ad') return 'unavailable';
+    if (Date.now() < (this.rewardReadyAt || 0)) return 'cooldown';
     const res = await this.runAd('rewarded', 'faith');
     if (res === 'shown') {
+      this.rewardReadyAt = Date.now() + REWARD_COOLDOWN_MS;
       this.addFaith(10);
       this.flags['ad.rewarded'] = true;
       this.audio.reward();
@@ -1128,6 +1141,54 @@ export class GameSession {
       if (this.screen === 'paused') this.ui.openPause(this.pauseContext(), 'miracles');
     } else this.ui.toast('No sign this time. Try again later.', 'rewarded-none', 3);
     return res;
+  }
+
+  /** Rewarded: the legion calls off the hunt (only while wanted, only with the host's ads). */
+  async rewardedMercy() {
+    if (!this.platform.supportsAds || this.screen === 'ad' || !this.romans.attention.wanted) return 'unavailable';
+    const res = await this.runAd('rewarded', 'mercy');
+    if (res === 'shown' && this.romans.pardon()) {
+      this.audio.reward();
+      this.ui.rewardFx(0, 'THE LEGION LOST INTEREST');
+      this.ui.toast('Mercy! Roman Attention cleared.', 'mercy', 3);
+    } else if (res !== 'shown') this.ui.toast('No mercy this time. Try again later.', 'mercy-none', 3);
+    if (this.screen === 'paused') this.ui.openPause(this.pauseContext());
+    return res;
+  }
+
+  /**
+   * Fast travel to a discovered place from the map. On CrazyGames it is a rewarded video;
+   * where the host has no ads (or they are blocked) the trip is free. Not while wanted.
+   */
+  async fastTravel(id) {
+    const l = LANDMARKS.find((x) => x.id === id);
+    if (!l || !this.worldState.discovered.has(id) || this.screen === 'ad') return 'unavailable';
+    if (this.romans.attention.wanted) {
+      this.ui.toast('Lose the legion before you travel.', 'travel-wanted', 3);
+      return 'wanted';
+    }
+    if (this.platform.supportsAds) {
+      const res = await this.runAd('rewarded', 'travel');
+      if (res !== 'shown') {
+        this.ui.toast('The road stays long this time. Try again later.', 'travel-none', 3);
+        return res;
+      }
+    }
+    if (this.vehicles.ridden) this.vehicles.dismount(this.player, this.playerState, { force: true, reason: 'travel' });
+    if (this.miracles.water) this.miracles.endWaterWalk('travel');
+    // arrive a few steps from the place, on open ground
+    const a = Math.atan2(-l.x, -l.z) || 0;
+    const off = Math.min(6, (l.r || 5) * 0.6);
+    const x = l.x + Math.sin(a) * off;
+    const z = l.z + Math.cos(a) * off;
+    this.player.teleport(x, terrainHeight(x, z) + 0.2, z, a + Math.PI);
+    this.cam.snap(this.playerState.position, a);
+    if (this.screen === 'map') this.closeMap();
+    this.effects.burst({ x, y: terrainHeight(x, z) + 0.4, z, count: 50, color: '#fff3b0', color2: '#ffc94a', speed: 2, up: 1.6, life: 1.4, gravity: -0.4, size: 0.3, radius: 0.7 });
+    this.audio.reward();
+    this.ui.toast(`You arrive at ${l.name}.`, 'travel', 2);
+    this.bus.emit('player:travel', { entityId: this.playerState.id, landmarkId: id });
+    return 'travelled';
   }
 
   async runAd(type, reason) {
@@ -2166,7 +2227,7 @@ export class GameSession {
       unlocked: this.playerState?.unlockedMiracles,
       selected: this.playerState?.selectedMiracle,
       effects: this.effects?.stats(),
-      water: this.playerState ? { depth: +(this.playerState.waterDepth || 0).toFixed(2), onWater: !!this.playerState.onWater } : null,
+      water: this.playerState ? { depth: +(this.playerState.waterDepth || 0).toFixed(2), onWater: !!this.playerState.onWater, swimming: !!this.playerState.swimming } : null,
       props: this.world?.propSystem?.stats(),
       stats: this.playerState?.stats,
       physics: this.physics?.stats(),

@@ -960,6 +960,18 @@ export class RomanManager {
     return !!was;
   }
 
+  /** A rewarded "ask for mercy": the hunt is called off at once. */
+  pardon() {
+    const before = this.attention.stars;
+    if (!before) return false;
+    this.attention.forgive(5);
+    this.attention.heat = 0;
+    this.syncState();
+    this.bus.emit('roman:forgiven', { entityId: 'player.local', stars: 0, before });
+    this.onLost();
+    return true;
+  }
+
   /** Water to Wine nearby: off-duty for a few seconds. */
   distract(x, z) {
     let n = 0;

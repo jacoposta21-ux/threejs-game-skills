@@ -18,6 +18,8 @@ export const MOVE = {
 };
 
 const FOOT_OFFSET = MOVE.halfHeight + MOVE.radius;
+/** Deeper than this (chest height) Yeshua swims at the surface instead of wading. */
+export const SWIM = { depth: 1.25, float: 1.15, speed: 2.4, sprint: 3.4 };
 
 /**
  * Kinematic Rapier character: smooth acceleration, sprint, coyote-time jump,
@@ -99,36 +101,20 @@ export class PlayerController {
     }
     this.boundaryCooldown -= dt;
 
-    // wading: water slows you down; deep water pushes you back unless you walk on it
+    // wading slows you down; past chest height you swim at the surface (unless you walk on the water)
     const depth = waterDepth(p.x, p.z);
     st.waterDepth = depth;
     st.onWater = !!this.walkOnWater && depth > 0.05 && p.y > -0.2;
+    const swimming = !this.walkOnWater && depth > SWIM.depth;
+    if (swimming && !st.swimming) this.bus.emit('player:swim', { entityId: st.id, x: p.x, z: p.z });
+    st.swimming = swimming;
     let waterSlow = 1;
-    if (!this.walkOnWater && depth > 0.25) {
-      waterSlow = depth > 0.9 ? 0.45 : 0.7;
-      if (depth > 1.3 && len > 0.05) {
-        const ahead = waterDepth(p.x + wx * 1.5, p.z + wz * 1.5);
-        if (ahead >= depth) {
-          // can't wade deeper: cancel the motion and, past chest height, drift back toward shore
-          wx = 0;
-          wz = 0;
-          if (depth > 1.5) {
-            const sx = waterDepth(p.x - 1, p.z) < depth ? -1 : waterDepth(p.x + 1, p.z) < depth ? 1 : 0;
-            const sz = waterDepth(p.x, p.z - 1) < depth ? -1 : waterDepth(p.x, p.z + 1) < depth ? 1 : 0;
-            wx = sx * 0.6;
-            wz = sz * 0.6;
-          }
-          if (this.deepCooldown <= 0) {
-            this.bus.emit('player:deep-water', { entityId: st.id });
-            this.deepCooldown = 5;
-          }
-        }
-      }
-    }
-    this.deepCooldown = (this.deepCooldown || 0) - dt;
+    if (!this.walkOnWater && depth > 0.25 && !swimming) waterSlow = depth > 0.9 ? 0.45 : 0.7;
 
     const sprint = intent.sprint && iy > -0.2 && !intent.aim;
-    const maxSpeed = (sprint ? MOVE.sprintSpeed : MOVE.walkSpeed) * (intent.aim ? 0.6 : 1) * waterSlow * (this.speedScale ?? 1);
+    const maxSpeed = swimming
+      ? (sprint ? SWIM.sprint : SWIM.speed) * (this.speedScale ?? 1)
+      : (sprint ? MOVE.sprintSpeed : MOVE.walkSpeed) * (intent.aim ? 0.6 : 1) * waterSlow * (this.speedScale ?? 1);
     const tx = wx * maxSpeed;
     const tz = wz * maxSpeed;
     const grounded = st.grounded;
@@ -161,6 +147,13 @@ export class PlayerController {
     if (v.y > 0 && !intent.jumpHeld) v.y -= MOVE.gravity * dt * 0.8;
     v.y -= MOVE.gravity * dt;
     if (grounded && v.y < 0) v.y = -1.5;
+    if (swimming) {
+      // float: feet hang below the surface so head and shoulders stay above it; no jumping
+      const surface = terrainHeight(p.x, p.z) + depth;
+      const want = surface - SWIM.float;
+      v.y = Math.max(-3, Math.min(3, (want - p.y) * 5));
+      this.buffer = 0;
+    }
     v.y = Math.max(v.y, -40);
 
     this.desired.x = v.x * dt;

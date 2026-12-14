@@ -153,16 +153,13 @@ export async function phase3Checks({ page, check, diag, waitFrames, hold, out })
   check('Holy Levitation lifts while Q is held, sets down on release', up.lifting === 'npc.villager.2' && up.y > 2.5 && down.lifting === null && down.y < 1.6,
     `held y=${up.y.toFixed(2)} released y=${down.y.toFixed(2)}`);
 
-  // 8. Walk on Water: shore reveals it; deep water blocks wading; with the miracle you walk out; expiry over deep water sinks you to the dock
+  // 8. Walk on Water: shore reveals it; past chest depth you swim; with the miracle you walk on the water; when it ends over deep water you swim (no teleport)
   await visit(113, -8, Math.PI / 2);
   await setup(() => { const s = window.__JESUS_SIM__.session; s.player.teleport(116, 0, -2, Math.PI / 2); s.cam.snap(s.playerState.position, -Math.PI / 2); });
   await page.keyboard.down('KeyW');
-  let lastX = -1;
   for (let i = 0; i < 60; i += 1) {
     await waitFrames(8);
-    const x = (await diag()).player.position.x;
-    if (Math.abs(x - lastX) < 0.02) break;
-    lastX = x;
+    if ((await diag()).water.swimming) break;
   }
   await page.keyboard.up('KeyW');
   const wade = (await diag()).water;
@@ -175,11 +172,13 @@ export async function phase3Checks({ page, check, diag, waitFrames, hold, out })
     const s = window.__JESUS_SIM__.session;
     s.player.teleport(140, 0.1, -12, Math.PI / 2);
     s.simulate(26);
-    return { x: s.playerState.position.x, water: s.miracles.water, depth: s.playerState.waterDepth };
+    const y = s.playerState.position.y;
+    s.simulate(1);
+    return { x: s.playerState.position.x, y, water: s.miracles.water, depth: s.playerState.waterDepth, swimming: !!s.playerState.swimming };
   });
-  check('Walk on Water: wading stops at depth, the miracle lets you walk out, expiry sinks you to the dock',
-    walk.unlocked.includes('miracle.walk-on-water') && wade.depth < 1.6 && walk.water.onWater && walk.player.position.y > -0.2 && sank.water === null && sank.x < 120,
-    `wade depth=${wade.depth} on water=${walk.water.onWater} y=${walk.player.position.y.toFixed(2)} after expiry x=${sank.x.toFixed(1)}`);
+  check('Walk on Water: past chest depth you swim, the miracle lets you walk on the lake, when it ends you swim where you are',
+    walk.unlocked.includes('miracle.walk-on-water') && wade.swimming && walk.water.onWater && walk.player.position.y > -0.2 && sank.water === null && sank.swimming && Math.abs(sank.x - 140) < 6,
+    `wade depth=${wade.depth} swimming=${wade.swimming} on water=${walk.water.onWater} y=${walk.player.position.y.toFixed(2)} after expiry x=${sank.x.toFixed(1)} swimming=${sank.swimming}`);
 
   // 9. revealed gifts persist through Save & Quit -> Continue
   await page.keyboard.press('Escape');

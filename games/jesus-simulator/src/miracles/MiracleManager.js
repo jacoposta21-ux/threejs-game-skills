@@ -298,13 +298,11 @@ export class MiracleManager {
     this.model.hold(null);
     const depth = waterDepth(st.position.x, st.position.z);
     if (depth > 1.1) {
-      // sank: splash and wash up on the dock
+      // the water gives way: a splash, and Yeshua swims (no teleport)
       this.effects.burst({ x: st.position.x, y: 0.1, z: st.position.z, count: 50, color: '#d4f1ff', speed: 4, up: 1.5, life: 1, gravity: -9, size: 0.35, radius: 0.5 });
       this.effects.ring({ x: st.position.x, y: 0.05, z: st.position.z, color: '#ffffff', from: 0.3, to: 3, life: 0.8 });
       this.audio.splash?.(1);
-      const d = this.world.shore.dock;
-      this.player.teleport(d.x - 9, d.deckY + 0.1, d.z, -Math.PI / 2);
-      this.bus.emit('miracle:end', { miracleId: 'miracle.walk-on-water', reason: 'sank' });
+      this.bus.emit('miracle:end', { miracleId: 'miracle.walk-on-water', reason: 'swim' });
       return;
     }
     this.bus.emit('miracle:end', { miracleId: 'miracle.walk-on-water', reason });

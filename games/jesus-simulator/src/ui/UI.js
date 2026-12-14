@@ -604,13 +604,13 @@ export class UI {
   }
 
   /** Big golden "+N FAITH" burst over everything (also over the pause menu): a reward was granted. */
-  rewardFx(amount) {
-    this.lastReward = performance.now();
+  rewardFx(amount, label = 'FAITH ✦ A SIGN FROM ABOVE') {
+    if (amount) this.lastReward = performance.now();
     document.querySelector('.reward-fx')?.remove();
     const el = document.createElement('div');
     el.className = 'reward-fx';
     el.setAttribute('role', 'status');
-    el.innerHTML = `<div class="rf-burst"></div><div class="rf-amount">+${amount}</div><div class="rf-label">FAITH ✦ A SIGN FROM ABOVE</div>`;
+    el.innerHTML = `<div class="rf-burst"></div><div class="rf-amount">${amount ? `+${amount}` : '✦'}</div><div class="rf-label">${label}</div>`;
     $('app').appendChild(el);
     setTimeout(() => el.remove(), 2800);
   }
@@ -681,6 +681,12 @@ export class UI {
   openMap(ctx) {
     $('worldmap').hidden = false;
     drawWorldMap($('worldmap-canvas'), ctx.mapBase, ctx.position, ctx.yaw, ctx.discovered, ctx.nextId, ctx.markers);
+    // fast travel to discovered places (a rewarded video on CrazyGames)
+    const list = $('travel');
+    const head = ctx.rewardedAds ? '<h3>Fast travel</h3><p class="travel-note"><span class="rv-play">▶</span> Watch a short video to travel instantly.</p>' : '<h3>Fast travel</h3>';
+    const blocked = ctx.wanted > 0 ? '<p class="travel-note warn">Lose the legion before you travel.</p>' : '';
+    list.innerHTML = `${head}${blocked}${ctx.travel.length ? ctx.travel.map((t) => `<button type="button" class="btn travel-btn" data-travel="${t.id}" ${ctx.wanted ? 'disabled' : ''}>${ctx.rewardedAds ? '<span class="rv-play">▶</span>' : ''}${t.name}</button>`).join('') : '<p class="travel-note">Discover places first.</p>'}`;
+    for (const b of list.querySelectorAll('[data-travel]')) b.addEventListener('click', () => this.bus.emit('ui:travel', { id: b.dataset.travel }));
   }
 
   closeMap() {
@@ -713,6 +719,51 @@ export class UI {
 
   closePause() {
     $('pause').hidden = true;
+    clearInterval(this._cdTimer);
+  }
+
+  /** The pause navigation: a badge on Miracles while a free sign is ready, and "Ask for mercy" while wanted. */
+  decoratePauseNav(ctx) {
+    const ready = ctx.rewardedAds && Date.now() >= (ctx.rewardReadyAt || 0);
+    document.querySelector('.pause-nav [data-tab="miracles"]')?.classList.toggle('has-reward', ready);
+    let mercy = $('btn-mercy');
+    if (ctx.rewardedAds && ctx.wanted > 0) {
+      if (!mercy) {
+        mercy = document.createElement('button');
+        mercy.type = 'button';
+        mercy.id = 'btn-mercy';
+        mercy.className = 'btn btn-mercy';
+        mercy.addEventListener('click', () => this.bus.emit('ui:mercy'));
+        document.querySelector('.pause-nav [data-tab="resume"]').after(mercy);
+      }
+      mercy.innerHTML = `<span class="rv-play">▶</span> Ask for mercy · lose ${'★'.repeat(ctx.wanted)}`;
+    } else mercy?.remove();
+  }
+
+  /** Big, obvious rewarded-video card (+10 Faith) with a cooldown after each use. */
+  rewardCardHtml(ctx) {
+    if (!ctx.rewardedAds) return '';
+    return `<div class="reward-card" id="reward-card">
+        <div class="rc-ico" aria-hidden="true">▶</div>
+        <div class="rc-text"><b>Ask for a sign</b><span>Watch a short video and receive <b>+10 Faith</b> for Blessings.</span></div>
+        <button type="button" class="btn btn-primary rc-btn" id="btn-rewarded">WATCH · +10 FAITH</button>
+      </div>`;
+  }
+
+  /** Keeps the reward button's cooldown ("Next sign in 1:12") ticking while the pause menu is open. */
+  tickRewardCooldown(readyAt) {
+    clearInterval(this._cdTimer);
+    const upd = () => {
+      const btn = $('btn-rewarded');
+      if (!btn) { clearInterval(this._cdTimer); return; }
+      const left = Math.ceil(((readyAt || 0) - Date.now()) / 1000);
+      btn.disabled = left > 0;
+      btn.textContent = left > 0 ? `NEXT SIGN IN ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'WATCH · +10 FAITH';
+      $('reward-card')?.classList.toggle('cooling', left > 0);
+      if (left <= 0) { clearInterval(this._cdTimer); document.querySelector('.pause-nav [data-tab="miracles"]')?.classList.add('has-reward'); }
+    };
+    upd();
+    this._cdTimer = setInterval(upd, 1000);
   }
 
   get pauseOpen() {
@@ -743,6 +794,8 @@ export class UI {
     this.pauseTab = tab;
     const ctx = this.pauseCtx;
     for (const btn of document.querySelectorAll('.pause-nav .tab')) btn.classList.toggle('active', btn.dataset.tab === tab);
+    this.decoratePauseNav(ctx);
+    clearInterval(this._cdTimer);
     const body = $('pause-body');
     if (tab === 'map') {
       body.innerHTML = '<h3>Map</h3><canvas id="pause-map" width="720" height="720"></canvas>';
@@ -768,7 +821,7 @@ export class UI {
         <div class="list" style="margin-top:14px">${head('Chapter II — Explore Galilee', 'The countryside, the lake, the Roman fort and the desert. Borrow a donkey.', CHAPTER_TWO)}${chapter(CHAPTER_TWO)}</div>
         <p class="note">Circus best lap: <b>${s.bestLap ? `${s.bestLap.toFixed(2)} s` : '—'}</b>.</p>`;
     } else if (tab === 'miracles') {
-      body.innerHTML = `<h3>Miracles</h3><div class="list">${MIRACLES.map((m) => {
+      body.innerHTML = `<h3>Miracles</h3>${this.lastReward && performance.now() - this.lastReward < 15000 ? '<p class="note reward-note">✦ <b>A sign from above!</b> Your reward, <b>+10 Faith</b>, has been added.</p>' : ''}${this.rewardCardHtml(ctx)}<div class="list">${MIRACLES.map((m) => {
         const ok = ctx.unlocked.includes(m.id);
         const lvl = ctx.levels?.[m.id] || 0;
         const cost = BLESSING_COSTS[lvl];
@@ -781,9 +834,9 @@ export class UI {
           <div><h4>${m.key}. ${m.name}</h4><p>${m.description}</p>${bless}</div>
           <span class="tag ${ok ? '' : 'muted'}">${ok ? (lvl ? `BLESSED ${'✦'.repeat(lvl)}` : 'REVEALED') : `FIND: ${m.revealAt.toUpperCase()}`}</span></div>`;
       }).join('')}</div><p class="note">You have <b>${Math.floor(ctx.faith)} Faith</b> to spend. Blessings are permanent.</p>
-      ${this.lastReward && performance.now() - this.lastReward < 15000 ? '<p class="note reward-note">✦ <b>A sign from above!</b> Your reward, <b>+10 Faith</b>, has been added.</p>' : ''}
-      ${ctx.rewardedAds ? '<p class="note"><button type="button" class="btn bless-btn" id="btn-rewarded">ASK FOR A SIGN · WATCH A VIDEO · +10 FAITH</button></p>' : ''}`;
+`;
       $('btn-rewarded')?.addEventListener('click', () => this.bus.emit('ui:rewarded'));
+      if ($('btn-rewarded')) this.tickRewardCooldown(ctx.rewardReadyAt);
       for (const b of body.querySelectorAll('[data-bless]')) {
         b.addEventListener('click', () => this.bus.emit('ui:bless', { miracleId: b.dataset.bless }));
       }

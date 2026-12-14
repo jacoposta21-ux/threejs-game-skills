@@ -295,6 +295,20 @@ export class JesusModel {
       }
     }
 
+    // swimming: breaststroke arms and a flutter kick, the body tilted forward with head and shoulders out
+    this.swimBlend = (this.swimBlend || 0) + ((s.swim ? 1 : 0) - (this.swimBlend || 0)) * damp(6, dt);
+    const swb = this.swimBlend;
+    if (swb > 0.01) {
+      const st = this.time * (4 + Math.min(3, s.speed));
+      const strokeL = -1.9 + Math.sin(st) * 0.9;
+      const strokeR = -1.9 + Math.sin(st) * 0.9;
+      armL = armL * (1 - swb) + strokeL * swb;
+      armR = armR * (1 - swb) + strokeR * swb;
+      armSpread = armSpread * (1 - swb) + (0.35 + Math.cos(st) * 0.35) * swb;
+      legL = legL * (1 - swb) + (0.35 + Math.sin(st * 2) * 0.3) * swb;
+      legR = legR * (1 - swb) + (0.35 - Math.sin(st * 2) * 0.3) * swb;
+    }
+
     this.legs[0].rotation.x = legL;
     this.legs[1].rotation.x = legR;
     this.legs[0].rotation.z = -legSpread;
@@ -316,7 +330,9 @@ export class JesusModel {
     const RT = this.rideTuning;
     this.skirt.scale.set(1 + saddle * RT.skirtX, 1 - sit * 0.45 - saddle * RT.skirtShrink, 1 + sit * 0.35 + saddle * RT.skirtZ);
     this.lean += (targetLean - this.lean) * k;
-    this.body.position.y = bob + (1 - this.moveBlend) * breath * 0.008 * (1 - air);
+    this.body.position.y = (bob + (1 - this.moveBlend) * breath * 0.008 * (1 - air)) * (1 - swb) + swb * (0.32 + Math.sin(this.time * 3) * 0.03);
+    this.body.rotation.x = swb * 0.75;
+    this.body.position.z = -swb * 0.45;
     this.torso.rotation.x = this.lean;
     this.torso.rotation.y = sw * 0.08 * amp;
     this.skirt.rotation.x = this.lean * 0.4;

@@ -20,7 +20,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const results = [];
 const check = (name, ok, detail) => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail ?? ''}`); };
 const errors = [];
-const MIN_FONT = 12;
+const MIN_FONT = 13;
 
 const QUICK = !!process.env.LAYOUT_QUICK;
 const step = (m) => { if (process.env.LAYOUT_DEBUG) console.log(`  · ${m}`); };
