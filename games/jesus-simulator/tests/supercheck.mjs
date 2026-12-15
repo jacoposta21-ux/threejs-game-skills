@@ -158,13 +158,15 @@ const fol = await S((lk) => {
   // back on land: they catch up again
   s.player.teleport(sx, terrainHeight(sx, sz) + 0.2, sz, 0);
   s.simulate(8);
-  const near = picks.map((n) => +Math.hypot(n.pos.x - sx, n.pos.z - sz).toFixed(1));
+  // measured to Yeshua himself (he may have stepped off the exact spot he was placed on)
+  const pp = s.playerState.position;
+  const near = picks.map((n) => +Math.hypot(n.pos.x - pp.x, n.pos.z - pp.z).toFixed(1));
   const info = picks.map((n) => ({ id: n.id, x: +n.pos.x.toFixed(1), z: +n.pos.z.toFixed(1), d: +waterDepth(n.pos.x, n.pos.z).toFixed(2), ov: n.override?.type ?? null, f: !!n.follower, w: !!n.follower?.waiting }));
   const pl = s.playerState.position; const ply = { x: +pl.x.toFixed(1), z: +pl.z.toFixed(1), sx: +sx.toFixed(1), sz: +sz.toFixed(1), swim: !!s.playerState.swimming, hour: s.clock?.hour ?? s.time?.hour ?? null };
   for (const n of picks) { n.follower = null; }
   return { worst: +worst.toFixed(2), near, n: picks.length, info, ply };
 }, lake);
-check('Followers wait on the shore while Yeshua swims (never wade in), then catch up on land', fol.n === 3 && fol.worst <= 0.6 && fol.near.every((d) => d < 12), JSON.stringify(fol));
+check('Followers wait on the shore while Yeshua swims (never wade in), then catch up on land', fol.n === 3 && fol.worst <= 0.6 && fol.near.every((d) => d < 8), JSON.stringify(fol));
 await S(() => window.__JESUS_SIM__.session.player.teleport(-9, 0, 4, 0));
 await step(1);
 
