@@ -515,7 +515,9 @@ export class RomanManager {
         if (s.sees) {
           // close enough to grab?
           const dy = Math.abs(p.y - s.pos.y);
-          if (s.distP < GRAB_RANGE && dy < 1.3 && !ctx.playerOnWater) {
+          // on a ride the animal / cart body keeps him from stepping right up: reach for the reins
+          const reach = !ctx.mount ? GRAB_RANGE : (ctx.mount.kind === 'chariot' || ctx.mount.kind === 'cart') ? 2.9 : 2.2;
+          if (s.distP < reach && dy < 1.3 && !ctx.playerOnWater) {
             s.grabbing = true;
             this.faceTo(s, p.x, p.z);
             if (!s.bubble && this.rng() < 0.03) this.say(s, this.pick(ROMAN.arrest), 1.5, 'angry');
