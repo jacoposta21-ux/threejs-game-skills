@@ -5,7 +5,7 @@ import { NAMED, generateVillagers, villagerRoutine, merchantRoutine, postedFolk 
 import { POSTED_FOLK } from '../missions/missions.js';
 import { BARKS } from './dialogue.js';
 import { Animals } from './Animals.js';
-import { terrainHeight, PLAZA } from '../world/layout.js';
+import { terrainHeight, waterDepth, PLAZA } from '../world/layout.js';
 import { clamp, damp, wrapAngle } from '../core/rng.js';
 
 const NIGHT_START = 0.86;
@@ -954,6 +954,21 @@ export class NPCManager {
     const dx = tx - npc.pos.x;
     const dz = tz - npc.pos.z;
     const d = Math.hypot(dx, dz);
+    // Yeshua swimming or walking on the lake: followers do not wade in after him. They wait on the
+    // shore, watching, and catch up once he is back on land (never placed in the water).
+    if (waterDepth(tx, tz) > 0.6) {
+      f.stuckChecks = 0;
+      f.checkT = 0;
+      f.checkFrom = null;
+      const ux = d > 0.01 ? dx / d : 0;
+      const uz = d > 0.01 ? dz / d : 0;
+      const ahead = waterDepth(npc.pos.x + ux * 1.2, npc.pos.z + uz * 1.2);
+      npc.faceYaw = Math.atan2(p.x - npc.pos.x, p.z - npc.pos.z);
+      if (ahead > 0.45 || d < 0.5) return { vx: 0, vz: 0, speed: 0, action: 'look' };
+      const sp = d > 14 ? 9.4 : d > 8 ? 7.2 : 4.4;
+      npc.directMove = npc.distP > 26;
+      return { vx: ux * sp, vz: uz * sp, speed: sp, action: 'none' };
+    }
     // Followers RUN to catch up. They only reappear in formation when they cannot:
     //  - very far behind (galloping away, crossing the lake on foot): > 90 m, or > 55 m and out of view;
     //  - stuck: hardly moved for two 2-second checks in a row while still well behind.
