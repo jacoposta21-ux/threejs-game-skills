@@ -766,9 +766,9 @@ export class NPCManager {
         npc.body.setTranslation({ x: npc.pos.x, y: npc.pos.y + npc.half + npc.radius, z: npc.pos.z }, true);
       }
     }
-    // standing still on the ground: stay put. Pushing down into a slope would let the controller
-    // slide the villager slowly downhill (into the lake, off a shore) while he is meant to be waiting.
-    if (npc.grounded && hs < 0.05 && !npc.pushV) {
+    // a follower waiting at the water's edge: stay put. Pushing down into the sloping shore would let
+    // the controller slide him slowly downhill into the lake while he is meant to be waiting.
+    if (npc.holdStill && npc.follower && !npc.override && npc.grounded && hs < 0.05 && !npc.pushV) {
       npc.vy = 0;
       npc.body.setNextKinematicTranslation({ x: npc.pos.x, y: npc.pos.y + npc.half + npc.radius, z: npc.pos.z });
       return;
@@ -941,6 +941,7 @@ export class NPCManager {
   /** Walk / jog / run to a slot behind Yeshua; catch up out of sight when far behind. */
   followPlayer(npc, dt, ctx) {
     const f = npc.follower;
+    npc.holdStill = false;
     const p = ctx.playerPos;
     if (f.waiting) {
       npc.faceYaw = Math.atan2(p.x - npc.pos.x, p.z - npc.pos.z);
@@ -979,7 +980,8 @@ export class NPCManager {
       const uz = gd > 0.01 ? gz / gd : 0;
       const ahead = waterDepth(npc.pos.x + ux * 1.2, npc.pos.z + uz * 1.2);
       npc.faceYaw = Math.atan2(p.x - npc.pos.x, p.z - npc.pos.z);
-      if (ahead > 0.45 || (onLand ? gd < 2.2 : d < 0.5)) return { vx: 0, vz: 0, speed: 0, action: 'look' };
+      npc.holdStill = ahead > 0.45 || (onLand ? gd < 2.2 : d < 0.5);
+      if (npc.holdStill) return { vx: 0, vz: 0, speed: 0, action: 'look' };
       const sp = gd > 14 ? 9.4 : gd > 8 ? 7.2 : 4.4;
       npc.directMove = npc.distP > 26;
       return { vx: ux * sp, vz: uz * sp, speed: sp, action: 'none' };
