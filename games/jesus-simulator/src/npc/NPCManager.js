@@ -350,6 +350,7 @@ export class NPCManager {
 
   place(npc, x, y, z) {
     npc.pos.set(x, y, z);
+    npc.grounded = false; // settle with a real controller step before standing still again
     npc.prev.copy(npc.pos);
     npc.body.setNextKinematicTranslation({ x, y: y + npc.half + npc.radius, z });
     npc.body.setTranslation({ x, y: y + npc.half + npc.radius, z }, true);
@@ -890,6 +891,7 @@ export class NPCManager {
     const p = this.ragdolls.restPose(rd);
     npc.pos.set(p.x, Math.max(terrainHeight(p.x, p.z), p.y - 0.75), p.z);
     npc.speed = 0;
+    npc.grounded = false;
     if (!rd.done) return;
     this.ragdolls.release(rd);
     npc.ragdoll = null;
@@ -1031,6 +1033,7 @@ export class NPCManager {
 
   holdAt(npc, x, y, z) {
     npc.pos.set(x, y, z);
+    npc.grounded = false;
     npc.body.setNextKinematicTranslation({ x, y: y + npc.half + npc.radius, z });
   }
 
