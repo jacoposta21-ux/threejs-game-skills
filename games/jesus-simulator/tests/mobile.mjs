@@ -205,6 +205,8 @@ c = await center(page, '.t-top [data-code="Tab"]');
 await tapAt(cdp, c.x, c.y);
 await waitFrames(page, 3);
 const mapOpen = (await diag(page)).screen;
+// let the card's rise-in animation finish before measuring
+await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.target?.closest?.('.map-card, #map')).map((a) => a.finished.catch(() => {}))));
 const mapFits = await page.evaluate(() => { const r = document.querySelector('.map-card').getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; });
 await page.screenshot({ path: `${out}/phone-landscape-map.png` });
 await page.tap('#map-close');

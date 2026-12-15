@@ -245,3 +245,17 @@ Player **explores** to **discover the 7 landmarks of Nazareth**; the minimap and
   | playtest | 73/73 |
 
 - **Test updates:** the legacy tests now confirm the new-game sheet and dismiss the break card.
+
+## Super check (round 3 build)
+
+New suite `tests/supercheck.mjs` (`npm run test:super`): fast travel to all 16 places, swimming to shore, Walk on Water while swimming, followers at the lake, break card while riding, fast travel riding/wanted, travel arrival saved, rewarded cooldown, console errors.
+
+Fixed:
+- Fast travel landed inside the market stalls / synagogue → `travelArrival` searches a free, dry, ground-level spot outside restricted zones.
+- `updateObjective` crashed when every place was discovered but the chapter flag was not set → guarded.
+- Followers walked into the lake after a swimming Yeshua, then slid down the shore while waiting → they wait at the edge (stand-still rule only there), wade back out if they end up in deep water, and walk up to him when he is ashore.
+- Square pigeons drifted away from the plaza over a long session (random walk) → they hop back toward their spot.
+- Legionaries could not grab a rider on a chariot/cart (the body kept them > 1.35 m away) → reach 2.9 m on chariot/cart, 2.2 m on animals.
+- Tests: mobile map fit measured after the rise-in animation; platform screenshot tolerant of slow renders.
+
+Final results on the shipped build: playtest 73/73, supercheck 9/9, layout 121/121, review3 10/10, review2 9/9, platform 10/10, adblock 4/4, mobile 16/16, onboarding 10/10, sdk-real 5/5, ride-clip 4/4, props-npc pass, hair pass.
