@@ -197,7 +197,7 @@ export async function phase5Checks({ page, check, diag, waitFrames, out }) {
   ev = theftEvents.concat(await events());
   d = await diag();
   check('Pulled off your ride by a legionary', ev.some((e) => e.name === 'vehicle:exit' && e.reason === 'pulled') && d.vehicles.ridden === null,
-    `exits=${JSON.stringify(ev.filter((e) => e.name === 'vehicle:exit'))} mode=${d.mode} grab=${d.romans.grab}`);
+    `exits=${JSON.stringify(ev.filter((e) => e.name === 'vehicle:exit'))} mode=${d.mode} grab=${d.romans.grab} stars=${d.romans.stars} screen=${d.screen} soldiers=${JSON.stringify(await setup(() => { const S = window.__JESUS_SIM__.session; const p = S.playerState.position; return ['roman.felix', 'roman.cassius'].map((id) => { const s = S.romans.byId.get(id); return { id, mode: s.mode, sees: s.sees, d: +s.distP?.toFixed?.(2), dy: +(p.y - s.pos.y).toFixed(2), rag: !!s.ragdoll, hid: !!s.hidden }; }); }))}`);
   // calm everything down again
   await setup(() => {
     const S = window.__JESUS_SIM__.session;

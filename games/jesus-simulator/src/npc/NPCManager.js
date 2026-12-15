@@ -768,7 +768,7 @@ export class NPCManager {
     }
     // a follower waiting at the water's edge: stay put. Pushing down into the sloping shore would let
     // the controller slide him slowly downhill into the lake while he is meant to be waiting.
-    if (npc.holdStill && npc.follower && !npc.override && npc.grounded && hs < 0.05 && !npc.pushV) {
+    if (npc.holdStill && npc.follower && npc.grounded && hs < 0.05 && !npc.pushV) {
       npc.vy = 0;
       npc.body.setNextKinematicTranslation({ x: npc.pos.x, y: npc.pos.y + npc.half + npc.radius, z: npc.pos.z });
       return;
@@ -980,6 +980,13 @@ export class NPCManager {
       const uz = gd > 0.01 ? gz / gd : 0;
       const ahead = waterDepth(npc.pos.x + ux * 1.2, npc.pos.z + uz * 1.2);
       npc.faceYaw = Math.atan2(p.x - npc.pos.x, p.z - npc.pos.z);
+      // already standing in the water (nudged, slid or shoved in): wade back out, away from Yeshua's side
+      if (waterDepth(npc.pos.x, npc.pos.z) > 0.45) {
+        npc.holdStill = false;
+        npc.directMove = false;
+        const k = onLand ? 2.4 : -2.4; // toward Yeshua when he is ashore, else away from the deep side
+        return { vx: ux * k, vz: uz * k, speed: 2.4, action: 'none' };
+      }
       npc.holdStill = ahead > 0.45 || (onLand ? gd < 2.2 : d < 0.5);
       if (npc.holdStill) return { vx: 0, vz: 0, speed: 0, action: 'look' };
       const sp = gd > 14 ? 9.4 : gd > 8 ? 7.2 : 4.4;
