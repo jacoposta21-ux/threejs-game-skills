@@ -115,7 +115,15 @@ export class Wildlife {
         const d = Math.hypot(b.x - player.x, b.z - player.z);
         if (b.state === 'ground') {
           b.t -= dt;
-          if (b.t <= 0) { b.t = this.rng.range(0.6, 2.5); b.yaw += this.rng.range(-1.2, 1.2); b.hop = 0.25; }
+          if (b.t <= 0) {
+            b.t = this.rng.range(0.6, 2.5);
+            b.yaw += this.rng.range(-1.2, 1.2);
+            // a random walk drifts away over a long session: past 2.5 m from its spot, hop back toward it
+            const hx = b.home.x - b.x;
+            const hz = b.home.z - b.z;
+            if (hx * hx + hz * hz > 6.25) b.yaw = Math.atan2(hx, hz) + this.rng.range(-0.5, 0.5);
+            b.hop = 0.25;
+          }
           b.hop = Math.max(0, (b.hop || 0) - dt);
           if (b.hop > 0) { b.x += Math.sin(b.yaw) * dt * 0.8; b.z += Math.cos(b.yaw) * dt * 0.8; }
           b.y = terrainHeight(b.x, b.z) + 0.06 + (b.hop > 0 ? Math.sin(b.hop * 12) * 0.04 : 0);
