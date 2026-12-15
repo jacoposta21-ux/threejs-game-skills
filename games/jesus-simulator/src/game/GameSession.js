@@ -9,7 +9,7 @@ import { PhysicsWorld } from '../physics/PhysicsWorld.js';
 import { World } from '../world/World.js';
 import {
   SPAWN, MARKET, LANDMARKS, CHECKPOINT, CHAPTER_ONE, CHAPTER_TWO, FARM, GOAT_HILL, HAMLET, ISLE, OUTPOST, CIRCUIT, OASIS, CAMP,
-  terrainHeight, lakeDistance, restrictedZoneAt, regionAt,
+  terrainHeight, waterDepth, lakeDistance, restrictedZoneAt, regionAt,
 } from '../world/layout.js';
 import { PlayerState } from './PlayerState.js';
 import { WorldState } from './WorldState.js';
@@ -1177,19 +1177,56 @@ export class GameSession {
     }
     if (this.vehicles.ridden) this.vehicles.dismount(this.player, this.playerState, { force: true, reason: 'travel' });
     if (this.miracles.water) this.miracles.endWaterWalk('travel');
-    // arrive a few steps from the place, on open ground
-    const a = Math.atan2(-l.x, -l.z) || 0;
-    const off = Math.min(6, (l.r || 5) * 0.6);
-    const x = l.x + Math.sin(a) * off;
-    const z = l.z + Math.cos(a) * off;
-    this.player.teleport(x, terrainHeight(x, z) + 0.2, z, a + Math.PI);
-    this.cam.snap(this.playerState.position, a);
+    // arrive a few steps from the place, on open, dry ground, facing it
+    const { x, z, face } = this.travelArrival(l);
+    this.player.teleport(x, terrainHeight(x, z) + 0.2, z, face);
+    this.cam.snap(this.playerState.position, face + Math.PI);
     if (this.screen === 'map') this.closeMap();
     this.effects.burst({ x, y: terrainHeight(x, z) + 0.4, z, count: 50, color: '#fff3b0', color2: '#ffc94a', speed: 2, up: 1.6, life: 1.4, gravity: -0.4, size: 0.3, radius: 0.7 });
     this.audio.reward();
     this.ui.toast(`You arrive at ${l.name}.`, 'travel', 2);
     this.bus.emit('player:travel', { entityId: this.playerState.id, landmarkId: id });
     return 'travelled';
+  }
+
+  /**
+   * Where fast travel puts Yeshua: the first free spot around the place, tried from the side facing
+   * the town outwards. Free means dry, at ground level (not on a roof or a stall), outside the
+   * legion's restricted ground, and with room for his body and a few steps.
+   */
+  travelArrival(l) {
+    const R = this.physics.RAPIER;
+    const world = this.physics.world;
+    const self = this.player.collider;
+    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    const up = { x: 0, y: 1, z: 0 };
+    const body = new R.Ball(0.5);
+    const room = new R.Ball(0.9);
+    const noSensors = R.QueryFilterFlags.EXCLUDE_SENSORS;
+    const hits = (shape, x, y, z) => !!world.castShape({ x, y, z }, rot, up, shape, 0, 0.001, true, noSensors, undefined, self);
+    const free = (x, z) => {
+      if (waterDepth(x, z) > 0.2 || restrictedZoneAt(x, z)) return false;
+      const gy = terrainHeight(x, z);
+      const toi = this.physics.castRay(x, gy + 8, z, 0, -1, 0, 9, self);
+      if (toi !== null && gy + 8 - toi > gy + 0.35) return false; // something (a roof, a stall) above the ground
+      return !hits(body, x, gy + 0.6, z) && !hits(body, x, gy + 1.5, z) && !hits(room, x, gy + 1.1, z);
+    };
+    const a0 = Math.atan2(-l.x, -l.z) || 0;
+    const r = l.r || 5;
+    const radii = [Math.min(6, r * 0.6), r * 0.85, r + 1.5, r + 4, r + 8, r + 13];
+    for (const rad of radii) {
+      for (let i = 0; i < 16; i += 1) {
+        // alternate either side of the preferred direction: 0, +1, -1, +2, -2 ...
+        const k = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+        const a = a0 + (k * Math.PI) / 8;
+        const x = l.x + Math.sin(a) * rad;
+        const z = l.z + Math.cos(a) * rad;
+        if (free(x, z)) return { x, z, face: Math.atan2(l.x - x, l.z - z) };
+      }
+    }
+    const x = l.x + Math.sin(a0) * Math.min(6, r * 0.6);
+    const z = l.z + Math.cos(a0) * Math.min(6, r * 0.6);
+    return { x, z, face: a0 + Math.PI };
   }
 
   async runAd(type, reason) {
@@ -1523,15 +1560,18 @@ export class GameSession {
     const pipsFor = (list) => `<div class="obj-pips">${list.map((l) => `<i class="${ws.discovered.has(l.id) ? 'on' : ''}"></i>`).join('')}</div>`;
     const n1 = ws.chapterCount(1);
     const n2 = ws.chapterCount(2);
-    if (!ws.explorationComplete) {
-      const next = ws.nextLandmark(st.position, 1);
+    // (a save can know every place yet miss the "complete" flag: the counters decide, never a missing place)
+    const next1 = ws.explorationComplete ? null : ws.nextLandmark(st.position, 1);
+    const next2 = ws.galileeComplete ? null : ws.nextLandmark(st.position, 2);
+    if (next1) {
+      const next = next1;
       const dist = Math.round(next.distance / 5) * 5;
       const extra = n2 ? ` · Galilee ${n2}/${CHAPTER_TWO.length}` : '';
       this.ui.setObjective('CURRENT MISSION', 'Discover Nazareth', `${n1}/${CHAPTER_ONE.length} landmarks · nearest unknown place <b>${dist} m</b> ${this.compass(next.landmark)}${extra}${pipsFor(CHAPTER_ONE)}`,
         n1 < 4 ? 'Places marked “?” on the map may reveal a new gift. People with a gold <b>!</b> have missions.' : '');
       this.guideTarget = ground(next.landmark, 3.2);
-    } else if (!ws.galileeComplete) {
-      const next = ws.nextLandmark(st.position, 2);
+    } else if (next2) {
+      const next = next2;
       const dist = Math.round(next.distance / 10) * 10;
       this.ui.setObjective('CHAPTER II', 'Explore Galilee', `${n2}/${CHAPTER_TWO.length} places · nearest: <b>${dist} m</b> ${this.compass(next.landmark)}${pipsFor(CHAPTER_TWO)}`);
       this.guideTarget = ground(next.landmark, 3.2);
