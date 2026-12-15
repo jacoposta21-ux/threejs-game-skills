@@ -969,12 +969,18 @@ export class NPCManager {
       f.stuckChecks = 0;
       f.checkT = 0;
       f.checkFrom = null;
-      const ux = d > 0.01 ? dx / d : 0;
-      const uz = d > 0.01 ? dz / d : 0;
+      // Yeshua himself on dry land (only his slot is over the water, e.g. standing on the shore
+      // facing inland): walk up to him instead of waiting at the water's edge for the slot
+      const onLand = waterDepth(p.x, p.z) <= 0.6;
+      const gx = onLand ? p.x - npc.pos.x : dx;
+      const gz = onLand ? p.z - npc.pos.z : dz;
+      const gd = Math.hypot(gx, gz);
+      const ux = gd > 0.01 ? gx / gd : 0;
+      const uz = gd > 0.01 ? gz / gd : 0;
       const ahead = waterDepth(npc.pos.x + ux * 1.2, npc.pos.z + uz * 1.2);
       npc.faceYaw = Math.atan2(p.x - npc.pos.x, p.z - npc.pos.z);
-      if (ahead > 0.45 || d < 0.5) return { vx: 0, vz: 0, speed: 0, action: 'look' };
-      const sp = d > 14 ? 9.4 : d > 8 ? 7.2 : 4.4;
+      if (ahead > 0.45 || (onLand ? gd < 2.2 : d < 0.5)) return { vx: 0, vz: 0, speed: 0, action: 'look' };
+      const sp = gd > 14 ? 9.4 : gd > 8 ? 7.2 : 4.4;
       npc.directMove = npc.distP > 26;
       return { vx: ux * sp, vz: uz * sp, speed: sp, action: 'none' };
     }
