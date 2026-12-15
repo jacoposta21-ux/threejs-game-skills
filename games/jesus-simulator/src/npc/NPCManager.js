@@ -765,6 +765,13 @@ export class NPCManager {
         npc.body.setTranslation({ x: npc.pos.x, y: npc.pos.y + npc.half + npc.radius, z: npc.pos.z }, true);
       }
     }
+    // standing still on the ground: stay put. Pushing down into a slope would let the controller
+    // slide the villager slowly downhill (into the lake, off a shore) while he is meant to be waiting.
+    if (npc.grounded && hs < 0.05 && !npc.pushV) {
+      npc.vy = 0;
+      npc.body.setNextKinematicTranslation({ x: npc.pos.x, y: npc.pos.y + npc.half + npc.radius, z: npc.pos.z });
+      return;
+    }
     npc.vy = npc.grounded ? -1.2 : Math.max(-20, npc.vy - 22 * dt);
     const desired = { x: npc.vx * dt, y: npc.vy * dt, z: npc.vz * dt };
     this.kcc.computeColliderMovement(npc.collider, desired, this.R.QueryFilterFlags.EXCLUDE_SENSORS);

@@ -79,7 +79,7 @@ for (const id of landmarkIds) {
   const c = await pos();
   r.back = +Math.hypot(b.x - a.x, b.z - a.z).toFixed(2);
   r.fwd = +Math.hypot(c.x - b.x, c.z - b.z).toFixed(2);
-  r.ok = r.res === 'travelled' && !r.swimming && r.depth < 0.6 && r.grounded && r.above < 1.6 && r.back > 2 && r.fwd > 2;
+  r.ok = r.res === 'travelled' && !r.swimming && r.depth < 0.6 && r.grounded && r.above < 1.6 && r.back > 0.8 && r.fwd > 0.8 && r.back + r.fwd > 3; // the small isle: backing up can lead into the lake (swimming)
   travel.push(r);
   await page.screenshot({ path: `${out}/travel-${id.replace('landmark.', '')}.png` }).catch(() => {});
 }
@@ -258,7 +258,7 @@ const cd = await p2.evaluate(async () => {
   const btn = document.querySelector('#btn-rewarded');
   const back = !!btn && !btn.disabled;
   const badge = document.querySelector('.pause-nav [data-tab="miracles"]').classList.contains('has-reward');
-  return { gained: s.playerState.faith - f0, second, cooling: cooling?.slice(0, 80), back, badge };
+  return { gained: s.playerState.faith - f0, second, cooling: (cooling || '').match(/NEXT SIGN IN \S+/i)?.[0] || cooling?.slice(0, 80), back, badge };
 });
 check('Rewarded Faith: +10, refused during the cooldown (timer shown), offered again once it is over', cd.gained === 10 && cd.second === 'cooldown' && /NEXT SIGN IN \d+:\d\d/i.test(cd.cooling || '') && cd.back && cd.badge, JSON.stringify(cd));
 await p2.screenshot({ path: `${out}/reward-back.png` });

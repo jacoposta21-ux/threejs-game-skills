@@ -148,7 +148,7 @@ await page.waitForFunction(() => window.__sdkCalls.filter((x) => x === 'adFinish
 await waitFrames(page, 4);
 d = await diag(page);
 check('Rewarded ad from the pause menu grants Faith +10', d.faith >= faith0 + 10 && (await calls(page)).includes('requestAd:rewarded'), `faith ${faith0} -> ${d.faith}`);
-await page.screenshot({ path: `${out}/rewarded.png` });
+await page.screenshot({ path: `${out}/rewarded.png`, timeout: 180000 }).catch((e) => console.log(`(screenshot skipped: ${e.message.split("\n")[0]})`));
 await page.click('.pause-nav [data-tab="resume"]');
 await waitFrames(page, 3);
 
