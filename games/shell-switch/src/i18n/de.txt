@@ -1,0 +1,1429 @@
+0|Gestrandeter Sternenspross
+1|Ein Besucher im Taschenformat, dessen Untertasse aus der Umlaufbahn geniest wurde. Schlüpft in Leute wie eine Hand in einen Handschuh.
+2|Hüpf-Sprint
+3|Schneller Sprint. Klein genug für Lüftungsschächte.
+4|Gepäckträger von Gleis 1
+5|Hat jeden Koffer in Fizzwick mindestens zweimal getragen. Sanft wie ein Kätzchen, gebaut wie ein Getränkeautomat.
+6|Stemmen
+7|Hebt, trägt und wirft schwere Dinge. Durchbricht rissige Wände.
+8|Fizzwicks Beste (Angeblich)
+9|Zwanzig Jahre im Dienst und keine einzige Festnahme, aber jede Menge strenge Blicke. Ihr Hut ist rechtlich eine eigene Beamtin.
+10|Pfeife und Ordnung
+11|Pfeifen: Herumlungerer und Regelbrecher gehen weiter.
+12|Profi-Stolperer
+13|Noodle trägt Schuhgröße 31. Noodles Selbstbewusstsein trägt Größe 40. Die Menge kann nicht wegsehen, die Wachen auch nicht.
+14|Showtime
+15|Jonglieren und purzeln: Menschen und Wachen in der Nähe bleiben stehen und schauen zu.
+16|Virtuose der Fressmeile
+17|Bun hat einmal ein Soufflé gebacken, so fluffig, dass es einen eigenen Pass beantragt hat. Füttert jeden, der hungrig aussieht. Alle sehen hungrig aus.
+18|Kochen und Servieren
+19|Koche am Herd und serviere das Gericht jemandem, der Hunger hat.
+20|Gentleman mit Flinken Fingern
+21|Slink stiehlt nur Dinge, die keiner vermisst: Schlüssel, Geldbörsen und ab und zu eine Quietscheente. Meistens gibt er sie zurück. Meistens.
+22|Mopsen und Knacken
+23|Knackt Schlösser. Bestiehlt Leute, die abgelenkt sind oder wegschauen.
+24|Diva des Glitterbox
+25|Velvets Stimme macht aus Milch Butter, dann Käse, dann stehende Ovationen. Die Leute folgen einfach der Musik.
+26|Ständchen
+27|Singen: Leute in der Nähe folgen dir, solange das Lied dauert.
+28|Hausgespenst, seit 1803
+29|Spukt seit zwei Jahrhunderten im Museum und hat den Souvenirladen noch immer nicht gefunden. Wände sind nur ein Vorschlag.
+30|Phasen und Buh
+31|Werde körperlos und schwebe durch Gitter und Glas. Erschreckt Schaulustige.
+32|Kurator für Schockierende Wissenschaft
+33|Volta hat einen Toaster erfunden, der Toaster toastet. Trägt eine Blitzspule für die Hosentasche bei sich, „für Notfälle“, also jeden Tag.
+34|Zap
+35|Verpasse Maschinen, Generatoren und Schalttafeln einen Stromstoß, um sie anzutreiben.
+36|Bürgermeister auf Lebenszeit (Umstritten)
+37|Hat 412 Bänder durchgeschnitten und die Schere nie beim ersten Versuch gefunden. Sein Wort ist buchstäblich Gesetz: Die Erlass-Türen öffnen sich nur für ihn.
+38|Proklamation
+39|Erlass! Öffnet Erlass-Türen und ruft sofort einen Stadtfeiertag aus.
+40|Fahrkartenkontrolleur, seit 31 Jahren Ungeschlagen
+41|Ugo hat noch nie jemanden ohne Fahrkarte durchgelassen. Nicht einmal den Bürgermeister. Nicht einmal seine eigene Mutter. Schon gar nicht seine eigene Mutter.
+42|Fahrkarten, bitte!
+43|Lässt die Leute vor dir mit einer Fahrkartenkontrolle erstarren. Öffnet Drehkreuze und Personaltore.
+44|Braut des Jahres (Selbsternannt)
+45|Rosa hat diese Hochzeit elf Jahre und drei Monate lang geplant. Der Brautstrauß hat einen eigenen Sicherheitsdienst.
+46|Straußwurf
+47|Wirf den Brautstrauß: Alle in der Nähe hechten danach, Wachen eingeschlossen.
+48|Partykönig seit 1974
+49|Onkel Tano hat auf elf Hochzeiten, drei Beerdigungen und einer Steuerprüfung eine Polonaise gestartet. Niemand widersteht dem Rhythmus.
+50|Polonaise!
+51|Starte eine Polonaise: Leute in der Nähe reihen sich ein und folgen dir überallhin.
+52|Tierbändiger und Tierflüsterer
+53|Bruno spricht Löwisch, Hündisch und ein bisschen Taubisch. Tiere in Hörweite gehorchen ihm. Menschen verdrehen meistens die Augen.
+54|Hopp! Hopp!
+55|Tiere in der Nähe folgen dir. Führe sie, wohin du willst.
+56|König der Manege (im Ruhestand)
+57|Ein Löwe mit riesiger Mähne und winziger Geduld. Ein Brüllen leert einen Raum. Zwei leeren einen Häuserblock. Liebt heimlich Bauchkraulen.
+58|Brüllen: Alle in der Nähe rennen weg. Schiebt riesige Objekte.
+59|Hüter der Schlüssel
+60|Otto hat 214 Schlüssel an einem Ring und weiß genau, was elf davon öffnen. Seine Taschenlampe ist heller als die Sonne, behauptet er.
+61|Taschenlampe
+62|Blendet die Leute vor dir. Öffnet Personaltüren mit seinen Schlüsseln.
+63|Stadttaube
+64|Gregory hat eine Meinung zu jeder Statue der Stadt und hat sie alle kundgetan. Klein genug für Schächte, leicht genug zum Flattern.
+65|Flattern
+66|Tippe F in der Luft, um höher zu flattern. Winzig: passt durch Lüftungsschächte.
+67|Sehr Braver Junge
+68|Biscotto riecht eine Wurst durch drei Wände und einen geschlossenen Kühlschrank. Erst buddeln, nie fragen.
+69|Schnüffeln und Buddeln
+70|Erschnüffle Vergrabenes und grabe es aus. Bellen erschreckt Katzen, Tauben und nervöse Leute.
+71|Obergärtnerin von Puff Park
+72|Fern spricht mit den Pflanzen, und die Pflanzen hören zu. Ihr Geheimdünger lässt Bohnenranken in Sekunden wachsen. Keiner fragt, was drin ist.
+73|Schlauch und Wachstum
+74|Wasser spritzen: Leute werden nass und zerstreuen sich. Gießt magische Setzlinge.
+75|Visionäre Regisseurin
+76|Vera hat 41 Filme gedreht und 3 davon fertiggestellt. Wenn sie „Action!“ ruft, hält die ganze Welt den Atem an. Buchstäblich.
+77|Action!
+78|Alle in Rufweite erstarren für ein paar Sekunden in ihrer Rolle.
+79|Profi-Stuntman
+80|Dash ist über Busse, Haie und einen sehr überraschten Buchhalter gesprungen. Angst ist ein Wort, das er nicht buchstabieren kann.
+81|Hechtsprung!
+82|Ein riesiger Flugsprung: überwindet Lücken, die sonst keiner schafft.
+83|Offizielles Maskottchen, Fizzwick FC
+84|Niemand weiß, wer im Hahnenkostüm steckt. Manche sagen, ein Hahn. Die Menge rastet bei seinem Markentanz aus.
+85|Stimmungstanz
+86|Tanzen: Alle in der Nähe bleiben stehen und schauen zu. Sprinte und drücke F zum Tackeln.
+87|Fair, Streng, Etwas Kurzsichtig
+88|Hat 2.000 Rote Karten gezeigt, neun davon dem richtigen Spieler. Wenn der Schiri auf den Ausgang zeigt, gehst du.
+89|Rote Karte
+90|Stell die Person vor dir vom Platz. Wachen mit Regelbuch gehorchen.
+91|Kasse 3, Mitarbeiterin des Monats
+92|Clara scannt 90 Artikel pro Minute und kennt jeden Preis auswendig. Ihre Stimme über die Lautsprecher bewegt den ganzen Laden.
+93|Durchsage
+94|An einem Mikrofon: Ruf jeden in jeden Gang. Anderswo: „Aufwischen in Gang 5!“
+95|Sechs Dreiviertel Jahre Alt
+96|Pip will die GROSSE Müslipackung. Pip schreit, bis jeder Erwachsene im Gebäude angerannt kommt. Passt überallhin.
+97|Wutanfall
+98|Schreien: Jeder Erwachsene in der Nähe eilt herbei, um dich zu beruhigen. Klein genug für Luken.
+99|Laborassistent Modell 7
+100|B0LT wiegt so viel wie ein Kleinwagen und ist doppelt so höflich. Magnethände, Stahlfüße, endlose Geduld.
+101|Magnetheber
+102|Hebt und platziert schwere Metallteile. So schwer, dass er jede Druckplatte unten hält.
+103|Labor-Meerschweinchen, Erste Klasse
+104|Pancake ist 4.000 km in seinem Rad gelaufen, ohne den Raum zu verlassen. Passt durch jede Röhre im Labor. Quiekt, wenn er glücklich ist.
+105|Laufrad
+106|Winzig: krabbelt durch Röhren und Schächte. Laufen im Rad erzeugt Strom.
+157|Berufspendler
+158|Dramatischer Seufzer
+159|Seufze so tief, dass alle in der Nähe vor Mitgefühl erstarren.
+160|*SEUFZ* Der 15:15er hat schon wieder Verspätung.
+161|Montag. Schon wieder.
+162|Liest seit 2019 dieselbe Zeitung.
+163|Besitzt elf identische graue Mäntel.
+164|Kennt jeden Fahrplan auswendig und traut keinem davon.
+165|Schnäppchenjägerin
+166|SALE!
+167|Rufe einen Ausverkauf aus: Leute in der Nähe folgen dir.
+168|SALE! ALLES MUSS RAUS!
+169|70 % RABATT! MIR NACH!
+170|Riecht einen Rabatt drei Stadtviertel weit.
+171|Besitzt 40 Taschen und nichts, was hineinpasst.
+172|Hat einmal die ganze Nacht für einen Löffel zum halben Preis angestanden.
+173|Kleiner Wirbelwind
+174|Wutanfall: Alle Erwachsenen in der Nähe kommen schauen.
+175|ICH WILL EINEN LUFTBALLOOON!
+176|Es ist NICHT Mittagsschlafzeit! WÄÄÄH!
+177|Hat heute 4.000 Mal „warum?“ gefragt.
+178|Glaubt, der Brunnen erfüllt Wünsche. Hat wahrscheinlich recht.
+179|Will Astronaut werden, Dinosaurier oder beides.
+180|Begeisterter Tourist
+181|Blitzfoto
+182|Mach ein Foto: Die Leute vor dir sind geblendet.
+183|Cheese!
+184|Noch eins! Das Licht war falsch!
+185|Hat 900 Fotos von derselben Statue gemacht.
+186|Kam 2021 für einen Tagesausflug. Ist nie wieder gegangen.
+187|Sein Sonnenhut hat einen Fanclub.
+188|Fizzwicker Urgestein
+189|Gutenachtgeschichte
+190|Erzähle eine sehr lange Geschichte: Zuhörer in der Nähe nicken ein.
+191|Zu meiner Zeit fuhren die Züge mit Dampf und Tratsch...
+192|Hab ich dir schon von der Großen Puddingflut erzählt?
+193|Erinnert sich an die Zeit, als der Brunnen eine Pfütze war.
+194|Hat zu jeder Parkbank der Stadt eine Meinung.
+195|Hat den Bürgermeister einmal im Dame geschlagen. Erwähnt es täglich.
+196|Velvet-Superfan
+197|Sprechchor
+198|Starte einen Sprechchor: Andere Leute in der Nähe stimmen ein und folgen dir.
+199|VEL-VET! VEL-VET!
+200|Zugabe! ZUGABE!
+201|Hat ein Velvet-Vox-Tattoo. Es ist temporär. Seit drei Jahren.
+202|Kennt jeden Liedtext, auch die, die Velvet vergessen hat.
+203|Zeltet vor dem Einkaufszentrum, „nur für alle Fälle“.
+204|Avantgarde-Künstler
+205|Ausdruckstanz
+206|Führe einen Ausdruckstanz auf: Eine verwirrte Menge sammelt sich.
+207|Dieser Tanz handelt von Steuerformularen.
+208|Fühle das... Beige.
+209|Die neueste Skulptur ist ein Stuhl, der sich weigert, besessen zu werden.
+210|Malt ausschließlich in der Farbe „Dienstag“.
+211|Hat ein Bild verkauft. An Mama.
+212|Örtlicher Rabauke
+213|Glitzer-Tag
+214|Sprüht überall Glitzerfarbe hin. Die Leute beschweren sich lautstark.
+215|SPIKE WAR HIER!
+216|Das ist KUNST, okay?!
+217|Malt seinen Namen auf alles, einmal sogar auf eine Taube.
+218|Fahrkartenverkäufer
+219|Durchsage
+220|Mach eine Bahnhofsdurchsage: Leute in der Nähe bleiben stehen und hören zu.
+221|Ding-dong! Der 15:15er fällt aus. Für immer.
+222|Achtung, bitte! Keine Panik!
+223|Verkauft seit 30 Jahren Fahrkarten und ist nie Zug gefahren.
+224|Bahnhofswache
+225|HALT!
+226|Rufe HALT: Herumlungerer und Regelbrecher gehen weiter.
+227|HALT! Im Namen von Gleis 1!
+228|Nicht rennen! Nicht klettern! Kein Spaß!
+229|Hat 4.000 Strafzettel fürs Klettern geschrieben. Meistens an Tauben.
+230|Einkaufszentrum-Security
+231|Security!
+232|Belle einen Befehl: Die Leute vor dir zerstreuen sich.
+233|SECURITY! Weitergehen!
+234|Hier ist Herumlungern verboten!
+235|Bewacht die Personaltür mit seinem Leben und sein Mittagessen mit noch mehr.
+236|Juwelier
+237|Schätzen
+238|Schätze die nächste Person. Sie fühlt sich nicht geschmeichelt.
+239|Hm. Zwei Karat Charme, höchstens.
+240|Modeschmuck. Wie putzig.
+241|Schätzt einen Diamanten, indem er daran riecht. Keiner weiß, wie.
+242|Inspizient
+243|Alle auf Position!
+244|Rufe auf Position: Leute in der Nähe folgen dir auf die Bühne.
+245|AUF POSITION, LEUTE! Vorstellung in fünf!
+246|Mir nach, Publikum!
+247|Hat noch nie eine Vorstellung von vorne gesehen. Will es auch nicht.
+248|Zirkusdirektorin
+249|Hereinspaziert!
+250|Kündige eine Show an: Eine Menge versammelt sich um dich.
+251|HEREINSPAZIERT, HEREINSPAZIERT!
+252|Die größte Show von Fizzwick!
+253|Besitzt 14 Zylinder, einen für jede Laune.
+254|Türsteher
+255|Nicht auf der Liste
+256|Verschränke die Arme: Die Leute vor dir weichen zurück.
+257|Du stehst nicht auf der Liste.
+258|Moose sagt Nein.
+259|Weint heimlich bei jeder Trapeznummer.
+260|Kartenverkäuferin
+261|Rad
+262|Schlag Räder: Leute in der Nähe bleiben stehen und schauen zu.
+263|Juhuuu!
+264|Tadaa! Karten!
+265|Kam mit sechs zum Zirkus. Wartet immer noch auf ihre erste große Nummer.
+266|Nachtwächter
+267|Leuchte mit der Taschenlampe: Die Leute vor dir sind geblendet.
+268|Wer da?!
+269|Hier gibt's nichts zu sehen... glaube ich.
+270|Hat drei Einbrüche und eine Blaskapelle verschlafen.
+271|Museumskuratorin
+272|Vortrag
+273|Halte einen Vortrag über antike Löffel: Zuhörer in der Nähe schlafen ein.
+274|Nun, zur Geschichte des Teelöffels...
+275|Kapitel eins von zweiundsiebzig...
+276|Kennt die Vorgeschichte jeder Kartoffel im Museum.
+277|Empfangsdame
+278|Stempel
+279|Stemple alles ab: Leute in der Nähe erstarren und warten auf den Papierkram.
+280|ABGELEHNT! ...Moment, GENEHMIGT!
+281|Formular 27-B, in dreifacher Ausfertigung!
+282|Hat 2 Millionen Formulare gestempelt. Gelesen hat sie keins.
+283|Leibwächter
+284|Bedrohlich Aufragen
+285|Rage bedrohlich auf: Die Leute vor dir weichen zurück.
+286|Tank beobachtet dich.
+287|Macht Bankdrücken mit dem Bürgermeister. Der Bürgermeister weiß nichts davon.
+288|Was... ist DAS?
+289|Ist das ein Gummibärchen mit Beinen?
+290|Hat mir das Geleebonbon gerade zugezwinkert?
+291|Ruft den Zoo. Oder die NASA.
+292|EIN ALIEN! Darf ich es behalten?!
+293|Mama! Das Geleebonbon hat ein AUGE!
+294|Nein. Nein, nein, nein.
+295|Das sehe ich nicht.
+296|Ugh. Touristen.
+297|Ist das... klebrig?
+298|Halt! Welche Spezies bist du?!
+299|He! Du! Kleines grünes... Ding!
+300|Ich träume wohl wieder...
+301|Wow, Brick! Heute was Schönes gestemmt?
+302|Diese Arme haben ihre eigene Postleitzahl.
+303|He, Brick! Machst du mir das Glas auf?
+304|Kannst du ein AUTO heben?!
+305|Muskeln! Muskeln! Muskeln!
+306|Vorsicht mit den Regalen, Schätzchen.
+307|Immer sachte, großer Junge.
+308|B-bitte setz dich nicht auf mich.
+309|Guten Tag, Frau Wachtmeisterin!
+310|Schöner Hut, Wachtmeisterin Pepper.
+311|Ich bin nur IN MEINEM KOPF bei Rot gegangen, ehrlich.
+312|Ich war's nicht!
+313|Ich habe noch nie ein Verbrechen GESEHEN!
+314|Wurde auch Zeit.
+315|Darf ich mal pfeifen? Bitte?
+316|Wachtmeisterin.
+317|Alles ruhig hier, Ma'am.
+318|Ha! Mach das Ding mit den Schuhen!
+319|Quietscht das? Lass es quietschen!
+320|Mein Cousin hat Angst vor dir. Respekt.
+321|NOODLE!!! Schlag ein Rad!
+322|Drück die Nase! DRÜCK SIE!
+323|Ugh. Ein Clown.
+324|Bitte nicht in der Nähe der Ware jonglieren.
+325|Heute nicht, Clown.
+326|Keine faulen Tricks, Kumpel.
+327|Hier riecht es FANTASTISCH.
+328|Chef! Gibt's Kostproben?
+329|Ist das ein Soufflé, oder freust du dich nur, mich zu sehen?
+330|Krieg ich einen Keks? Zwei Kekse?
+331|Ist das glutenfrei?
+332|Hast du was für eine hungrige Wache, Chef?
+333|Dein Fressmeilen-Burger hat mir eine Woche Schluckauf beschert.
+334|He... warum schleichst du auf Zehenspitzen?
+335|Ich lass die Hände auf meinen Taschen, danke.
+336|Hab ich dich nicht auf einem Plakat gesehen?
+337|M-meine Geldbörse ist leer! Da sind nur Knöpfe drin!
+338|Security! ...Ach, vergiss es.
+339|Ich hab dich im Auge, Streifenhemd.
+340|Bist du ein Pantomime? Ein heimlicher Pantomime?
+341|Velvet! Sing das über den Mond!
+342|Ist das Velvet Vox?!
+343|Krieg ich ein Autogramm? Auf die Stirn?
+344|VELVET!!! ICH LIEBE DICH!
+345|Sing! Sing! Sing!
+346|*fällt theatralisch in Ohnmacht*
+347|Ich bevorzuge die Oper, Darling.
+348|Ma'am, ich bin ein Riesenfan. Beruflich darf ich das nicht zeigen.
+349|Velvet, deine Frisur ist ein SCHLOSS!
+350|G-G-GESPENST!
+351|AAAH! Eine durchsichtige Dame!
+352|Ich zahl meine Bibliotheksgebühren, versprochen!
+353|Cool! Kannst du durch MICH durch?
+354|...nicht schon wieder dieser Traum.
+355|K-kein Spuk im Dienst!
+356|Professor! Ihre Haare knistern.
+357|Soll die Spule so summen?
+358|Richten Sie das Ding nicht auf mich, Prof!
+359|Mach Blitze! Mach BLITZE!
+360|Bitte grillen Sie mein Handy nicht.
+361|Professor. Vorsicht mit den Kabeln.
+362|Herr Bürgermeister! Großer Fan Ihrer Schlaglöcher!
+363|Bürgermeister Bumbleton! Reparieren Sie den Brunnen!
+364|Wählt Bumbleton! ...Moment, ich hab ihn nicht gewählt.
+365|Bist du der König?
+366|Dein Hut ist größer als mein Papa!
+367|Liebling, die Parkplatzsituation.
+368|Jawohl, Sir!
+369|Hm?
+370|ALIEN!!!
+371|ES IST EIN ALIEN!
+372|DAS GELEEBONBON IST ECHT!
+373|WELTRAUMINVASOR!
+374|LAUFT! ES HAT NUR EIN AUGE!
+375|He! Was machst du da?!
+376|DIEB!
+377|Stehen bleiben!
+378|Das hab ich gesehen!
+379|Ist das Geleebonbon gerade... IN ihn REINGEKROCHEN?!
+380|Was ist gerade mit ihrem Gesicht passiert?!
+381|Ich muss mich hinlegen.
+382|Hat das noch jemand gesehen?!
+383|Hä? Wo bin ich?
+384|Warum schmecke ich Glitzer?
+385|Ich hatte den seltsamsten Traum...
+386|Wer hat mich verschoben?!
+387|Mein Kopf fühlt sich so... geräumig an.
+388|Hab ich gerade was Komisches gemacht?
+389|Ha! Bravo!
+390|Nochmal! Nochmal!
+391|Ooh!
+392|Hahaha!
+393|Zugabe!
+395|Sooo verträumt...
+396|Ich folge dir überallhin!
+397|La la laaa~
+398|AAAAH!
+399|Heute nicht, Gespenst!
+400|Ich bin zu jung, um heimgesucht zu werden!
+401|MAMIII!
+402|Feiertag!!
+403|Juhu! Heute keine Arbeit!
+404|Lang lebe der Bürgermeister!
+405|Party auf dem Platz!
+406|ZZZT! Meine Haare!
+407|Ich kann Farben schmecken!
+408|Au! Meine Plomben summen!
+409|Ich fühle mich... elektrisch.
+410|Hä? Meine Tasche fühlt sich leichter an...
+411|Hat mir gerade eine Brise die Fusseln geklaut?
+412|Schöner Tag in Fizzwick!
+413|Schon gehört? Jemand hat eine Untertasse über dem Bahnhof gesehen!
+414|Ich liebe diese Stadt. Sogar die Tauben sind höflich.
+415|Hmpf.
+416|Zu meiner Zeit hat der Brunnen noch funktioniert.
+417|Die Züge haben schon wieder Verspätung. Typisch.
+418|Hast du die Nachrichten gesehen? UFOs!
+419|Ich hab meine Tür doppelt abgeschlossen. Zweimal.
+420|Liegt's an mir, oder benehmen sich heute alle komisch?
+421|Ich kaufe nur im Glitterbox ein.
+422|Darling, hast du die Preise bei Sparkle & Co. GESEHEN?
+423|Ich verbringe den Sommer im Museumsshop.
+424|Mein Luftballon ist in den Himmel geflogen. Jetzt ist er ein Satellit.
+425|Der Zirkus hat eine KANONE!
+426|Meinst du, Aliens mögen Eis?
+427|Velvet Vox tritt im Einkaufszentrum auf! Vielleicht!
+428|Ich hab alle Alben von Velvet. Auf Kassette.
+429|Weitergehen.
+430|Hier gibt's nichts zu sehen.
+431|Ich bin im Dienst.
+432|Zzz... noch fünf Minuten...
+433|Netter Versuch. Ich arbeite.
+434|Pfeifen Sie, so viel Sie wollen, Wachtmeisterin.
+435|WAS— Ich bin wach! Ich bin wach!
+436|Ich komme ja freiwillig mit!
+437|Jawohl, Wachtmeisterin!
+438|Schöne Stimme. Ich rühr mich trotzdem nicht.
+439|Summt sie...? Ganz leise?
+440|Ooh, wo gehen wir hin?
+441|Wartet auf mich!
+442|Alle gehen, also gehe ich auch!
+443|Keine Chance.
+444|Nein. Heute nicht.
+445|Schon gut, schon gut! Ich geh ja!
+446|Ist das für MICH?! *mampf*
+447|NEIN! Ich kündige! ICH KÜNDIGE!
+448|Ein Feiertag? Da sag ich nicht Nein!
+449|Ugh... ich hab einen Ohrwurm. Ich muss mich setzen.
+450|Okay, okay! Ich geh ja!
+451|Ooh! Wartet auf mich!
+452|Na gut!
+453|Na hallo, kleiner Kerl.
+454|Hast du dich... verlaufen?
+455|Was für ein seltsames Geleebonbon.
+456|Beißt das?
+457|HE! Komm sofort zurück!
+458|HALTET DEN DIEB! HALTET DEN DIEB!
+459|Oh, hallo, Nachbar!
+460|Schönes Wetter, nicht wahr?
+461|Kennen wir uns?
+462|Du wirkst heute so... anders.
+463|Tut mir leid. An mir kommt keiner vorbei.
+464|Was für eine Show!
+465|Hmpf. Glitschiger kleiner...
+466|Hüpf-Sprint
+467|Muskeln
+468|Pfeifen
+469|Weiter jonglieren
+470|Showtime!
+471|Weiter tanzen
+472|Stimmungstanz!
+473|Kosten
+474|Mopsen
+475|Singen
+476|Phasen…
+477|Proklamieren!
+478|Fahrkarten, bitte!
+479|Brautstrauß werfen
+480|Polonaise! (Stopp)
+481|Polonaise starten
+482|Schnüffeln und bellen
+483|Schlauch
+484|ACTION!
+485|Rote Karte
+486|Achtung, liebe Kunden!
+487|Quieken
+488|Fähigkeit
+489|GERONIMOOO!
+490|Seht euch DAS an!
+491|Halt mal meinen Helm!
+492|Hier ist kein Platz!
+493|Bip bup…
+494|Muskelspiel…
+495|Tanzt der... etwa?
+496|Cooler Roboter!
+497|Macht der auch Steuern?
+498|Wow!
+499|Mach den anderen Arm!
+500|Ist das erlaubt?
+501|ROTE KARTE!
+502|PFIIIIIFF!
+503|Was?! Ich hab ihn nicht berührt!
+504|Schiri, bist du BLIND?
+505|Schon gut, schon gut...
+506|Weiterspielen! ...Niemand?
+507|Weitergehen! ...Niemand? Okay.
+508|KIKERIKI-STIMMUNG!
+509|Macht mal LÄRM!
+510|Wer hat Kampfgeist?!
+511|Tadaaa!
+512|Seht her! Noodle!
+513|TRÖT TRÖT!
+514|Hier, probier mal!
+515|Mmm! Ist das Zimt?
+516|Köstlich!
+517|Mehr, bitte!
+518|Schmeckt nach Dienstag!
+519|Braucht mehr Butter.
+520|Hier gibt's nichts, was sich zu mopsen lohnt...
+521|Bzzzt!
+522|Hört, hört!
+523|Fahrkarte! Sofort!
+524|Ohne Fahrkarte keine Fahrt!
+525|F-Fahrkarte? Äh...
+526|Die war eben noch hier!
+527|Ich hab eine Monatskarte!
+528|Niemand zum Kontrollieren. Tragisch.
+529|Fang!
+530|Wer ist der Nächste?!
+531|Fangt, alle!
+532|Alle Singles, hierher!
+533|MEINS!
+534|Aus dem Weg!
+535|Der Brautstrauß!
+536|Okay, okay, Pause!
+537|POLONAISE! Alle mitmachen!
+538|Ba-da-da-da-da-HEY!
+539|Folgt Onkel Tano!
+540|Hopp! Folgt Bruno!
+541|Braves Kätzchen. HOPP!
+542|Bei Fuß!
+543|Hopp! ...Keine Tiere in der Nähe.
+544|ROOAAAR!
+545|Blitz!
+546|Meine Augen!
+547|Mach das aus!
+548|Wer ist da?!
+549|Wuff! Schnüffel schnüffel…
+550|Braver Junge!
+551|Wer ist ein lauter Hund?
+552|Pscht, pscht!
+553|Psssssht!
+554|Meine HAARE!
+555|Das ist eiskalt!
+556|He! Ich bin keine Petunie!
+557|Und... ACTION!
+558|Auf Position! ACTION!
+559|Kamera läuft... ACTION!
+560|*dramatische Pose*
+561|*hält ganz still*
+562|Ist das meine gute Seite?
+563|Gratisproben an meiner Kasse!
+564|Zwei zum Preis von einem, Kasse 3!
+565|WÄÄÄÄÄÄH!
+566|Na, na!
+567|Wem gehört dieses Kind?!
+568|Schhh, ist ja gut!
+569|Wiiek!
+570|Wiiek wiiek!
+571|Quiek!
+572|Ba-da-da-da-HEY!
+573|TÄGLICHES CHAOS
+574|GOLD!
+575|Bring die Leute zum Rennen: Brüllen, Buhs, Bellen, Wasserstrahlen...
+576|Besetze Onkel Tano (Polonaise!) und forme die längste Tanzschlange der Stadt.
+577|Lock Publikum an mit Shows, Liedern, Tänzen und Durchsagen.
+578|Wirf Kisten, Koffer und Fässer mit einem starken Wirt.
+579|Besetze so viele verschiedene Leute wie möglich.
+581|Passant
+582|Blorp?! Meine Untertasse! Wo sind meine Teile hin?
+583|Blorp! Ein weiteres Teil ist in der Nähe, ich spüre es.
+584|Biep blup. Teil entdeckt!
+585|Ooh. Hier sieht's lustig aus.
+586|Geheimer Stern!
+587|Du hast den versteckten Stern dieses Levels gefunden
+588|Glänzend! Blorp!
+589|Untertassenteil geborgen!
+590|Blorp blorp! Hab's!
+591|Huch! Husch, Käfer!
+592|Heute nicht, Geleebonbon!
+593|Ich seh dich!
+594|Finger weg, Kleiner!
+595|ERWISCHT! Raus mit dir!
+596|<br><small>Der Stern „kein Alarm“ ist für diesen Durchgang verloren.</small>
+597|Auf Erlass des Bürgermeisters: FEIERTAG!
+599|Wirf es!
+600|Abstellen
+601|Aufhören zu singen
+602|He! Finger weg von meinen Taschen!
+603|Sie haben dich kommen sehen. Lenk sie erst ab oder schleich dich von hinten an.
+604|Mopsen…
+605|Ziel
+606|Das ist ein Job für Glim: Tippe auf die Q-Taste, um auszusteigen.
+607|Das ist ein Job für Glim: Drücke Q, um auszusteigen.
+611|Wirt
+612|die F-Taste
+613|Jemand starrt dich an! Leute werden bei einem kleinen Alien misstrauisch (achte auf die <b>Augen-Anzeige</b>). Wenn eine Wache dich erwischt, geht's zurück zum letzten Checkpoint.
+614|Hängst du fest? Tippe auf das <b>Ziel-Feld</b> für einen Tipp.
+615|Hängst du fest? Drücke <b>H</b> (oder klicke auf das Ziel-Feld) für einen Tipp.
+616|Au. Heu. Überall.
+617|Blorp... falsches Ziel.
+618|Besetze deinen ersten Wirt.
+619|Springe 10 Mal direkt von einem Wirt in einen anderen.
+620|Hol alle drei Sterne in einem Level.
+621|Repariere die Untertasse und beende die Geschichte.
+622|Hol jeden Stern in jedem Level.
+623|Finde alle alternativen Lösungen.
+624|Besetze jede Art von Wirt in Fizzwick.
+625|Besetze den Löwen, den Hund, die Taube und das Meerschweinchen.
+626|Besitze 10 Kostüme.
+627|Finde alle versteckten Postkarten.
+628|Hol Gold in einer Chaos-Herausforderung.
+629|Schaffe die tägliche Chaos-Herausforderung 3 Tage in Folge.
+630|Lass dich erwischen und aus einem Wirt werfen.
+631|Bring fünf Leute gleichzeitig zum Schreien.
+632|Verpasse einem unschuldigen Passanten einen Stromschlag.
+633|Erschrecke als Gespenst zehn Leute.
+634|Lock sechs Zuschauer zu einer einzigen Show.
+635|Bestiehl fünf Leute.
+636|Wirf zehn schwere Dinge.
+637|Führe eine Polonaise mit 8 Tänzern an.
+638|Erschrecke 5 Leute mit einem einzigen Brüllen.
+639|Bring die Glocke am Hau-den-Lukas zum Klingeln.
+640|Schloss knacken…
+641|Drücke F zum Phasen, dann schwebe hindurch
+642|Geistergitter · nur ein Gespenst kommt durch
+643|Glasvitrine · nur ein Gespenst könnte hineingreifen
+644|Lüftungsschacht · Glim passt durch!
+645|Lüftungsschacht · nur der kleine Glim passt durch (steig mit Q aus)
+646|Stromstoß…
+647|Rissige Wand durchbrechen
+648|Rissige Wand · jemand sehr Starkes könnte sie durchbrechen
+649|HNNNG…
+650|Kanonenzünder einbauen
+651|Kanone: kein Zünder
+652|Kein Zünder, kein BUMM. Die Zirkusdirektorin hat Ersatz in ihrem Wohnwagen.
+653|Stemmen…
+654|ZZZAP! Das Lasergitter hat dich rausgeworfen. Jemand muss es erst abschalten.
+655|Den Hammer schwingen
+656|Kraftprobe · braucht ordentlich Muskeln
+657|Ausholen…
+658|Hau-den-Lukas-Champion!
+659|Starte die Untertasse!
+660|Der Untertasse fehlen Teile. Jedes Level versteckt eins.
+661|Wo du abgestürzt bist
+662|Shoppen bis zum Hüpfen
+663|Hereinspaziert
+664|Bitte nicht in den Ausstellungsstücken spuken
+665|Bürokratie seit 1802
+666|Das Herz von Fizzwick
+667|Öffnet die Drehkreuze am Bahnhof und die Stadttore.
+669|Sieben Patties. Statisch fragwürdig.
+670|So fluffig, dass es leicht schwebt.
+671|Eine rosa Wolke am Stiel.
+673|Lässt die Zirkuskanone BUMM machen.
+674|Formular 27-B: Erlaubnis, nach oben zu gehen.
+675|Quietscht. Keiner weiß, wem sie gehört.
+676|Enthält drei Knöpfe und einen Gutschein.
+677|Bahnhof Puffington
+678|Glims Untertasse ist in den Bahnhof gekracht und ein Teil ist auf die Straße gesprungen. Komm an der Fahrkartensperre vorbei!
+679|BAHNHOF PUFFINGTON
+680|Seit 1888
+681|Drehkreuze öffnen
+682|gesperrt · nur der Kontrolleur öffnet sie
+683|Drehkreuze
+684|FAHRKARTEN BITTE
+685|Kontrolleur im Dienst
+686|AUSGANG → HALLE
+687|GLEIS 1
+688|VORSICHT, LÜCKE
+689|BESUCHT DEN ZIRKUS!
+690|Menschliche Kanonenkugel jeden Abend
+691|VERLOREN: EINE UNTERTASSE
+692|Falls gefunden, nicht anfassen
+693|FIZZWICK EXPRESS
+694|NICHT ANFASSEN (Ermittlungen laufen)
+695|Blick vom Bahnsteig
+696|„Mit einem Rums angekommen. Hier tragen alle viel zu viel Gepäck. — Glim“
+697|Die Stärkste Wand
+698|„Liebe Mama, heute hat ein Gepäckträger eine Wand durchschlagen, um mich zu finden. Fizzwick ist herrlich. — Glim“
+699|NUR FÜR PERSONAL
+700|nur für Personal · öffnet sich von innen am Schalter
+701|Personaltür
+702|Glücksfahrkarte
+703|„Unter dem Schalter eine Fahrkarte nach überallhin gefunden. Nur Hinfahrt, natürlich. — Glim“
+704|UNTERTASSE GESICHTET?!
+705|Extrablatt der Gazette
+706|Fundbüro aufschließen
+707|verschlossen · der Kontrolleur hat den Schlüssel
+708|Fundbüro-Käfig
+709|FUNDBÜRO
+710|EINKAUFSZENTRUM 15:15  ·  ZIRKUS 15:40
+711|ALLE ZÜGE VERSPÄTET: UNTERTASSE
+712|BUS 7 · STADTMITTE
+713|Alle 15 Minuten (ungefähr)
+714|Gertie bewacht ihren Zeitungskiosk. Nur eine Polizistin könnte sie in die Pause schicken
+715|Klettern auf dem Kiosk verboten. Bahnhofsordnung.
+716|Ich hab schon lustigere Fahrpläne gesehen.
+717|Besetze Brick, den Gepäckträger
+718|Geh zum großen Gepäckträger im gestreiften Shirt und drücke E.
+719|Besetzen klappt bei jedem mit Namensschild. Brick steht direkt südlich der Untertasse.
+720|Stell dich direkt neben Brick und drücke E (oder tippe auf E am Handy).
+721|Räume den Koffer aus dem Ausgang
+722|Brick kann Schweres heben: Drücke F neben dem lila Koffer.
+723|Trag ihn aus dem Durchgang und drücke erneut F, um ihn abzustellen.
+724|Rennen + F wirft ihn. Jede Stelle weg von der Tür ist okay.
+725|Komm an der Fahrkartensperre vorbei
+726|Zwei Wege raus: Der Kontrolleur kann die Drehkreuze öffnen... oder etwas sehr Kleines könnte sich durch den Fahrkartenschalter quetschen.
+727|Kontrolleur Ugo ist misstrauisch: Er wirft Glim raus, wenn er dich kommen sieht. Schleich dich von HINTEN an. Oder steig aus (Q) und finde den Schacht am Schalter.
+728|Als Ugo drückst du F an den Drehkreuzen. Als Glim krabbelst du durch den Schacht am Schalter und drückst von innen E an der Personaltür.
+729|Hol das Untertassenteil vom Brunnen
+730|Es funkelt oben auf dem Brunnen draußen.
+731|Spring auf den Brunnenrand, dann spring nochmal, um die Fontäne zu erreichen.
+732|Glim und Brick schaffen es beide mit Anlauf.
+733|Jemand hier hat den Schlüssel zu jedem Tor…
+734|Manche Wege sind nur für die ganz Kleinen…
+735|Auf dem Dach des Kiosks liegt etwas Glänzendes. Gertie lässt niemanden ran... außer das Gesetz will es so.
+736|Die Drehkreuze schwingen auf!
+737|Personaltür offen. Niemand hat was gesehen.
+738|Gertie macht ihre erste Pause seit 1997.
+739|Meine erste Pause seit 1997. Herrlich.
+740|Klettern auf dem Kiosk verboten. Bahnhofsordnung. Nur eine Polizistin könnte mir den Nachmittag freigeben.
+741|Zieh auf der <b>linken Seite</b> zum Laufen, auf der <b>rechten Seite</b> zum Umsehen. Tippe auf <b>Springen</b> zum Hüpfen.
+742|Bewege dich mit <b>WASD</b>. Klicke ins Spiel und bewege die Maus zum Umsehen. <b>Shift</b> zum Rennen, <b>Leertaste</b> zum Springen.
+743|Tippe auf <b>E</b>, um in diese Person zu springen!
+744|Drücke <b>E</b>, um in diese Person zu springen!
+745|Rennen + F wirft ihn.
+746|die Q-Taste
+747|Schlüsselfiguren wie <b>Ugo</b> bemerken Glim, wenn du von vorne kommst. Nähere dich von <b>hinten</b> oder lenk sie erst ab.
+748|Die Hochzeit Fiore
+749|Die Hochzeitsplanerin hielt Glims leuchtendes Teil für einen riesigen Ringstein und hat es im Pavillon eingeschlossen. An Frau Prim kommt keiner vorbei... normalerweise.
+750|HOCHZEIT FIORE
+751|Rosa & Marco
+752|Etwas Geliehenes
+753|„Hab genau vier Sekunden lang einen Schleier getragen. Alle haben geweint. — Glim“
+754|RINGKÄSTCHEN · NICHT ANFASSEN
+755|Die Torte probieren
+756|Ein verdächtiger Klumpen in der Torte... nur ein Koch würde sie vor dem Toast anschneiden
+757|Hm! Knusprig. Ist das... ein Stern?
+758|DIE FIZZWICK FIVE
+759|Backstage-Pass
+760|„Die Band kennt nur ein Lied. Sie haben es elfmal gespielt. — Glim“
+761|Das Brautzelt betreten
+762|NUR FÜR DIE BRAUT · Gucken streng verboten
+763|Brautzelt
+764|NUR FÜR DIE BRAUT
+765|Ententeich
+766|„Die Enten haben nicht zugesagt, sind aber trotzdem gekommen. Respekt. — Glim“
+767|Frau Prim bewacht das Ringkästchen. Nur ein Hochzeitsbrauch könnte sie weglocken
+768|Keinen Schritt näher an das Ringkästchen.
+769|Ich habe einen ZEITPLAN.
+770|Süß. Steht nicht in meinem Zeitplan.
+771|Komm an Frau Prim, der Hochzeitsplanerin, vorbei
+772|Frau Prim weicht für niemanden... außer für einen Hochzeitsbrauch. Wer könnte einen starten?
+773|Braut Rosa kann ihren Strauß werfen (F). Onkel Tano kann eine Polonaise starten (F). Beides würde Prim mitreißen. Rosa bemerkt Glim, wenn du von vorne kommst!
+774|Besetze Rosa von hinten (sie steht am Bogen) und drücke F, während du Prim ansiehst. Oder weck Onkel Tano, indem du ihn am Buffet besetzt, und drücke F neben Prim.
+775|Hol das Teil aus dem Ringkästchen
+776|Der Weg zum Pavillon ist frei!
+777|Geh durch die Lücke in der Hecke bis zum roten Ringkästchen.
+778|Berühre das funkelnde Teil auf dem Sockel.
+779|Der Brauch sagt, jemand muss ihn fangen...
+780|Ein schläfriger Verwandter hat noch ein paar Tanzschritte drauf...
+781|In der Hochzeitstorte versteckt sich etwas Knuspriges. Nur ein Koch würde sie früher anschneiden.
+782|Frau Prim verlässt ihren Posten!
+783|Du kannst <b>direkt von einem Körper in den nächsten</b> springen: Geh zu jemandem hin und drücke <b>E</b>.
+784|Der Zirkus von Fizzwick
+785|Ein Untertassenteil ist auf der Trapezplattform gelandet. Bühnenarbeiter Moose bewacht die einzige Leiter: „Kein Klettern ohne Zirkusnummer!“
+786|MANEGE FREI FÜR DIE MEGASHOW
+787|Hereinspaziert!
+788|DIE GROSSE TRAPEZSHOW
+789|Heute Abend! (falls wir das Trapez finden)
+790|Der Beste Platz im Haus
+791|„Oberste Reihe, Mitte. Das Popcorn hier besteht zu 40 % aus Fußboden. — Glim“
+792|Die Strickleiter hochklettern
+793|Moose lässt niemanden an die Leiter
+794|Heu-te Hier
+795|„Im Heu gelandet. Riecht wie ein Löwenkissen. — Glim“
+796|den Heuhaufen
+797|das Sicherheitsnetz
+798|die Lichttraverse
+799|MENSCHLICHE KANONENKUGEL
+800|Käfig öffnen
+801|verschlossen · nur der Dompteur hat den Schlüssel
+802|Löwenkäfig
+803|BIG TIBBLES · NICHT FÜTTERN
+804|Der Löwe Schläft
+805|„Big Tibbles schnarcht in B. — Glim“
+806|Wohnwagen aufschließen
+807|verschlossen · der Dompteur hat den Ersatzschlüssel
+808|Wohnwagen der Zirkusdirektorin
+809|ZIRKUSDIREKTORIN · PRIVAT
+810|Moose bewacht die Leiter. „Kein Klettern ohne eine richtige Zirkusnummer!“
+811|Leiter gesperrt. Gewerkschaftsregeln.
+812|Du bist nicht mein Chef.
+813|Ich tanze nicht im Dienst.
+814|Lock Moose von der Trapezleiter weg
+815|Moose will eine richtige Zirkusnummer... oder einen Grund zum Wegrennen.
+816|Clown Noodle kann eine Show abziehen (F). Oder Dompteur Bruno könnte Big Tibbles aus dem Käfig lassen, und das BRÜLLEN eines Löwen erschreckt jeden.
+817|Besetze Noodle und drücke F direkt neben Moose. Oder besetze Bruno, öffne den Löwenkäfig (F), spring in den Löwen (E) und BRÜLLE (F) Moose an.
+818|Die Leiter ist frei!
+819|Geh zum Fuß des Trapezmasts und drücke E.
+820|Jeder kann hochklettern, sogar Glim.
+821|Hol das Teil auf der Plattform
+822|Es liegt direkt da auf der Plattform!
+823|Lauf in das funkelnde Teil.
+824|Lauf hinein!
+825|Moose liebt einen guten Slapstick-Sturz...
+826|Jemand Verschlafenes in einem Käfig hat eine gewaltige Stimme...
+827|Oben an der Lichttraverse glitzert etwas. Nur eine Kanonenkugel käme da hin, und die Kanone ist sehr schwer zu drehen.
+828|Moose verlässt die Leiter!
+829|Der Käfig schwingt auf. Big Tibbles gähnt.
+830|Museum Fizzwick · nach Feierabend
+831|Das Museum hat Glims Teil als „Meteorit“ ausgestellt. Es ist Nacht: Die Laser sind an und Wachmann Waldo ist auf Streife. Lass dich nicht erwischen!
+832|WELTRAUMHALLE →
+833|DINOSAURIER & ÄGYPTEN
+834|PERSONALTRAKT
+835|LASERGITTER AKTIV
+836|METEORIT (WAHRSCHEINLICH)
+837|Wärst Du Doch Hier
+838|„Ein Modell meines Heimatplaneten gefunden. Die Farbe stimmt nicht. — Glim“
+839|T. REX (GRÖSSTENTEILS)
+840|DIE GARDEROBE DES PHARAOS
+841|Große Knochen
+842|„Dem T. rex fehlt ein Zeh. Hab nachgesehen. Zweimal. — Glim“
+843|Sicherheitsraum aufschließen
+844|SICHERHEIT · der Nachtwächter hat die Schlüssel
+845|Sicherheitsraum
+846|Laserschalter
+847|MUSEUMSSHOP
+848|Andenken
+849|„Nichts gekauft. An einer Schneekugel geleckt. — Glim“
+850|KURATORIN · fest verschlossen. Ein Profi könnte es knacken
+851|Büro der Kuratorin
+852|MUSEUM FIZZWICK
+853|Nachts geschlossen
+854|Wachmann Waldo patrouilliert in der Eingangshalle. Bleib aus seinem Taschenlampenkegel!
+855|Schalte das Lasergitter ab
+856|Der Laserschalter ist im Sicherheitsraum im Personaltrakt (Osten). Weich der Streife von Wachmann Waldo aus!
+857|Nachtwächter Otto hat die Sicherheitsschlüssel. Lady Mopewell, das Gespenst im Westflügel, könnte durch das Gitter hinten im Raum schlüpfen.
+858|Besetze Otto und drücke F an der Sicherheitstür, oder besetze das Gespenst, drücke F zum Phasen und schwebe durch das hintere Gitter. Dann zieh den Hebel (E).
+859|Hol den „Meteoriten“ in der Weltraumhalle
+860|Die Laser sind aus: Der Nordgang ist offen.
+861|Geh über den roten Teppich zur Weltraumhalle.
+862|Das Teil schwebt über dem mittleren Sockel.
+863|Jemand Verschlafenes trägt jeden Schlüssel im Gebäude...
+864|Für manche Bewohner bedeuten Wände nichts...
+865|Die Kuratorin bewahrt etwas Glänzendes in einem verschlossenen Büro neben der Eingangshalle auf. Ein Profi käme hinein.
+866|Das Lasergitter fährt herunter.
+867|Wachen, die Glim entdecken, schlagen Alarm und schicken dich zum letzten Checkpoint zurück. <b>Schleich hinter Waldo vorbei</b> oder versteck dich in einem Wirt!
+868|Fizzwicker Gärten
+869|Das Teil ist ins Nest ganz oben in der Alten Eiche gekracht. Da oben sind nur Vögel... und Wärterin Hazel bewacht die Blumenbeete wie ein Habicht.
+870|FIZZWICKER GÄRTEN
+871|Bitte die Eiche nicht füttern
+872|DIE ALTE EICHE · 400 JAHRE
+873|ZAUBERBOHNE · NICHT GIESSEN
+874|Den Zaubersetzling gießen
+875|Ein Zauberbohnen-Setzling. Er sieht sehr, sehr durstig aus
+876|„RUNTER VON MEINEN BEETEN!“ Wärterin Hazel lässt dich nicht ran
+877|Die Bohnenranke hochklettern
+878|Zu hoch zum Klettern. Wenn hier nur etwas wachsen würde...
+879|„Die Enten hier verurteilen dich. Leise. Ständig. — Glim“
+880|Hier graben!
+881|Ein verdächtiger Erdhügel. Jemand hat etwas vergraben.
+882|HUNDEWIESE
+883|Nur Brave Jungs
+884|„Jeder Hund hier ist ein braver Junge. Hab's überprüft. — Glim“
+885|Irr-sinnig
+886|„Hab mich hier 20 Minuten verlaufen. Es hat 9 Wände. — Glim“
+887|Alte Eiche
+888|„400 Jahre alt und hat IMMER NOCH mehr Blätter als mein Onkel Haare. — Glim“
+889|Wärterin Hazel bewacht das Blumenbeet. „Kein Blütenblatt fehl am Platz!“
+890|BEETE NICHT BETRETEN!
+891|Ich bin nur der Eiche Rechenschaft schuldig.
+892|Sehr nett. Und jetzt husch.
+893|Ich gehe nirgendwohin.
+894|Finde einen Weg auf die Alte Eiche
+895|Da oben wohnen Vögel. Und eine Gärtnerin könnte etwas wachsen lassen...
+896|Gregory die Taube kann flattern (F in der Luft). Oder Gärtnerin Fern könnte den Zaubersetzling gießen, sobald Wärterin Hazel aus dem Weg ist.
+897|Besetze Gregory und flattere von Ast zu Ast. Oder besetze Fern, spritz Wärterin Hazel nass (F) und gieß dann den Setzling (F).
+898|Hol das Teil aus dem Nest
+899|Hoch, hoch, hoch!
+900|Spring von Ast zu Ast oder kletter die Bohnenranke hoch (E).
+901|Das Nest ist oben auf dem Stamm.
+902|Jemand mit Federn kennt den Weg nach oben...
+903|Ein durstiger Setzling träumt vom Himmel...
+904|Wärterin Hazel hat ihre Glücksdose in der Nähe des Musikpavillons vergraben. Eine gute Nase könnte sie finden.
+905|Hazel rennt los, um ihren Hut zu trocknen!
+906|Eine Bohnenranke schießt die Alte Eiche hinauf!
+907|Biscotto hat eine rostige Dose ausgegraben!
+908|Fizzwick Filmstudios
+909|Diva Starla Sparkle dreht „Königin Zorga“, und ihr magischer Requisitenkristall ist Glims Untertassenteil. Sie lässt ihn NICHT los. Zeit für etwas Filmmagie.
+910|FIZZWICK FILMSTUDIOS
+911|Wo Träume umgeschrieben werden
+912|STUDIO 1
+913|AUF SENDUNG
+914|Crew-Ausweis durchziehen
+915|NUR CREW · Ausweis erforderlich
+916|Studiotür
+917|CUT! Fünf Minuten Pause, alle!
+918|Das Megafon der Regisseurin. Nur die Regisseurin darf „CUT!“ rufen
+919|CUT! Mittagspause! FÜNF MINUTEN!
+920|NUR STUNTCREW
+921|Mach den großen Burg-Stunt!
+922|Der Stuntturm. Nur ein Profi-Stuntdouble würde da hochklettern
+923|GERONIMOOO— oh nein.
+924|Filmmagie
+925|„Die Burg ist aus Sperrholz. Der Drache ist eine Socke. Ich bin am Boden zerstört. — Glim“
+926|WILDER WESTEN (HINTEN)
+927|★ STARLA ★
+928|Catering
+929|„Gratis-Sandwiches! Keiner hat gefragt, wer ich bin. Showbiz! — Glim“
+930|MUSICALNUMMER · TAKE 47
+931|Sing die große Musicalnummer!
+932|Ein leerer Scheinwerferkegel. Diese Nummer braucht eine ECHTE Sängerin
+933|Danke! Ich bin die ganze Woche hier!
+934|Take 47
+935|„Sie drehen dieses Lied seit Dienstag. — Glim“
+936|Starla umklammert den „Kristall von Zorga“. „Niemand fasst meinen Kristall an, Darling!“
+937|Darling, NEIN.
+938|Ich spiele nur für die Kamera.
+939|Ich FOLGE nicht. Mir wird GEFOLGT.
+940|Ich habe schon gruseligere Kritiken gelesen.
+941|Komm ins Studio
+942|Die Studiotür ist nur für die Crew.
+943|Regisseurin Vera und Stuntman Dash haben beide Crew-Ausweise.
+944|Besetze Vera oder Dash und drücke F an der Studiotür.
+945|Bring Starla dazu, den Kristall loszulassen
+946|Starla hört nur auf, wenn die Regisseurin es sagt... oder wenn eine Katastrophe passiert.
+947|Am Stuhl der Regisseurin hängt ein Megafon. Der Stuntturm zeigt direkt auf die Burgkulisse.
+948|Als Vera drückst du F am Megafon neben ihrem Stuhl. Als Dash drückst du F am Stuntturm.
+949|Hol den Kristall vom Requisitentisch
+950|Starla hat ihn auf dem Requisitentisch liegen lassen.
+951|Es ist das leuchtende Ding auf dem Tisch neben der Bühne.
+952|Nur eine Person am Set darf „Cut“ sagen...
+953|Die Burg sieht furchtbar wackelig aus...
+954|Die Musicalnummer hinten wartet seit 47 Takes auf eine echte Stimme.
+955|Ruhe am Set!
+956|MEINE BURG! Ich brauche meinen Wohnwagen. SOFORT!
+957|Endlich! Bringt mir jemand einen Smoothie!
+958|Starla lässt den Kristall auf den Requisitentisch fallen!
+959|Fizzwick-Stadion · Pokalfinale
+960|Das Teil ist auf dem Anstoßpunkt des Pokalfinales gelandet, und alle halten es für den Spielball. Ordner Tank lässt niemanden in den Spielertunnel.
+961|SPIELERTUNNEL
+962|FIZZWICK FC 0 – 0 SHELLBY UTD
+963|POKALFINALE · ANSTOSS VERSCHOBEN
+964|FIZZWICK-STADION
+965|HEUTE POKALFINALE
+966|HOTDOGS
+967|MANNSCHAFTSBUS
+968|Auswärtsfahrt
+969|„Der Mannschaftsbus riecht nach Socken und Hoffnung. — Glim“
+970|Stadionessen
+971|„Der Hotdog hat mehr gekostet als meine Untertasse. — Glim“
+972|Billige Plätze
+973|„Von hier oben sehen die Spieler aus wie Ameisen. Schnelle, wütende Ameisen. — Glim“
+974|Zum Anstoß pfeifen
+975|Der offizielle Anpfiffpunkt. Nur für Schiedsrichter!
+976|Starte eine La-Ola-Welle!
+977|Das Maskottchen-Podest. Nur ein Maskottchen kann die Menge anheizen
+978|Die Menge wartet auf den Anpfiff...
+979|Tank bewacht den Spielertunnel. „Nur Spieler und Offizielle. Du bist keins von beidem.“
+980|Nö.
+981|Süße Pfeife.
+982|Ich tanze nicht.
+983|Hab bei Auswärtsspielen Schlimmeres gesehen.
+984|Komm an Tank vorbei in den Spielertunnel
+985|Tank nimmt Befehle von Offiziellen an... aber er liebt auch einen guten Tanz.
+986|Schiri Whistlewood kann eine Rote Karte zeigen (F). Maskottchen Rocco kann den Stimmungstanz tanzen (F).
+987|Besetze den Schiri und drücke F vor Tank. Oder besetze Rocco und tanze neben Tank.
+988|Hol den „Spielball“ vom Anstoßpunkt
+989|Durch den Tunnel und raus aufs Spielfeld!
+990|Das Teil liegt auf dem Anstoßpunkt.
+991|Lauf zur Mitte des Spielfelds.
+992|Selbst der härteste Ordner widersteht keinem gefiederten Tanz...
+993|Regeln sind Regeln. Jemand hat eine Rote Karte dabei...
+994|Die Menge langweilt sich. Pfeif zum Anstoß und gib ihr dann einen Grund für die Welle.
+995|Tank verlässt den Tunnel!
+996|ANSTOSS! Die Menge tobt!
+997|Das ganze Stadion macht die Welle!
+998|Fizzwick SuperMart
+999|Filialleiter Facet hat das Teil gefunden und „als Fundsache“ in seinem Büro eingeschlossen. Er verlässt die NUR-FÜR-PERSONAL-Tür niemals, nie.
+1000|Geöffnet 24/7 · Meistens
+1001|FUNDSACHEN · NICHT ANFASSEN
+1002|Mitarbeiter des Monats
+1003|„Herr Facet. Jeden Monat. Seit 1998. — Glim“
+1004|KÜHLRAUM
+1005|GANG 5
+1006|Gang 5
+1007|„In Gang 5 wird seit 2009 aufgewischt. — Glim“
+1008|DURCHSAGE: „Herr Facet zu Kasse EINS!“
+1009|Das Ladenmikrofon. Nur Kassiererinnen dürfen es benutzen
+1010|Herr Facet zu Kasse eins. DRINGENDE Preisabfrage!
+1011|BÄLLEBAD · NUR FÜR KINDER
+1012|Spring ins Bällebad!
+1013|BÄLLEBAD · NUR FÜR KINDER (streng kontrolliert)
+1014|JUHUUU! ...ooh, glänzend!
+1015|Bällebad
+1016|„Gefunden: 3 Socken, ein Handy und eine sehr alte Pommes. — Glim“
+1017|Herr Facet bewacht die NUR-FÜR-PERSONAL-Tür. „Fundsachen sind MEINE Abteilung.“
+1018|Nur für Personal. Du bist kein Personal.
+1019|Ich mache keine Beförderungen.
+1020|ICH bin der Filialleiter.
+1021|Ich habe den Black Friday überlebt.
+1022|Lock Herrn Facet von der NUR-FÜR-PERSONAL-Tür weg
+1023|Ein Filialleiter reagiert immer auf Durchsagen... und rennt immer zu einem schreienden Kind.
+1024|Kassiererin Clara kann das Mikrofon an Kasse 1 benutzen. Göre Pip kann einen Wutanfall bekommen (F).
+1025|Besetze Clara und drücke F am Mikrofon an Kasse 1. Oder besetze Pip und schrei in der Nähe von Herrn Facet.
+1026|Hol das Teil aus dem Büro
+1027|Die NUR-FÜR-PERSONAL-Tür ist frei!
+1028|Das Teil liegt auf dem Schreibtisch des Filialleiters im Büro.
+1029|Geh durch die NUR-FÜR-PERSONAL-Tür zum Schreibtisch.
+1030|Der Filialleiter reagiert immer auf die Ladendurchsage...
+1031|Niemand kann ein schreiendes Kind ignorieren...
+1032|Im Bällebad ist etwas Glänzendes vergraben. Aber nur für Kinder.
+1033|Herr Facet verlässt die NUR-FÜR-PERSONAL-Tür!
+1034|Pip hat etwas im Bällebad gefunden!
+1035|Quark-Laboratorien
+1036|Prof. Volta hat das Teil „für die Wissenschaft“ in der Sicherheitskammer versiegelt. Die Kammer öffnet sich nur mit voller Leistung, und das Labor ist im Energiesparmodus.
+1037|QUARK-LABORATORIEN
+1038|Sicherheit kommt an dritter Stelle!
+1039|ENERGIELEVEL
+1040|VERSIEGELT · braucht VOLLE LEISTUNG
+1041|Sicherheitskammer
+1042|SICHERHEITSKAMMER · NICHT ÖFFNEN (FÜR DIE WISSENSCHAFT)
+1043|NOTSTROMAGGREGAT A
+1044|NOTSTROMAGGREGAT B
+1045|Generator unter Strom setzen
+1046|Ein leeres Notstromaggregat. Es braucht Starthilfe... eine kräftige elektrische
+1047|GENERATORRAUM
+1048|PANCAKES GEHEGE
+1049|LAUFRADRAUM
+1050|Lauf im Rad!
+1051|Ein riesiges Laufrad am Stromnetz. Gebaut für etwas Kleines und Energiegeladenes
+1052|Hamsterkraft
+1053|„Das ganze Labor läuft mit einem Meerschweinchen. Respekt. — Glim“
+1054|RELAIS · NUR SCHWERE LAST
+1055|ROBOTIK-BEREICH
+1056|TELEPORTER (PROTOTYP)
+1057|Teleporter unter Strom setzen
+1058|Ein experimenteller Teleporter. Nur sein Erfinder weiß, wie man ihn startet
+1059|Der Teleporter braucht zuerst VOLLE LEISTUNG
+1060|Heureka! Etwas ist DURCHGEKOMMEN!
+1061|Nicht Drauftreten
+1062|„Letzte Woche hat er ein Sandwich teleportiert. In eine Katze. — Glim“
+1063|Teslaspule
+1064|„Meine Antennen sprühen seit einer Stunde Funken. — Glim“
+1065|Bring das Labor auf VOLLE LEISTUNG
+1066|Zwei Wege zu Strom: die Notstromaggregate, oder das Laufrad + das Relais.
+1067|Prof. Volta kann beide Generatoren unter Strom setzen. Oder Pancake läuft im Rad (durch die Röhre), während B0LT auf der Relaisplatte steht.
+1068|Besetze Volta und drücke F an Aggregat A und B. Oder besetze Pancake, krabbel durch die Röhre und lauf im Rad (F); dann besetze B0LT und stell dich auf die gelbe Relaisplatte.
+1069|Hol das Teil aus der Sicherheitskammer
+1070|Die Kammer ist offen!
+1071|Geh in die Glaskammer.
+1072|Das Teil schwebt auf dem Sockel.
+1073|Jemand hier ist praktisch eine wandelnde Batterie...
+1074|Ein winziger Läufer und ein schwerer Roboter könnten sich die Arbeit teilen...
+1075|Der Teleporter-Prototyp wartet nur auf Strom und seinen Erfinder.
+1076|VOLLE LEISTUNG!
+1077|Generator läuft · Energie 1/2
+1078|Das Rad dreht sich! Jetzt braucht das Relais eine schwere Last.
+1079|Die Sicherheitskammer öffnet sich zischend!
+1080|Rathaus · das große Fest
+1081|Das letzte Teil liegt in der Stadtkasse, beschriftet als „Der Fizzwick-Meteor“. Die ganze Stadt ist auf dem Fest, Glims Untertasse parkt auf dem Platz, und es ist Zeit, nach Hause zu fliegen.
+1082|RATHAUS
+1083|Gegr. irgendwann
+1084|RATHAUS · wegen des Fests geschlossen. Nur der Bürgermeister kann es öffnen
+1085|Rathaus
+1086|SERVICETÜR · verschlossen. Ein Profi könnte sie knacken
+1087|Servicetür
+1088|STADTKASSE · DER FIZZWICK-METEOR
+1089|„Glim-Ehrentag“ zum Gesetz erklären
+1090|Der Schreibtisch des Bürgermeisters. Ein leerer Erlass und ein SEHR offizieller Stift
+1091|Kraft meines Amtes... GLIM-TAG!
+1092|Halle der Bürgermeister
+1093|„Vierzehn Porträts. Jedes einzelne zeigt Bürgermeister Bumbleton. — Glim“
+1094|Wunschbrunnen
+1095|„Ich hab mir ein Untertassenteil gewünscht. Eine Taube hat meine Münze geklaut. — Glim“
+1096|FROHEN FIZZWICK-TAG!
+1097|ZUCKERWATTE
+1098|WELTRAUMGELEE
+1099|SERVICEGASSE
+1100|PARKEN: NUR UNTERTASSEN (1)
+1101|Wachfrau Gertie beschützt die Bühne des Bürgermeisters. „Keine Autogramme!“
+1102|Der Bürgermeister ist BESCHÄFTIGT, festlich zu sein.
+1103|Ich habe einen höheren Rang als du.
+1104|Ich habe schon bessere Clowns gesehen.
+1105|Wachmann Waldo patrouilliert die Straße bei der Servicegasse. Lass dich nicht bei krummen Dingern erwischen!
+1106|Komm ins Rathaus
+1107|Nur der Bürgermeister kann die Haupttüren öffnen. Es gibt auch eine Servicetür an der Seite...
+1108|Hol den Bürgermeister von seiner Bühne (Wachfrau Gertie lässt sich von einem Lied anlocken oder von einem Geist erschrecken) und lass ihn die Türen per ERLASS öffnen. Oder ein Taschendieb könnte die Servicetür knacken.
+1109|Velvet singt (F) oder Mopewell macht BUH (F) in Gerties Nähe; dann besetze den Bürgermeister und drücke F an den Haupttüren. Oder besetze Slink, weich Waldo aus und knack die Servicetür auf der Ostseite (F).
+1110|Hol das letzte Teil aus der Stadtkasse
+1111|Der „Fizzwick-Meteor“ liegt auf dem roten Podest.
+1112|Geh nach hinten in die Halle.
+1113|Lauf in das Teil hinein!
+1114|Starte deine Untertasse und flieg nach Hause!
+1115|Zurück zum Platz!
+1116|Die Untertasse parkt beim Brunnen.
+1117|Drücke E an der Untertasse.
+1118|Nur eine Person kann heute die Haupttüren öffnen...
+1119|Jedes Gebäude hat eine Hintertür...
+1120|Der Bürgermeister hat einen leeren Erlass auf dem Schreibtisch. Was würde er zum Gesetz machen, wenn jemand anderes den Stift hält?
+1121|Gertie verlässt die Bühnentreppe!
+1122|Alle zehn Teile! Lauf zur Untertasse!
+1123|Fizzwick-Platz
+1124|Keine Wachen, keine Regeln: besetze irgendwen und stifte harmloses Chaos.
+1125|FIZZWICK-PLATZ
+1129|Mehr Hilfe
+1130|Tipp
+1131|Benutzen
+1135|Finde das Untertassenteil
+1136|Lass dich nie erwischen
+1137|Finde den geheimen Stern
+1139|Weiter
+1140|Spielen
+1142|Ton aus
+1143|Ton an
+1148|Chaos!
+1149|Chaos · nach Level 3
+1150|Der Chaos-Modus wird nach Level 3 freigeschaltet.
+1151|Beende zuerst das vorherige Level.
+1153|Nochmal
+1154|Heute erledigt!
+1155|Doppelte Münzen einmal pro Tag
+1156|Chaos
+1157|Noch nicht erwischt!
+1158|Geheimer Stern gefunden
+1164|· spiel nochmal, um die anderen zu finden!
+1168|Keine Medaille
+1169|Bronze!
+1170|Silber!
+1175|3-Tage-Serie
+1179|Versteckte Trophäe: experimentiere weiter!
+1181|Aus
+1182|An
+1183|Hoch
+1184|Niedrig
+1186|Alle Sterne, Münzen und Kostüme löschen?
+1187|Ja, alles löschen
+1191|BRUNNENPLATZ
+1192|UFO ÜBER DEM BAHNHOF?
+1193|Fizzwicker Anzeiger
+1194|VERLOREN: EIN HUT
+1195|(sehr groß, hört auf „Officer“)
+1196|GLITTERBOX-EINKAUFSZENTRUM
+1197|Nur für Inhaber des Stadtpasses
+1198|Öffnet bei 3 Sternkernen
+1199|Öffnet bei 4 Sternkernen
+1200|Schreimaschine
+1201|Polonaise
+1202|Publikumsliebling
+1203|Schwergewicht
+1204|Körpersurfer
+1205|Klassischer Glim
+1206|Zugschaffner
+1207|Feiner Bräutigam
+1208|Kleiner Zirkusdirektor
+1209|Museumsmumie
+1210|Gartensprössling
+1211|Filmsternchen
+1212|Superfan
+1213|Laborratte
+1214|Mini-Bürgermeister
+1215|Rubin-Glim
+1216|Sonnen-Glim
+1217|Trauben-Glim
+1218|Himmel-Glim
+1219|Kaugummi
+1220|Mitternacht
+1221|Kleiner Koch
+1222|Hilfssheriff Glim
+1223|Clowny
+1224|Punkrocker
+1225|Disco-Fieber
+1226|Professor
+1227|Beatnik-Dichter
+1228|Aalglatt
+1229|Königliche Hoheit
+1230|Pures Gold
+1231|Zebra
+1232|Inferno
+1233|Kosmisch
+1234|Geister-Glim
+1235|Erste Fahrt
+1236|Körperspringer
+1237|Dreifach-Funkeln
+1238|Heimwärts
+1239|Sternbild
+1240|Querdenker
+1241|Volles Haus
+1242|Tierischer Magnetismus
+1243|Modeikone
+1244|Generalpostmeister
+1245|Agent des Chaos
+1246|Tägliches Desaster
+1247|Erwischt!
+1248|Massenhysterie
+1249|Schocktherapie
+1250|Profi-Spukgeist
+1251|Lange Finger
+1252|Schwerstarbeit
+1253|König von Fizzwick
+1254|Ding Ding Ding
+1255|braucht Slink
+1256|hier ablegen
+1257|der Wissenschaftler kann das mit Strom versorgen
+1258|etwas Starkes könnte das zerbrechen
+1259|Glitterbox-Einkaufszentrum
+1260|Zirkus-Spektakel
+1261|Museum für Kuriose Geschichte
+1262|Rathaus Fizzwick
+1263|Brunnenplatz
+1264|Stadtpass
+1265|Velvets Glücksmikro
+1266|Ohne es singt Velvet keinen einzigen Ton.
+1267|Mega-Burger
+1268|Dreifach-Soufflé
+1269|Zuckerwatte
+1270|Backstage-Schlüsselkarte
+1271|Moose' Schlüsselkarte für den Wohnwagen der Zirkusdirektorin.
+1272|Kanonenzünder
+1273|Gestempelte Genehmigung
+1274|Quietscheente
+1275|Verlorene Brieftasche
+1276|Bruchlandung
+1277|Überseekoffer
+1278|schwere Kiste
+1279|Klein genug
+1280|Hochzeitscrasher
+1281|Hier kommt die Braut
+1282|Alle zur Polonaise!
+1283|Schickt den Clown rein
+1284|Nachts im Museum
+1285|Durch die Gitter
+1286|Park-Panik
+1287|Vogelperspektive
+1288|Hansdampf in allen Gassen
+1289|Licht, Kamera, Entführung!
+1290|Das war's, Leute!
+1291|Das Haus zum Einsturz bringen
+1292|CUT! Fünf Minuten Pause!
+1293|Schlusspfiff
+1294|Platzsturm
+1295|Platzverweis!
+1296|Aufwischen in Gang 5
+1297|Preisabfrage!
+1298|Kernschmelze
+1299|Verrückte Wissenschaft
+1300|ES LEBT!
+1301|Fizzwick-Tag
+1302|Auf Befehl des Bürgermeisters
+1303|Insider-Job
+1304|den Fizzwick-Meteor
+1305|Der Fahrkartenkontrolleur
+1306|Aussteigen
+1307|Springen
+1308|Beenden
+1309|Rennen
+1310|Shell Switch Spielansicht
+1311|Sternkerne
+1312|Ton stummschalten
+1313|Pause
+1314|Verdacht
+1315|Ein winziger Alien. Eine ganze Stadt voller Körper.
+1316|Garderobe
+1317|Sammlung
+1318|Einstellungen
+1319|WASD bewegen · Maus umsehen · E besetzen / benutzen · F Fähigkeit · Q aussteigen · Leertaste springen · H Tipp · P Pause
+1320|Bist du sicher?
+1321|Abbrechen
+1322|Level {0}: {1}
+1323|Chaos-Modus
+1324|Titel
+1325|Lösungen {0}/{1}
+1326|Rekord {0}
+1327|{0} Postkarten
+1328|Kostüm
+1329|Kostüm: ???
+1330|Rekord {0} · Gold {1}
+1331|Rekord {0} · Gold {1} · Gold schaltet frei
+1332|Chaos-Modus
+1333|Fizzwick-Platz · besetze irgendwen
+1334|Keine Wachen, keine Regeln. Besetze irgendwen in der Stadt und stifte so viel harmloses Chaos wie möglich, bevor die Zeit abläuft.
+1335|Täglich: {0}
+1336|{0} · Serie {1}
+1337|Pausiert
+1338|{0}× erwischt in diesem Versuch (neu starten für einen neuen Versuch)
+1339|Fortsetzen
+1340|Level neu starten
+1341|Herausforderung neu starten
+1342|Ich stecke fest! (zurück zum Checkpoint)
+1343|Zur Karte
+1344|Teil geborgen!
+1345|NEU
+1346|NEU +{0}
+1347|Zeit
+1348|REKORD
+1349|Sternsplitter
+1350|Postkarten
+1351|Münzen
+1352|Neues Kostüm freigeschaltet! Probier es in der Garderobe an.
+1353|Lösungen gefunden {0}/{1}
+1354|Lösungen gefunden {0}/{1} · spiel nochmal, um die anderen zu finden!
+1355|Nächstes Level
+1356|Zurück zur Karte
+1357|Karte
+1358|Zeit um!
+1359|Täglich · {0}
+1360|Punkte
+1361|Rekord
+1362|Medaillen
+1363|Kostüm freigeschaltet:
+1364|Nochmal versuchen
+1365|Zurück
+1366|Glims Verkleidungen: {0}/{1}. Verdiene Münzen durch beendete Level, Sterne und neue Lösungen.
+1367|Getragen
+1368|Anziehen
+1369|Versteckt in Level {0}
+1370|Chaos-Gold: {0}
+1371|Wirte
+1372|Sterne
+1373|Kostüme
+1374|Trophäen
+1375|Noch nicht besetzt.
+1376|F · {0}
+1377|Ton
+1378|Musiklautstärke
+1379|Soundeffekte
+1380|Kameraempfindlichkeit
+1381|Kamera-Y invertieren
+1382|Grafikqualität
+1383|Bewegung & Wackeln reduzieren
+1384|Zielmarkierung
+1385|Bewegen
+1386|Besetzen / benutzen / reden
+1387|Wirt-Fähigkeit
+1388|Aus dem Wirt aussteigen
+1389|Kamera (klicken zum Sperren)
+1390|Gespeicherten Fortschritt löschen
+1391|Sprache
+1392|Auto
+1393|NEUER WIRT ENTDECKT
+1394|Los geht's!
+1395|HEIM, SÜSSER ORBIT
+1396|Mit allen zehn Teilen wieder an Ort und Stelle hickst Glims Untertasse in den Himmel. Unten in Fizzwick wachen ein Gepäckträger, eine Braut, ein Löwe, ein Nachtwächter, eine Taube, eine Regisseurin, ein Schiedsrichter, eine Kassiererin, ein Roboter und ein Bürgermeister mit demselben seltsamen Heißhunger auf Weltraumgelee auf.
+1397|ENDE ... vorerst. Chaos-Modus, versteckte Sterne, geheime Lösungen und {0} Kostüme warten noch in Fizzwick.
+1398|Design, Code, Grafik, Musik und Sound: von Grund auf prozedural erstellt.
+1399|Danke fürs Spielen!
+1400|{0} <b>{1}</b> erhalten — {2}
+1401|{0} <b>{1}</b> erhalten
+1402|{0} Neue Lösung gefunden: <b>{1}</b>
+1403|{0} Kostüm gefunden: <b>{1}</b>! Zieh es in der Garderobe an.
+1404|<b>{0}</b> sieht dich kommen! Schleich dich von <b>hinten</b> an oder lenk die Person erst ab.
+1405|Du bist jetzt <b>{0}</b> · F: {1}
+1406|{0} <b>Alarm!</b> {1} hat Glim erwischt. Zurück zum letzten Checkpoint.{2}
+1407|{0} besetzen
+1408|{0} besetzen (sieht dich!)
+1409|In {0} springen
+1410|In {0} springen (sieht dich!)
+1411|{0} geben
+1412|Mit {0} reden
+1413|Plaudern
+1414|{0} beklauen
+1415|{0} schocken?!
+1416|{0} füttern
+1417|<b>{0}</b> geklaut!
+1418|{0} geklaut!
+1419|{0} Checkpoint erreicht
+1420|Level {0} · Schritt {1}/{2}
+1421|Braucht {0}.
+1422|Braucht {0}. Besetze diese Person!
+1423|Braucht {0}. Spring hinüber (E) oder steig aus (Q).
+1424|{0} oder {1}
+1425|Du bist <b>{0}</b>! Jeder Wirt hat eine besondere Fähigkeit auf <b>{1}</b>. Die Leiste unten zeigt, was <b>E</b> und <b>F</b> gerade tun.
+1426|Körpersprung! Drücke <b>E</b> neben einer anderen Figur, um direkt in sie zu springen, ohne vorher auszusteigen.
+1427|{0} Sekunden · {1}
+1428|noch {0}
+1429|nächste Medaille bei {0}
+1430|+{0} {1}
+1431|{0} <b>+{1} Münzen</b>
+1432|{0} Trophäe: <b>{1}</b><br><small>{2}</small>
+1433|{0} Postkarte: <b>{1}</b><br><small>{2}</small>
+1434|Zu schwer · braucht jemand sehr Starken
+1435|{0} öffnen
+1436|{0} benutzen
+1437|{0}: braucht {1}
+1438|{0}: verschlossen · Slink kann es knacken
+1439|{0}: nur der Erlass des Bürgermeisters öffnet es
+1440|{0}: {1}
+1441|nur {0} kann es öffnen
+1442|Schloss knacken
+1443|{0}: ohne Strom · Prof. Volta kann es unter Strom setzen
+1444|{0} unter Strom setzen
+1445|Küche · nur Chef Bun kann hier {0} kochen
+1446|{0} kochen
+1447|{0} wird gekocht…
+1448|{0} ziehen
+1449|{0} nehmen
+1450|Steig ein! (zielt auf {0})
+1451|Zielt auf {0} · braucht Muskeln zum Drehen
+1452|Kanone drehen (→ {0})
+1453|Glims Untertasse · {0}/10 Teile
+1454|Nur {0} kann das
+1455|Energie {0}/2
+1456|{0} ({1})
+1457|{0}…
+1458|{0} · {1}m
+1459|Schwerstarbeit! Geh irgendwohin und drücke nochmal <b>F</b>, um es abzustellen.{0}
+1460|Drücke <b>{0}</b> zum Aussteigen. Wirte bleiben, wo du sie zurücklässt.
+1461|*gääähn*
+1462|Auto ({0})
+1463|GEPÄCK
+1464|MUSIKPAVILLON
+1465|BUFFET
+1466|CATERING
+1467|MÜSLI
+1468|CHAOS
+1469|ZIRKUS
+1470|KURATORIN
+1471|TIEFKÜHL
+1472|GELATO
+1473|KÜCHE
+1474|LASER
+1475|LIMONADE
+1476|EINKAUFSZENTRUM
+1477|LABYRINTH
+1478|MUSEUM
+1479|NACHOS
+1480|OFFIZIELLE
+1481|TIERE
+1482|POPCORN
+1483|BRÜLL
+1484|SCHALS
+1485|SICHERHEIT
+1486|SNACKS
+1487|PERSONAL
+1488|BÜHNE
+1489|BAHNHOF
+1490|SUPERMARKT
+1491|TAXI
+1492|TICKETS
+1493|Leertaste
+1494|— {0}
+1495|Officer Pepper
+1496|Officer Pina Pepper
+1497|Chef Bun
+1498|Chef Bun Bonbon
+1499|Prof. Volta
+1500|Prof. Volta Quark
+1501|Nachtwächter Otto
+1502|Wachfrau Gertie
+1503|Wachmann Waldo
+1504|Inspizient Gus
+1505|Zirkusdirektorin Rosalind
+1506|Türsteher Moose
+1507|Madame Tilly
+1508|Kuratorin Orla
+1509|Empfangsdame Doris
+1510|Bürgermeister Bumbleton
+1511|Onkel Tano
+1512|Schiri Whistlewood
+1513|Wärterin Hazel
+1514|König des Rings
+1515|OFFEN!
+1516|„Aufwischen in Gang 5!“
+1517|„Herr Facet zu Kasse EINS!“
+1518|♥︎ Velvet ♥︎
+1519|Erlass: OFFEN!

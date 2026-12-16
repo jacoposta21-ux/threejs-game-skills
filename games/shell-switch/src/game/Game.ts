@@ -13,9 +13,10 @@ import { Vfx } from '../fx/Vfx';
 import { AudioSystem } from '../audio/AudioSystem';
 import { Character } from '../characters/Character';
 import { Npc } from '../characters/Npc';
-import { HOSTS, HOST_ORDER, NAMED, civilianSpec, type ControlKind, type HostKind } from '../characters/Archetypes';
+import { HOSTS, HOST_ORDER, NAMED, civilianSpec, type ControlKind, type HostKind, shortName } from '../characters/Archetypes';
 import type { Pose } from '../characters/CharacterModel';
 import { CHAT, PICKED, POSSESS_SEEN } from '../characters/Lines';
+import { setLang, detectLang, trStatic, tr } from '../i18n/i18n';
 import { Progress, loadSettings, saveSettings, type Settings } from '../gameplay/Progress';
 import { ITEM_INFO, type AreaId, type ItemId, type NpcSpawn } from '../gameplay/types';
 import { Crate, Plate, Postcard, type WorldObject } from '../gameplay/Objects';
@@ -164,6 +165,8 @@ export class Game {
     this.input = new Input(canvas, document.querySelector('#touch')!, document.querySelector('#stick')!, document.querySelector('#knob')!);
     this.input.onFirstGesture = () => this.audio.unlock();
     this.cam = new CameraRig(this.camera);
+    setLang(this.settings.lang || detectLang());
+    trStatic(document.querySelector('#app')!);
     this.hud = new Hud(this.camera);
     this.menus = new Menus(this);
     this.vfx.rng = () => this.rngFn();
@@ -585,7 +588,7 @@ export class Game {
     document.querySelector('#touch')!.classList.toggle('hidden', !IS_MOBILE);
     this.audio.setMusic(def.music);
     this.audio.setAmbience(def.amb);
-    if (mode === 'story') this.hud.showBanner(`${def.num}. ${def.name}`, def.tagline, def.color);
+    if (mode === 'story') this.hud.showBanner(`${def.num}. ${tr(def.name)}`, def.tagline, def.color);
     Platform.levelStarted(def.id);
     Platform.levelResumed(def.id);
     if (mode === 'story') window.setTimeout(() => this.say(this.glim, this.glimIntro(def), true), 900);
@@ -941,7 +944,7 @@ export class Game {
       tmpV.set(c.pos.x - target.pos.x, 0, c.pos.z - target.pos.z).normalize();
       c.vel.set(tmpV.x * 6, 5, tmpV.z * 6);
       c.grounded = false;
-      this.hint(`<b>${target.host?.name.split(' ')[0]}</b> sees you coming! Sneak up from <b>behind</b>, or distract them first.`, 5);
+      this.hint(`<b>${shortName(target.host?.name ?? '')}</b> sees you coming! Sneak up from <b>behind</b>, or distract them first.`, 5);
       this.progress.bump('bounced');
       return;
     }
@@ -1243,7 +1246,7 @@ export class Game {
       if (def) {
         const sees = !!this.wareOf(ch);
         consider('e', {
-          label: hk === 'alien' ? `Possess ${def.name.split(' ')[0]}${sees ? ' (they see you!)' : ''}` : `Hop into ${def.name.split(' ')[0]}${sees ? ' (they see you!)' : ''}`,
+          label: hk === 'alien' ? `Possess ${shortName(def.name)}${sees ? ' (they see you!)' : ''}` : `Hop into ${shortName(def.name)}${sees ? ' (they see you!)' : ''}`,
           pos: top,
           dist: d - 1,
           run: () => this.startPossess(ch, hk !== 'alien'),
@@ -1265,19 +1268,19 @@ export class Game {
           },
         });
       } else if (n.spawn.talk && this.level?.talk?.[n.spawn.talk]) {
-        consider('e', { label: `Talk to ${ch.name.split(' ')[0]}`, pos: top, dist: d, run: () => this.talk(n) });
+        consider('e', { label: `Talk to ${shortName(ch.name)}`, pos: top, dist: d, run: () => this.talk(n) });
       } else if (hk !== 'alien') {
         consider('e', { label: `Chat`, pos: top, dist: d + 3, run: () => this.chat(n) });
       }
       if (hk === 'thief' && n.spawn.pocket && !n.pocketTaken) {
-        consider('f', { label: `Pickpocket ${ch.name.split(' ')[0]}`, pos: top, dist: d - 0.5, run: () => this.pickpocket(n) });
+        consider('f', { label: `Pickpocket ${shortName(ch.name)}`, pos: top, dist: d - 0.5, run: () => this.pickpocket(n) });
       }
       if (hk === 'scientist') {
-        consider('f', { label: `Zap ${ch.name.split(' ')[0]}?!`, pos: top, dist: d + 1.2, run: () => this.zapNpc(n) });
+        consider('f', { label: `Zap ${shortName(ch.name)}?!`, pos: top, dist: d + 1.2, run: () => this.zapNpc(n) });
       }
       if (hk === 'chef' && gd?.weak.includes('feed') && !n.moved && !gd.dish) {
         consider('f', {
-          label: `Feed ${ch.name.split(' ')[0]}`,
+          label: `Feed ${shortName(ch.name)}`,
           pos: top,
           dist: d - 0.6,
           run: () =>
@@ -1421,7 +1424,7 @@ export class Game {
     if (idx !== this.lastStep) {
       if (this.lastStep >= 0 && idx > this.lastStep && idx < def.steps.length) {
         this.audio.play('missionStart', { volume: 0.55 });
-        this.hud.toast(`${ICON.check ?? '✓'} ${def.steps[this.lastStep].text}`, 'mint', 2.6);
+        this.hud.toast(`${ICON.check ?? '✓'} ${tr(def.steps[this.lastStep].text)}`, 'mint', 2.6);
       }
       this.lastStep = idx;
       this.stepT = 0;
@@ -1458,12 +1461,12 @@ export class Game {
       if (wantsGlim && c !== this.glim) {
         need = { text: IS_MOBILE ? 'This is a job for Glim: tap the Q button to hop out.' : 'This is a job for Glim: press Q to hop out.', faces: [this.portraits.alien] };
       } else if (others.length) {
-        const names = others.map((k) => HOSTS[k].name.split(' ')[0]).join(' or ');
+        const names = others.map((k) => shortName(HOSTS[k].name)).join(' or ');
         const who = this.neededHost(others);
         need = { text: `Needs ${names}.${who ? (c === this.glim ? ' Go possess them!' : ' Hop over to them (E) or hop out (Q).') : ''}`, faces };
         if (who && this.settings.showHints && this.stepT > 6) {
           markTarget = who.model.topWorld(new THREE.Vector3()).add(tmpV.set(0, 0.5, 0));
-          markLabel = who.host?.name.split(' ')[0] ?? 'Host';
+          markLabel = shortName(who.host?.name ?? '') ?? 'Host';
         }
       }
     }

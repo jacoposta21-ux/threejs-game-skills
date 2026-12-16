@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tr } from '../i18n/i18n';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const COLS = 4;
@@ -79,7 +80,12 @@ export class SignAtlas {
     const y = style.sub ? SLOT_H * 0.4 : SLOT_H / 2 + 2;
     g.fillText(text, SLOT_W / 2, y);
     if (style.sub) {
-      g.font = `700 ${Math.round(size * 0.48)}px ${font}`;
+      let ss = Math.round(size * 0.48);
+      g.font = `700 ${ss}px ${font}`;
+      while (g.measureText(style.sub).width > SLOT_W - 30 && ss > 9) {
+        ss -= 1;
+        g.font = `700 ${ss}px ${font}`;
+      }
       g.globalAlpha = 0.85;
       g.fillText(style.sub, SLOT_W / 2, SLOT_H * 0.76);
     }
@@ -91,6 +97,8 @@ export class SignAtlas {
 
   /** Add a sign facing `ry` (0 = facing +Z). Width in metres; height follows slot aspect. */
   add(text: string, x: number, y: number, z: number, width: number, ry: number, style: SignStyle): void {
+    text = tr(text);
+    if (style.sub) style = { ...style, sub: tr(style.sub) };
     const uv = this.slot(text, style);
     const h = width * (SLOT_H / SLOT_W);
     const geo = new THREE.PlaneGeometry(width, h);

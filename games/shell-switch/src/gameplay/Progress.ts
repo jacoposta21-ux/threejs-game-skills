@@ -146,10 +146,12 @@ export interface Settings {
   reducedMotion: boolean;
   showHints: boolean;
   muted: boolean;
+  /** '' = follow the browser language. */
+  lang: string;
 }
 
 export function loadSettings(): Settings {
-  const def: Settings = { music: 0.7, sfx: 0.85, sensitivity: 1, invertY: false, quality: 'high', reducedMotion: false, showHints: true, muted: false };
+  const def: Settings = { music: 0.7, sfx: 0.85, sensitivity: 1, invertY: false, quality: 'high', reducedMotion: false, showHints: true, muted: false, lang: '' };
   const raw = safeGet(SETTINGS_KEY);
   if (!raw) return def;
   try {

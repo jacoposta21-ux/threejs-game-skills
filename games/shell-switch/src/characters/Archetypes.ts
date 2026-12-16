@@ -1010,3 +1010,25 @@ export function civilianSpec(type: CivilianType, rng: () => number): CharacterSp
     gait: kid ? 'kid' : elder ? 'waddle' : 'normal',
   };
 }
+
+/** How the UI addresses a character in short prompts ("Possess Otto", "Talk to Uncle Tano"). */
+const SHORT: Record<string, string> = {
+  'Officer Pina Pepper': 'Officer Pepper',
+  'Chef Bun Bonbon': 'Chef Bun',
+  'Prof. Volta Quark': 'Prof. Volta',
+  'Night Watchman Otto': 'Otto',
+  'Guard Gertie': 'Gertie',
+  'Guard Waldo': 'Waldo',
+  'Stage Manager Gus': 'Gus',
+  'Ringmaster Rosalind': 'Rosalind',
+  'Moose the Bouncer': 'Moose',
+  'Madame Tilly': 'Tilly',
+  'Curator Orla': 'Orla',
+  'Receptionist Doris': 'Doris',
+};
+const KEEP_TITLE = ['Uncle ', 'Mayor ', 'Lady ', 'Big ', 'Ref ', 'Mr. ', 'Ms. ', 'Keeper '];
+export function shortName(name: string): string {
+  if (SHORT[name]) return SHORT[name];
+  if (KEEP_TITLE.some((t) => name.startsWith(t))) return name;
+  return name.split(' ')[0];
+}

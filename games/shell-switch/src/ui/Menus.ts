@@ -8,6 +8,7 @@ import { COSTUMES, costumeById, glimSpec } from '../game/Costumes';
 import { CHALLENGES, dailyChallenge, medalFor } from '../game/ChaosDefs';
 import { renderPortrait } from './Portraits';
 import { ICON } from './Icons';
+import { LANGS, setLang, detectLang, tr, trDom, trStatic } from '../i18n/i18n';
 
 const root = () => document.querySelector<HTMLElement>('#menus')!;
 
@@ -48,6 +49,7 @@ export class Menus {
   private set(html: string, dim = true, cls = ''): HTMLElement {
     const r = root();
     r.innerHTML = `<div class="screen${dim ? ' dim' : ''} ${cls}">${html}</div>`;
+    trDom(r.firstElementChild!);
     return r.firstElementChild as HTMLElement;
   }
 
@@ -252,7 +254,7 @@ export class Menus {
     const caught = g.progress.stat('caught');
     const el = this.set(
       `<div class="panel" style="width:min(440px,100%)">
-        <header><h2>Paused</h2><span style="font-weight:800">${l && !chaos ? `${l.num}. ${esc(l.name)}` : 'Chaos'}</span></header>
+        <header><h2>Paused</h2><span style="font-weight:800">${l && !chaos ? `${l.num}. ${esc(tr(l.name))}` : 'Chaos'}</span></header>
         <div class="body">
           ${
             l && !chaos
@@ -300,7 +302,7 @@ export class Menus {
       .join('');
     const el = this.set(
       `<div class="panel results" style="--c:${l.color}">
-        <header><h2>Part recovered!</h2><span style="font-weight:800">${l.num}. ${esc(l.name)}</span></header>
+        <header><h2>Part recovered!</h2><span style="font-weight:800">${l.num}. ${esc(tr(l.name))}</span></header>
         <div class="body">
           <div class="big-stars">${r.stars.map((x, i) => `<span class="${x ? 'on' : ''}${r.newStars[i] ? ' pop' : ''}" style="--d:${0.25 + i * 0.35}s">${x ? STAR_ON : STAR_OFF}</span>`).join('')}</div>
           <ul class="goals">${goals}</ul>
@@ -452,7 +454,7 @@ export class Menus {
         const rec = s.level(l.id);
         const total = rec.pcTotal ?? 3;
         const stamps = Array.from({ length: total }, (_, i) => `<span class="stamp${i < rec.postcards.length ? ' got' : ''}" style="--c:${l.color}"></span>`).join('');
-        return `<div class="pc-row"><b>${l.num}. ${esc(l.name)}</b><div class="stamps">${stamps}</div><small>${rec.postcards.length}/${total}</small></div>`;
+        return `<div class="pc-row"><b>${l.num}. ${esc(tr(l.name))}</b><div class="stamps">${stamps}</div><small>${rec.postcards.length}/${total}</small></div>`;
       }).join('');
     }
     const pcGot = LEVELS.reduce((n, l) => n + s.level(l.id).postcards.length, 0);
@@ -499,6 +501,7 @@ export class Menus {
     const el = this.set(
       `<div class="panel" style="width:min(560px,100%)"><header><h2>Settings</h2><button class="btn" data-a="back">Back</button></header>
       <div class="body">
+        <div class="setting">Language<select class="lang-pick" data-k="lang"><option value="">Auto (${LANGS.find((x) => x.id === detectLang())!.name})</option>${LANGS.map((x) => `<option value="${x.id}"${s.lang === x.id ? ' selected' : ''}>${x.name}</option>`).join('')}</select></div>
         <div class="setting">Sound<button class="toggle ${s.muted ? '' : 'on'}" data-b="muted">${s.muted ? 'Off' : 'On'}</button></div>
         <label class="setting">Music volume<input type="range" min="0" max="1" step="0.05" value="${s.music}" data-k="music" /></label>
         <label class="setting">Sound effects<input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-k="sfx" /></label>
@@ -515,6 +518,14 @@ export class Menus {
         ${back === 'title' ? '<button class="btn danger" data-a="wipe" style="margin-top:12px">Erase saved progress</button>' : ''}
       </div></div>`,
     );
+    el.querySelector<HTMLSelectElement>('.lang-pick')?.addEventListener('change', (e) => {
+      s.lang = (e.target as HTMLSelectElement).value;
+      setLang(s.lang || detectLang());
+      trStatic(document.querySelector('#app')!);
+      saveSettings(s);
+      this.g.audio.play('uiClick');
+      this.settings(back);
+    });
     el.querySelectorAll<HTMLInputElement>('input[type=range]').forEach((inp) =>
       inp.addEventListener('input', () => {
         const k = inp.dataset.k as 'music' | 'sfx' | 'sensitivity';
@@ -552,7 +563,7 @@ export class Menus {
       `<div class="panel discover"><img src="${this.g.portraits[id]}" alt="" style="background:${h.color}" />
         <div class="sub" style="color:${h.color === '#2a2238' ? '#b79cf0' : h.color};margin-top:8px">NEW HOST DISCOVERED</div>
         <h2>${esc(h.name)}</h2><div class="sub">${esc(h.title)}</div>
-        <p><kbd>F</kbd> <b>${esc(h.ability)}</b> — ${esc(h.abilityHint)}</p>
+        <p><kbd>F</kbd> <b>${esc(h.ability)}</b> — <span>${esc(h.abilityHint)}</span></p>
         <p style="opacity:.8">${esc(h.bio)}</p>
         <button class="btn primary" data-a="ok" style="width:100%">Let's go!</button></div>`,
     );

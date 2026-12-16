@@ -8,6 +8,8 @@ async function launch(url = 'http://127.0.0.1:4188/?test=1') {
   const errors = [];
   page.on('pageerror', (e) => errors.push('PAGEERR ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text()); });
+  // GAME_LANG=it etc. runs the bot in another language (bots read flags, not text).
+  if (process.env.GAME_LANG) await page.addInitScript((l) => localStorage.setItem('shell-switch-settings-v1', JSON.stringify({ lang: l })), process.env.GAME_LANG);
   await page.goto(url);
   await page.waitForFunction(() => !!window.__SHELL__, null, { timeout: 30000 });
   await page.waitForTimeout(800);
@@ -104,6 +106,10 @@ async function runRoutes(prefix, routes) {
     await B.shot(`${OUT}/${prefix}-${name}.png`).catch(() => undefined);
   }
   console.log(errors.slice(0, 10).join('\n') || 'no page errors');
+  if (process.env.GAME_LANG && process.env.MISS_OUT) {
+    const miss = await page.evaluate(() => (window.__i18nMiss ? window.__i18nMiss() : []));
+    require('fs').appendFileSync(process.env.MISS_OUT, miss.join('\n') + '\n');
+  }
   console.log(`SUMMARY ${prefix}: ${log.filter((l) => l.startsWith('PASS')).length} pass, ${log.filter((l) => l.startsWith('FAIL') || l.startsWith('ERROR')).length} fail`);
   await browser.close();
 }

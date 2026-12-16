@@ -6,7 +6,7 @@ import type { AreaId, ItemId } from './types';
 import { ITEM_INFO } from './types';
 import type { HostKind } from '../characters/Archetypes';
 import type { Pose } from '../characters/CharacterModel';
-import { HOSTS } from '../characters/Archetypes';
+import { HOSTS, shortName } from '../characters/Archetypes';
 
 const tmp = new THREE.Vector3();
 
@@ -517,7 +517,7 @@ export class Door extends WorldObject {
     if (this.lock.type === 'decree' && g.hostKind !== 'mayor') return `${this.label}: only the Mayor's decree opens it`;
     if (this.lock.type === 'flag') return `${this.label}: ${this.lock.hint}`;
     if (this.lock.type === 'host' && !this.lock.hosts.includes(g.hostKind as HostKind)) {
-      return `${this.label}: ${this.lock.hint || `only ${this.lock.hosts.map((h) => HOSTS[h].name.split(' ')[0]).join(' or ')} can open it`}`;
+      return `${this.label}: ${this.lock.hint || `only ${this.lock.hosts.map((h) => shortName(HOSTS[h].name)).join(' or ')} can open it`}`;
     }
     return null;
   }

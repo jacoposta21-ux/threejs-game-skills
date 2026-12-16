@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GeoBuilder } from '../world/GeoBuilder';
 import type { Game } from '../game/Game';
 import type { AreaId } from './types';
-import { HOSTS, type HostKind } from '../characters/Archetypes';
+import { HOSTS, type HostKind, shortName } from '../characters/Archetypes';
 import type { Pose } from '../characters/CharacterModel';
 import { WorldObject } from './Objects';
 
@@ -113,7 +113,7 @@ export class Spot extends WorldObject {
     if (this.o.info) return this.o.info;
     const h = this.o.hosts;
     if (h === 'any') return null;
-    return `Only ${h.map((k) => HOSTS[k].name.split(' ')[0]).join(' or ')} can do this`;
+    return `Only ${h.map((k) => shortName(HOSTS[k].name)).join(' or ')} can do this`;
   }
 
   private run(g: Game): void {

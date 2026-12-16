@@ -1198,6 +1198,18 @@ body.touch #mini-host {
   border-bottom: 2px dashed rgba(255, 255, 255, 0.12);
 }
 
+.lang-pick {
+  justify-self: end;
+  width: 100%;
+  font: 800 14px var(--font);
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 3px solid var(--ink);
+  background: var(--panel-2);
+  color: #fff;
+  cursor: pointer;
+}
+
 .setting input[type="range"] {
   width: 100%;
   accent-color: var(--mint);

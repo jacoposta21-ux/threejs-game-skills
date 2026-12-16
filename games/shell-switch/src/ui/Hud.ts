@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ITEM_INFO, type ItemId } from '../gameplay/types';
 import { ITEM_ICONS } from './Icons';
+import { tr } from '../i18n/i18n';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const v = new THREE.Vector3();
@@ -81,6 +82,7 @@ export class Hud {
   }
 
   say(text: string, anchor: () => THREE.Vector3 | null, me = false, seconds = 2.8): void {
+    text = tr(text);
     // One bubble per anchor: replace instead of stacking.
     for (const b of this.bubbles) {
       if (b.anchor === anchor || b.el.textContent === text) b.life = Math.min(b.life, 0.15);
@@ -101,7 +103,7 @@ export class Hud {
   toast(html: string, tone: 'gold' | 'mint' | 'pink' | 'hint' | '' = '', seconds = 3.2): void {
     const el = document.createElement('div');
     el.className = `toast ${tone}`;
-    el.innerHTML = html;
+    el.innerHTML = tr(html);
     this.toasts.appendChild(el);
     while (this.toasts.children.length > 4) this.toasts.firstElementChild?.remove();
     window.setTimeout(() => el.classList.add('out'), seconds * 1000);
@@ -109,7 +111,7 @@ export class Hud {
   }
 
   showBanner(title: string, sub: string, color: string): void {
-    this.banner.innerHTML = `<h2 style="color:${color}">${title}</h2><p>${sub}</p>`;
+    this.banner.innerHTML = `<h2 style="color:${color}">${tr(title)}</h2><p>${tr(sub)}</p>`;
     this.banner.classList.add('show');
     this.bannerT = 3;
   }
@@ -120,13 +122,13 @@ export class Hud {
     this.lastExtras = key;
     const nd = $('#tracker-need');
     nd.classList.toggle('hidden', !need);
-    if (need) nd.innerHTML = `${need.faces.map((f) => `<img src="${f}" alt="" />`).join('')}<span>${need.text}</span>`;
+    if (need) nd.innerHTML = `${need.faces.map((f) => `<img src="${f}" alt="" />`).join('')}<span>${tr(need.text)}</span>`;
     const hd = $('#tracker-hint');
     hd.classList.toggle('hidden', !hint);
-    if (hint) hd.textContent = hint;
+    if (hint) hd.innerHTML = tr(hint);
     const btn = $('#tracker-hint-btn');
     btn.classList.toggle('hidden', hintLeft <= 0);
-    btn.querySelector('span')!.textContent = hint ? 'More help' : 'Hint';
+    btn.querySelector('span')!.textContent = tr(hint ? 'More help' : 'Hint');
   }
 
   showTip(html: string | null): void {
@@ -135,7 +137,7 @@ export class Hud {
     const t = $('#tip');
     t.classList.toggle('hidden', !html);
     if (html) {
-      $('#tip-text').innerHTML = html;
+      $('#tip-text').innerHTML = tr(html);
       t.classList.remove('pop');
       void t.offsetWidth;
       t.classList.add('pop');
@@ -146,15 +148,15 @@ export class Hud {
     const key = area + title + steps.map((s) => s.state + s.text).join('|');
     if (key === this.lastTracker) return;
     this.lastTracker = key;
-    $('#tracker-area').textContent = area;
+    $('#tracker-area').textContent = tr(area);
     document.documentElement.style.setProperty('--area', areaColor);
-    $('#tracker-title').textContent = title;
+    $('#tracker-title').textContent = tr(title);
     const ol = $('#tracker-steps');
     ol.innerHTML = '';
     for (const s of steps) {
       const li = document.createElement('li');
       li.className = s.state;
-      li.textContent = s.text;
+      li.innerHTML = tr(s.text);
       ol.appendChild(li);
     }
   }
@@ -163,8 +165,8 @@ export class Hud {
     const key = name + ability;
     if (key === this.lastHost) return;
     this.lastHost = key;
-    $('#host-name').textContent = name;
-    $('#host-ability').textContent = ability;
+    $('#host-name').textContent = tr(name);
+    $('#host-ability').textContent = tr(ability);
     const pi = $<HTMLImageElement>('#host-img');
     if (img) pi.src = img;
     const portrait = $('#host-portrait');
@@ -179,14 +181,16 @@ export class Hud {
     const pe = $('#prompt-e');
     const pf = $('#prompt-f');
     const pq = $('#prompt-q');
+    e = e ? tr(e) : e;
+    f = f ? tr(f) : f;
     pe.querySelector('span')!.textContent = e ?? '';
     pe.classList.toggle('hidden-p', !e);
     pf.querySelector('span')!.textContent = f ?? '';
     pf.classList.toggle('hidden-p', !f);
     pq.classList.toggle('hidden-p', !canExit);
-    $('#t-interact-label').textContent = e ?? 'Use';
+    $('#t-interact-label').textContent = e ?? tr('Use');
     $('#t-interact').classList.toggle('ready', !!e);
-    $('#t-ability-label').textContent = f ?? 'Ability';
+    $('#t-ability-label').textContent = f ?? tr('Ability');
     $('#t-exit').classList.toggle('hidden', !canExit);
   }
 
@@ -204,6 +208,7 @@ export class Hud {
     this.worldPrompt.classList.remove('hidden');
     const kbd = this.worldPrompt.querySelector('kbd')!;
     if (kbd.textContent !== key) kbd.textContent = key;
+    text = tr(text);
     const span = this.worldPrompt.querySelector('span')!;
     if (span.textContent !== text) span.textContent = text;
     this.worldPrompt.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px) translate(-50%, -100%)`;
@@ -230,6 +235,7 @@ export class Hud {
     y = Math.max(m + 60, Math.min(this.h - m - 70, y));
     this.objective.classList.toggle('edge', edge);
     const d = Math.round(Math.hypot(p.x - playerPos.x, p.z - playerPos.z));
+    label = tr(label);
     const txt = d > 4 ? `${label} · ${d}m` : label;
     if (this.objLabel.textContent !== txt) this.objLabel.textContent = txt;
     this.objective.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
@@ -261,7 +267,7 @@ export class Hud {
     const k = items.join(',');
     if (k === this.lastInv) return;
     this.lastInv = k;
-    $('#inventory').innerHTML = items.map((i) => `<div class="inv">${ITEM_ICONS[i]}${ITEM_INFO[i].name}</div>`).join('');
+    $('#inventory').innerHTML = items.map((i) => `<div class="inv">${ITEM_ICONS[i]}${tr(ITEM_INFO[i].name)}</div>`).join('');
   }
 
   setSuspicion(s: number): void {
@@ -276,6 +282,7 @@ export class Hud {
     }
     this.ring.classList.remove('hidden');
     this.arc.style.strokeDashoffset = String(100.5 * (1 - t));
+    label = tr(label);
     if (this.actionLabel.textContent !== label) this.actionLabel.textContent = label;
   }
 

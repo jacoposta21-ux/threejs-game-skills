@@ -1,0 +1,1520 @@
+Stranded Star-Sprout
+A pocket-sized visitor whose saucer sneezed out of orbit. Can slip into people like a hand into a glove.
+Hop-Dash
+Quick dash. Tiny enough for vents.
+Porter of Platform 1
+Has carried every suitcase in Fizzwick at least twice. Gentle as a kitten, built like a vending machine.
+Heave
+Lift, carry and throw heavy things. Smash cracked walls.
+Fizzwick's Finest (Allegedly)
+Twenty years on the beat and not one arrest — but a lot of very stern looks. Her hat is legally a separate officer.
+Whistle & Order
+Blow the whistle: loiterers and rule-breakers move along.
+Professional Pratfaller
+Noodle's shoes are size 31. Noodle's confidence is size 40. Crowds cannot look away, and neither can the guards.
+Showtime
+Juggle and tumble: nearby crowds and guards stop to watch.
+Food Court Virtuoso
+Bun once cooked a soufflé so fluffy it applied for its own passport. Feeds anyone who looks peckish. Everyone looks peckish.
+Cook & Serve
+Cook at stoves, then serve the dish to someone hungry.
+Gentleman of Light Fingers
+Slink only steals things nobody will miss, like keys, wallets, and the occasional rubber duck. Mostly returns them. Mostly.
+Swipe & Pick
+Pick locks. Pickpocket people who are distracted or facing away.
+Diva of the Glitterbox
+Velvet's voice can curdle milk into butter, then into cheese, then into a standing ovation. People simply follow the music.
+Serenade
+Sing: nearby people follow you while the song lasts.
+Resident Apparition, Est. 1803
+Has haunted the museum for two centuries and still hasn't found the gift shop. Walls are merely a suggestion.
+Phase & Boo
+Turn intangible to drift through bars and glass. Spooks onlookers.
+Curator of Shocking Science
+Volta invented a toaster that toasts toasters. Carries a pocket lightning coil "for emergencies", which is every day.
+Zap
+Zap machines, generators and panels to power them.
+Mayor for Life (Disputed)
+Has cut 412 ribbons and never once found the scissors on the first try. His word is literally law — the Decree Doors only open for him.
+Proclamation
+Decree! Opens Decree Doors and declares an instant city holiday.
+Ticket Inspector, 31 Years Unbeaten
+Ugo has never let a single passenger through without a ticket. Not even the Mayor. Not even his own mother. Especially not his own mother.
+Tickets, Please!
+Freeze the people in front of you with a ticket check. Opens turnstiles and staff gates.
+Bride of the Year (Self-Declared)
+Rosa planned this wedding for eleven years and three months. The bouquet alone has its own security detail.
+Bouquet Toss
+Throw the bouquet: everyone nearby dives for it, guards included.
+Life of Every Party Since 1974
+Uncle Tano has started a conga line at eleven weddings, three funerals and one tax audit. Nobody can resist the rhythm.
+Conga!
+Start a conga line: nearby people join and follow you wherever you go.
+Animal Tamer & Whisperer
+Bruno speaks Lion, Dog and a little Pigeon. Animals within earshot do what he says. Humans mostly roll their eyes.
+Hup! Hup!
+Animals nearby follow you. Lead them anywhere.
+King of the Ring (Retired)
+A lion of enormous mane and tiny patience. One roar clears a room. Two roars clear a city block. Secretly loves belly rubs.
+Roar: everyone nearby runs. Pushes huge objects.
+Keeper of the Keys
+Otto has 214 keys on one ring and knows exactly what eleven of them open. His flashlight is brighter than the sun, he claims.
+Flashlight
+Dazzle people in front of you. Opens staff doors with his keys.
+Pigeon About Town
+Gregory has opinions about every statue in the city and has expressed them all. Small enough for vents, light enough to flutter.
+Flutter
+Tap F in the air to flap higher. Tiny: fits through vents.
+Very Good Boy
+Biscotto can smell a sausage through three walls and a closed fridge. Digs first, asks questions never.
+Sniff & Dig
+Sniff out buried things, then dig them up. Barking scares cats, pigeons and nervous people.
+Head Gardener of Puff Park
+Fern talks to the plants and the plants listen. Her secret fertiliser makes beanstalks grow in seconds. Nobody asks what is in it.
+Hose & Grow
+Spray water: people get soaked and scatter. Waters magic seedlings.
+Visionary Film Director
+Vera has made 41 films and finished 3. When she shouts "Action!", the whole world holds its breath. Literally.
+Action!
+Everyone in shouting range freezes in character for a few seconds.
+Professional Daredevil
+Dash has jumped over buses, sharks and one very surprised accountant. Fear is just a word he cannot spell.
+Dive!
+A huge flying leap: clears gaps nobody else can.
+Official Mascot, Fizzwick FC
+Nobody knows who is inside the rooster suit. Some say it is a rooster. The crowd goes wild for his signature dance.
+Hype Dance
+Dance: everyone nearby stops to watch. Sprint and press F to tackle.
+Fair, Firm, Slightly Short-Sighted
+Has shown 2,000 red cards, nine of them to the correct player. When the Ref points at the exit, you go.
+Red Card
+Send the person in front of you off. Guards with a rulebook obey.
+Checkout 3, Employee of the Month
+Clara can scan 90 items a minute and knows every price by heart. Her voice on the PA system moves the whole store.
+PA Call
+At a microphone: call anyone to any aisle. Anywhere else: "Clean-up on aisle 5!"
+Age Six and Three Quarters
+Pip wants the BIG cereal box. Pip will scream until every grown-up in the building comes running. Fits anywhere.
+Tantrum
+Scream: every grown-up nearby rushes over to calm you down. Small enough for hatches.
+Lab Assistant Model 7
+B0LT weighs as much as a small car and is twice as polite. Magnetic hands, steel feet, endless patience.
+Magnet Lift
+Lift and place heavy metal things. So heavy it holds down any pressure plate.
+Laboratory Guinea Pig, First Class
+Pancake has run 4,000 km in his wheel without leaving the room. Fits through every tube in the lab. Squeaks when happy.
+Wheelie
+Tiny: crawls through tubes and vents. Running in a wheel makes power.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Professional Commuter
+Dramatic Sigh
+Sigh so hard that everyone nearby freezes in sympathy.
+*SIIIIGH* The 3:15 is late again.
+Monday. Again.
+Has read the same newspaper since 2019.
+Owns eleven identical grey coats.
+Knows every train timetable by heart and trusts none of them.
+Bargain Hunter
+SALE!
+Shout about a sale: nearby people follow you.
+SALE! EVERYTHING MUST GO!
+70% OFF! FOLLOW ME!
+Can smell a discount from three districts away.
+Owns 40 bags and zero things to put in them.
+Once queued overnight for a half-price spoon.
+Tiny Tornado
+Throw a tantrum: every grown-up nearby comes to watch.
+I WANT A BALLOOOON!
+It's NOT naptime! WAAAH!
+Has asked "why?" 4,000 times today.
+Believes the fountain grants wishes. Is correct, probably.
+Wants to be an astronaut, a dinosaur, or both.
+Enthusiastic Tourist
+Flash Photo
+Snap a photo: people in front of you are dazzled.
+Say cheese!
+One more! The light was wrong!
+Has taken 900 photos of the same statue.
+Came for a day trip in 2021. Never left.
+Their sunhat has its own fan club.
+Fizzwick Old-Timer
+Bedtime Story
+Tell a very long story: listeners nearby nod off.
+Back in my day, the trains ran on steam and gossip...
+Did I ever tell you about the Great Pudding Flood?
+Remembers when the fountain was a puddle.
+Has opinions about every bench in town.
+Once beat the Mayor at checkers. Mentions it daily.
+Velvet Superfan
+Chant
+Start a chant: other people nearby join and follow you.
+VEL-VET! VEL-VET!
+Encore! ENCORE!
+Has a Velvet Vox tattoo. It's temporary. It's been three years.
+Knows every lyric, including the ones Velvet forgot.
+Camps outside the mall "just in case".
+Avant-Garde Artist
+Interpretive Dance
+Perform an interpretive dance: a confused crowd gathers.
+This dance is about tax forms.
+Feel the... beige.
+Their latest sculpture is a chair that refuses to be sat on.
+Paints exclusively in the colour "Tuesday".
+Sold one painting. To their mum.
+Local Menace
+Glitter Tag
+Spray glitter paint everywhere. People complain loudly.
+SPIKE WOZ ERE!
+It's ART, okay?!
+Paints his name on everything, including, once, a pigeon.
+Ticket Clerk
+Announcement
+Make a station announcement: people nearby stop and listen.
+Ding-dong! The 3:15 is cancelled. Forever.
+Attention please! Nobody panic!
+Has sold tickets for 30 years and never once taken a train.
+Station Guard
+HALT!
+Shout HALT: loiterers and rule-breakers move along.
+HALT! In the name of Platform 1!
+No running! No climbing! No fun!
+Has written 4,000 tickets for climbing. Mostly to pigeons.
+Mall Security
+Security!
+Bark an order: people in front of you scatter.
+MALL SECURITY! Move it!
+This is a no-loitering zone!
+Guards the staff door with his life, and his lunch with more.
+Jeweller
+Appraise
+Appraise the nearest person. They are not flattered.
+Hmm. Two carats of charm, at most.
+Costume jewellery. How quaint.
+Can price a diamond by sniffing it. Nobody knows how.
+Stage Manager
+Places, Everyone!
+Call places: people nearby follow you to the stage.
+PLACES, PEOPLE! Show in five!
+Follow me, audience!
+Has never seen a show from the front. Prefers it that way.
+Ringmaster
+Roll Up!
+Announce a show: a crowd gathers around you.
+ROLL UP, ROLL UP!
+The greatest show in Fizzwick!
+Owns 14 top hats, one for each mood.
+Bouncer
+Not On The List
+Fold your arms: people in front of you back away.
+You're not on the list.
+Moose says no.
+Secretly cries at every trapeze act.
+Ticket Lady
+Cartwheel
+Cartwheel around: people nearby stop to watch.
+Wheeee!
+Ta-daa! Tickets!
+Joined the circus at six. Still waiting for her first big act.
+Night Watchman
+Shine your flashlight: people in front of you are dazzled.
+Who goes there?!
+Nothing to see here... I think.
+Has slept through three burglaries and a brass band.
+Museum Curator
+Lecture
+Give a lecture on ancient spoons: listeners nearby fall asleep.
+Now, regarding the history of the teaspoon...
+Chapter one of seventy-two...
+Knows the backstory of every potato in the museum.
+Receptionist
+Rubber Stamp
+Stamp everything: people nearby freeze, waiting for paperwork.
+DENIED! ...wait, APPROVED!
+Form 27-B, in triplicate!
+Has stamped 2 million forms. Has read none of them.
+Bodyguard
+Loom
+Loom menacingly: people in front of you back away.
+Tank is watching.
+Bench-presses the Mayor for exercise. The Mayor has not been told.
+What... is THAT?
+Is that a gummy bear with legs?
+Did that jellybean just blink at me?
+Somebody call the zoo. Or NASA.
+A ALIEN! Can I keep it?!
+Mom! The jellybean has an EYE!
+Nope. Nope nope nope.
+I am not seeing this.
+Ugh. Tourists.
+Is that... sticky?
+Halt! What species are you?!
+Hey! You! Little green... thing!
+Must be dreaming again...
+Whoa, Brick! Lifting anything good today?
+Those arms have their own postcode.
+Hey Brick! Can you open this jar?
+Can you lift a CAR?!
+Flex! Flex! Flex!
+Mind the shelves, dear.
+Easy there, big fella.
+P-please don't sit on me.
+Afternoon, officer!
+Lovely hat, Officer Pepper.
+I was jaywalking in my HEAD only, I swear.
+I didn't do it!
+I've never even SEEN a crime!
+Took you long enough.
+Can I blow the whistle? Please?
+Officer.
+All quiet here, ma'am.
+Ha! Do the thing with the shoes!
+Is it squeaky? Make it squeak!
+My cousin is afraid of you. I respect it.
+NOODLE!!! Do a cartwheel!
+Honk the nose! HONK IT!
+Ugh. A clown.
+Please do not juggle near the merchandise.
+Not today, clown.
+No funny business, pal.
+Something smells AMAZING.
+Chef! Are you doing samples?
+Is that soufflé or are you just happy to see me?
+Can I have a cookie? Two cookies?
+Is it gluten-free?
+Got anything for a hungry guard, Chef?
+Your food court burger gave me hiccups for a week.
+Hey... why are you tiptoeing?
+I'm keeping my hands on my pockets, thanks.
+Didn't I see you on a poster?
+M-my wallet is empty! It's just buttons!
+Security! ...Oh, never mind.
+I've got my eye on you, stripes.
+Are you a mime? A sneaky mime?
+Velvet! Sing the one about the moon!
+Is that Velvet Vox?!
+Can I get an autograph? On my forehead?
+VELVET!!! I LOVE YOU!
+Sing! Sing! Sing!
+*faints dramatically*
+I prefer opera, darling.
+Ma'am, I'm a huge fan. Professionally I can't show it.
+Velvet, your hair is a CASTLE!
+G-G-GHOST!
+AAAH! A see-through lady!
+I'll pay my library fines, I promise!
+Cool! Can you go through ME?
+...not this dream again.
+N-no haunting on duty!
+Professor! Your hair is crackling.
+Is that coil supposed to hum like that?
+Don't point that thing at me, Prof!
+Make lightning! Make LIGHTNING!
+Please don't short-circuit my phone.
+Professor. Mind the wiring.
+Mr. Mayor! Big fan of the potholes!
+Mayor Bumbleton! Fix the fountain!
+Vote Bumbleton! ...Wait, I didn't.
+Are you the king?
+Your hat is taller than my dad!
+Darling, the parking situation.
+Sir! Yes sir!
+Hm?
+ALIEN!!!
+IT'S AN ALIEN!
+THE JELLYBEAN IS REAL!
+SPACE INVADER!
+RUN! IT HAS ONE EYE!
+Hey! What are you doing?!
+THIEF!
+Stop right there!
+I saw that!
+Did that jellybean just... go INSIDE him?!
+What just happened to her face?!
+I need to lie down.
+Did anyone else see that?!
+Huh? Where am I?
+Why do I taste glitter?
+I had the strangest dream...
+Who moved me?!
+My head feels... roomy.
+Did I just do something weird?
+Ha! Bravo!
+Again! Again!
+Ooh!
+Hahaha!
+Encore!
+
+Sooo dreamy...
+I'll follow you anywhere!
+La la laaa~
+AAAAH!
+Not today, spooky!
+I'm too young to be haunted!
+MOMMY!
+Holiday!!
+Woo! No work today!
+Long live the Mayor!
+Party in the plaza!
+ZZZT! My hair!
+I can taste colours!
+Ow! My fillings are humming!
+I feel... electric.
+Huh? My pocket feels lighter...
+Did a breeze just steal my lint?
+Lovely day in Fizzwick!
+Did you hear? Somebody saw a saucer over the station!
+I love this town. Even the pigeons are polite.
+Hmph.
+Back in my day the fountain worked.
+The trains are late again. Typical.
+Have you seen the news? UFOs!
+I double-locked my door. Twice.
+Is it just me or is everyone acting strange today?
+I only shop at the Glitterbox.
+Darling, have you SEEN the prices at Sparkle & Co.?
+I summer in the museum gift shop.
+I lost my balloon in the sky. It's a satellite now.
+The circus has a CANNON!
+Do you think aliens like ice cream?
+Velvet Vox is performing at the mall! Maybe!
+I have all of Velvet's albums. On cassette.
+Move along.
+Nothing to see here.
+I'm on duty.
+Zzz... five more minutes...
+Nice try. I'm working.
+Whistle all you like, officer.
+WHA— I'm up! I'm up!
+I'll go quietly!
+Yes, officer!
+Lovely voice. Still not moving.
+Is she... humming? Weakly?
+Ooh, where are we going?
+Wait for me!
+Everyone's going, so I'm going!
+Not a chance.
+Nope. Not today.
+Alright, alright! I'm going!
+Is that for ME?! *nom*
+NOPE! I quit! I QUIT!
+A holiday? Don't mind if I do!
+Ugh... that song is stuck in my head. I need a sit-down.
+Okay, okay! I'm going!
+Ooh! Wait for me!
+Fine!
+Well hello there, little fella.
+Are you... lost?
+What a peculiar jellybean.
+Does it bite?
+HEY! Get back here, you!
+THIEF! THIEF!
+Oh, hi neighbour!
+Lovely weather, isn't it?
+Have we met?
+You seem... different today.
+Sorry. Nobody gets past me.
+What a show!
+Hmph. Slippery little...
+Hop-dash
+Flex
+Whistle
+Keep juggling
+Showtime!
+Keep dancing
+Hype dance!
+Taste test
+Swipe
+Sing
+Phasing…
+Proclaim!
+Tickets, please!
+Toss the bouquet
+Conga! (stop)
+Start a conga
+Sniff & bark
+Hose
+ACTION!
+Red card
+Attention shoppers!
+Squeak
+Ability
+GERONIMOOO!
+Watch THIS!
+Hold my helmet!
+No room here!
+Beep boop…
+Flexing…
+Is it... dancing?
+Cool robot!
+Does it do taxes?
+Whoa!
+Do the other arm!
+Is that legal?
+RED CARD!
+FWEEEET!
+What?! I didn't touch him!
+Ref, are you BLIND?
+Fine, fine...
+Play on! ...Nobody?
+Move along! ...Nobody? Okay.
+COCK-A-DOODLE-HYPE!
+Make some NOISE!
+Who's got spirit?!
+Ta-daaa!
+Behold! Noodle!
+HONK HONK!
+Here, try this!
+Mmm! Is that cinnamon?
+Delicious!
+More please!
+Tastes like Tuesday!
+Needs more butter.
+Nothing worth swiping here...
+Bzzzt!
+Hear ye!
+Ticket! Now!
+No ticket, no ride!
+T-ticket? Uh...
+It was here a minute ago!
+I have a season pass!
+Nobody to inspect. Tragic.
+Catch!
+Who's next?!
+Catch, everyone!
+Single ladies!
+MINE!
+Out of my way!
+The bouquet!
+Okay, okay, break time!
+CONGA! Everybody!
+Ba-da-da-da-da-HEY!
+Follow Uncle Tano!
+Hup! Follow Bruno!
+Good kitty. HUP!
+Heel!
+Hup! ...No animals around.
+ROOAAAR!
+Flash!
+My eyes!
+Turn that off!
+Who's there?!
+Woof! Sniff sniff…
+Good boy!
+Who's a loud doggy?
+Shh, shh!
+Psssssht!
+My HAIR!
+It's freezing!
+Hey! I'm not a petunia!
+And... ACTION!
+Places! ACTION!
+Rolling... ACTION!
+*dramatic pose*
+*holds very still*
+Is this my good side?
+Free samples at my till!
+Two-for-one, checkout 3!
+WAAAAAAH!
+There, there!
+Whose child is this?!
+Shhh, it's okay!
+Wheek!
+Wheek wheek!
+Squeak!
+Ba-da-da-da-HEY!
+DAILY CHAOS
+GOLD!
+Send people running: roars, boos, barks, hoses...
+Possess Uncle Tano (Conga!) and grow the longest dance line in town.
+Draw audiences with shows, songs, dances and PA calls.
+Throw crates, trunks and barrels as a strong host.
+Possess as many different people as you can.
+
+Passer-by
+Blorp?! My saucer! Where did my parts go?
+Blorp! Another part is close, I can feel it.
+Bleep bloop. Part detected!
+Ooh. This place looks fun.
+Secret Star!
+You found this level's hidden star
+Shiny! Blorp!
+Saucer part recovered!
+Blorp blorp! Got it!
+Whoa! Shoo, bug!
+Not today, jellybean!
+I see you!
+Hands off, little guy!
+GOTCHA! Out you go!
+<br><small>The "no alarm" star is lost for this run.</small>
+By decree of the Mayor: HOLIDAY!
+
+Throw it!
+Put it down
+Stop singing
+Hey! Hands off my pockets!
+They saw you coming. Distract them first, or sneak up from behind.
+Swiping…
+Goal
+This is a job for Glim: tap the Q button to hop out.
+This is a job for Glim: press Q to hop out.
+
+
+
+Host
+the F button
+Someone is staring! People get suspicious of a tiny alien (watch the <b>eye meter</b>). If a guard catches you, you go back to the last checkpoint.
+Stuck? Tap the <b>goal panel</b> for a hint.
+Stuck? Press <b>H</b> (or click the goal panel) for a hint.
+Ow. Hay. Everywhere.
+Blorp... wrong target.
+Possess your first host.
+Hop straight from one host into another 10 times.
+Earn all three stars in one level.
+Repair the saucer and finish the story.
+Earn every star in every level.
+Find every alternative solution.
+Possess every kind of host in Fizzwick.
+Possess the lion, the dog, the pigeon and the guinea pig.
+Own 10 costumes.
+Find every hidden postcard.
+Earn gold in a Chaos challenge.
+Finish the daily Chaos challenge 3 days in a row.
+Get caught and thrown out of a host.
+Send five people screaming at once.
+Zap an innocent bystander.
+Scare ten people as the ghost.
+Draw six watchers to one show.
+Pick five pockets.
+Throw ten heavy things.
+Lead a conga of 8 dancers.
+Scare 5 people with one roar.
+Ring the high striker bell.
+Picking lock…
+Press F to phase, then drift through
+Spectral bars · only a ghost can pass
+Glass case · only a ghost could reach inside
+Vent · Glim fits through!
+Vent · only tiny Glim fits (hop out with Q)
+Zapping…
+Smash cracked wall
+Cracked wall · someone very strong could smash it
+HNNNG…
+Install Cannon Fuse
+Cannon: no fuse
+No fuse, no BOOM. The ringmaster keeps spares in her trailer.
+Heave…
+ZZZAP! The laser grid bounced you out. Somebody must switch it off first.
+Swing the mallet
+Test your strength · needs serious muscles
+Wind up…
+High striker champion!
+Launch the saucer!
+The saucer is missing parts. Every level hides one.
+Where you crash-landed
+Shop till you hop
+Step right up
+Please do not haunt the exhibits
+Bureaucracy since 1802
+The heart of Fizzwick
+Opens the station turnstiles and the city gates.
+
+Seven patties. Structurally questionable.
+So fluffy it hovers slightly.
+A pink cloud on a stick.
+
+Makes the circus cannon go BOOM.
+Form 27-B: Permission to Go Upstairs.
+Squeaks. Nobody knows whose it is.
+Contains three buttons and a coupon.
+Puffington Station
+Glim's saucer crashed into the station and a part bounced out onto the street. Get past the ticket barrier!
+PUFFINGTON STATION
+Est. 1888
+Open the turnstiles
+locked · only the ticket inspector opens them
+Turnstiles
+TICKETS PLEASE
+Inspector on duty
+EXIT → CONCOURSE
+PLATFORM 1
+MIND THE GAP
+VISIT THE CIRCUS!
+Human cannonball nightly
+LOST: ONE SAUCER
+If found, do not touch
+FIZZWICK EXPRESS
+DO NOT TOUCH (pending investigation)
+Platform Views
+"Arrived with a bump. Everyone here carries way too much luggage. — Glim"
+The Strongest Wall
+"Dear Mum, a porter punched through a wall today to find me. Fizzwick is lovely. — Glim"
+STAFF ONLY
+staff only · it opens from inside the booth
+Staff door
+Lucky Ticket
+"Found a ticket to everywhere under the counter. One-way, of course. — Glim"
+SAUCER SIGHTED?!
+Gazette Extra — Read All About It
+Unlock the Lost & Found
+locked · the ticket inspector has the key
+Lost & Found cage
+LOST & FOUND
+MALL 3:15  ·  CIRCUS 3:40
+ALL TRAINS DELAYED: SAUCER
+BUS 7 · CITY CENTRE
+Every 15 minutes (roughly)
+Gertie guards her newsstand. Only a police officer could send her on a break
+No climbing on the newsstand. Station rules.
+I've seen funnier timetables.
+Possess Brick the porter
+Walk up to the big porter in the striped shirt and press E.
+Possession works on anyone with a name card. Brick is just south of the saucer.
+Stand right next to Brick and press E (or tap E on mobile).
+Lift the trunk out of the exit
+Brick can lift heavy things: press F next to the purple trunk.
+Carry it anywhere out of the gap and press F again to put it down.
+Running + F throws it. Any spot away from the doorway works.
+Get past the ticket barrier
+Two ways out: the ticket inspector can open the turnstiles... or something very small could squeeze through the ticket booth.
+Ugo the inspector is wary: he bounces Glim off if he sees you coming. Sneak up on him from BEHIND. Or hop out (Q) and find the vent on the booth.
+As Ugo, press F at the turnstiles. As Glim, crawl through the booth vent and press E on the staff door from inside.
+Grab the saucer part on the fountain
+It's sparkling on top of the fountain outside.
+Jump onto the fountain rim, then jump again to reach the spout.
+Glim and Brick can both reach it with a running jump.
+Someone here holds the key to every gate…
+Some routes are only for the very small…
+Something shiny sits on the newsstand roof. Gertie won't let anyone near... unless the law says so.
+The turnstiles swing open!
+Staff door open. Nobody saw a thing.
+Gertie leaves for her first break since 1997.
+My first break since 1997. Bliss.
+No climbing on the newsstand. Station rules. Only an officer could give me the afternoon off.
+Drag the <b>left side</b> to walk, drag the <b>right side</b> to look. Tap <b>Jump</b> to hop.
+Move with <b>WASD</b>. Click the game and move the mouse to look. <b>Shift</b> runs, <b>Space</b> jumps.
+Tap <b>E</b> to jump inside this person!
+Press <b>E</b> to jump inside this person!
+Running + F throws it.
+the Q button
+Key characters like <b>Ugo</b> notice Glim coming from the front. Approach from <b>behind</b>, or distract them first.
+The Fiore Wedding
+The wedding planner mistook Glim's glowing part for a giant ring gem and locked it in the gazebo. Nobody gets past Ms. Prim... normally.
+FIORE WEDDING
+Rosa & Marco
+Something Borrowed
+"Wore a veil for exactly four seconds. Everyone cried. — Glim"
+RING BOX · DO NOT TOUCH
+Taste-test the cake
+A suspicious lump in the cake... only a chef would dare cut it before the toast
+Hm! Crunchy. Is that... a star?
+THE FIZZWICK FIVE
+Backstage Pass
+"The band only knows one song. They played it eleven times. — Glim"
+Enter the bridal tent
+BRIDE ONLY · strictly no peeking
+Bridal tent
+BRIDE ONLY
+Duck Pond
+"The ducks did not RSVP but came anyway. Respect. — Glim"
+Ms. Prim guards the ring box. Only a wedding tradition could drag her away
+Not one step closer to that ring box.
+I have a SCHEDULE.
+Cute. Not on my schedule.
+Get past Ms. Prim, the wedding planner
+Ms. Prim won't budge for anyone... except a wedding tradition. Who here could start one?
+Rosa the bride can toss her bouquet (F). Uncle Tano can start a conga (F). Either one would drag Prim away. Rosa notices Glim coming from the front!
+Possess Rosa from behind (she is at the arch) and press F facing Prim. Or wake up Uncle Tano by possessing him at the buffet and press F next to Prim.
+Grab the part from the ring box
+The path to the gazebo is clear!
+Walk through the hedge gap and up to the red ring box.
+Touch the sparkling part on the pedestal.
+Tradition says someone must catch it...
+A sleepy relative has some moves left...
+Something crunchy is hiding inside the wedding cake. Only a chef would cut it early.
+Ms. Prim abandons her post!
+You can jump <b>straight from one body into another</b>: walk up to someone and press <b>E</b>.
+The Fizzwick Circus
+A saucer part landed on the trapeze platform. Moose the stagehand guards the only ladder: "No climbing without a circus act!"
+BIG TOP BONANZA
+Step right up!
+THE GREAT TRAPEZE SHOW
+Tonight! (if we find the trapeze)
+Best Seat in the House
+"Top row, centre. The popcorn here is 40% floor. — Glim"
+Climb the rope ladder
+Moose won't let anyone near the ladder
+Hay There
+"Landed in the hay. Smells like a lion's pillow. — Glim"
+the hay pile
+the safety net
+the lighting rig
+HUMAN CANNONBALL
+Open the cage
+locked · only the lion tamer has the key
+Lion cage
+BIG TIBBLES · DO NOT FEED
+The Lion Sleeps
+"Big Tibbles snores in B flat. — Glim"
+Unlock the trailer
+locked · the lion tamer keeps the spare key
+Ringmaster trailer
+RINGMASTER · PRIVATE
+Moose guards the ladder. "No climbing without a proper circus act!"
+Ladder's closed. Union rules.
+You're not my boss.
+I don't dance on the job.
+Get Moose away from the trapeze ladder
+Moose wants a proper circus act... or a reason to run.
+Noodle the clown can put on a show (F). Or Bruno the tamer could let Big Tibbles out of his cage, and a lion's ROAR scares anyone.
+Possess Noodle and press F right next to Moose. Or possess Bruno, open the lion cage (F), hop into the lion (E) and ROAR (F) at Moose.
+The ladder is free!
+Walk to the base of the trapeze pole and press E.
+Anyone can climb it, even Glim.
+Grab the part on the platform
+It's right there on the platform!
+Walk into the sparkling part.
+Walk into it!
+Moose loves a good pratfall...
+A sleepy someone in a cage has a mighty voice...
+Something glitters up on the lighting rig. Only a cannonball could reach it, and the cannon is very heavy to turn.
+Moose leaves the ladder!
+The cage swings open. Big Tibbles yawns.
+Fizzwick Museum · after hours
+The museum put Glim's part on display as a "meteorite". It's night: lasers are on and Guard Waldo is on patrol. Don't get spotted!
+SPACE HALL →
+DINOSAURS & EGYPT
+STAFF WING
+LASER GRID ACTIVE
+METEORITE (PROBABLY)
+Wish You Were Here
+"Found a model of my home planet. They got the colour wrong. — Glim"
+T. REX (MOSTLY)
+PHARAOH'S WARDROBE
+Big Bones
+"The T. rex is missing a toe. I checked. Twice. — Glim"
+Unlock the security room
+SECURITY · the night watchman has the keys
+Security room
+laser switch
+GIFT SHOP
+Souvenir
+"Bought nothing. Licked a snow globe. — Glim"
+CURATOR · locked tight. A professional could pick it
+Curator's office
+FIZZWICK MUSEUM
+Closed for the night
+Guard Waldo patrols the lobby. Stay out of his flashlight!
+Shut down the laser grid
+The laser switch is in the security room in the staff wing (east). Avoid Guard Waldo's patrol!
+Night Watchman Otto has the security keys. Lady Mopewell, the ghost in the west wing, could slip through the bars at the back of the room.
+Possess Otto and press F at the security door, or possess the ghost, press F to phase and float through the back bars. Then pull the lever (E).
+Take the "meteorite" in the Space Hall
+The lasers are off: the corridor north is open.
+Walk up the red carpet to the Space Hall.
+The part floats over the central pedestal.
+Someone sleepy carries every key in the building...
+Walls mean nothing to some residents...
+The curator keeps something shiny in a locked office off the lobby. A professional could get in.
+The laser grid powers down.
+Guards who spot Glim raise the alarm and send you back to the last checkpoint. <b>Sneak behind Waldo</b>, or hide inside a host!
+Fizzwick Gardens
+The part crashed into the nest at the very top of the Old Oak. Only birds go up there... and Keeper Hazel guards the flowerbeds like a hawk.
+FIZZWICK GARDENS
+Please do not feed the oak
+THE OLD OAK · 400 YEARS
+MAGIC BEAN · DO NOT WATER
+Water the magic seedling
+A magic bean seedling. It looks very, very thirsty
+"KEEP OFF MY FLOWERBEDS!" Keeper Hazel won't let you near
+Climb the beanstalk
+Too high to climb. If only something grew here...
+"The ducks here judge you. Silently. Constantly. — Glim"
+Dig here!
+A suspicious mound of earth. Someone buried something.
+DOG PARK
+Good Boys Only
+"Every dog here is a good boy. I checked. — Glim"
+A-Maze-Ing
+"I got lost in here for 20 minutes. It has 9 walls. — Glim"
+Old Oak
+"400 years old and STILL has more leaves than my uncle has hair. — Glim"
+Keeper Hazel guards the flowerbed. "Not one petal out of place!"
+KEEP OFF THE FLOWERBEDS!
+I answer to the Oak.
+Very nice. Now shoo.
+I'm not going anywhere.
+Find a way up the Old Oak
+Birds live up there. And a gardener could make something grow...
+Gregory the pigeon can flutter (F in the air). Or Fern the gardener could water the magic seedling, once Keeper Hazel is out of the way.
+Possess Gregory and flap from branch to branch. Or possess Fern, hose Keeper Hazel (F), then water the seedling (F).
+Grab the part in the nest
+Up, up, up!
+Hop from branch to branch, or climb the beanstalk (E).
+The nest is on top of the trunk.
+Someone with feathers knows the way up...
+A thirsty seedling dreams of the sky...
+Keeper Hazel buried her lucky tin somewhere near the bandstand. A good nose could find it.
+Hazel runs off to dry her hat!
+A beanstalk shoots up the Old Oak!
+Biscotto dug up a rusty tin!
+Fizzwick Film Studios
+Diva Starla Sparkle is shooting "Queen Zorga" and her magic crystal prop is Glim's saucer part. She will NOT let go of it. Time for some movie magic.
+FIZZWICK FILM STUDIOS
+Where dreams come to get rewritten
+SOUND STAGE 1
+ON AIR
+Swipe crew badge
+CREW ONLY · badge required
+Stage door
+CUT! Take five, everybody!
+The director's megaphone. Only the director gets to yell "CUT!"
+CUT! That's lunch! Take FIVE!
+STUNT CREW ONLY
+Do the big castle stunt!
+The stunt tower. Only a professional stunt double would climb that
+GERONIMOOO— oh no.
+Movie Magic
+"The castle is plywood. The dragon is a sock. I am devastated. — Glim"
+WILD WEST (BACK)
+★ STARLA ★
+Craft Services
+"Free sandwiches! Nobody asked who I was. Showbiz! — Glim"
+MUSICAL NUMBER · TAKE 47
+Sing the big musical number!
+An empty spotlight. This number needs a REAL singer
+Thank you! I'll be here all week!
+Take 47
+"They have been filming this song since Tuesday. — Glim"
+Starla clutches the "Crystal of Zorga". "Nobody touches my crystal, darling!"
+Darling, NO.
+I only perform for the camera.
+I do not FOLLOW. I am FOLLOWED.
+I have seen scarier reviews.
+Get onto the sound stage
+The stage door is crew only.
+Vera the director and Dash the stuntman both have crew badges.
+Possess Vera or Dash and press F at the stage door.
+Make Starla let go of the crystal
+Starla only stops when the director says so... or when disaster strikes.
+The director's chair has a megaphone. The stunt tower is pointed right at the castle set.
+As Vera, press F at the megaphone by her chair. As Dash, press F at the stunt tower.
+Grab the crystal from the prop table
+Starla left it on the prop table.
+It's the glowing thing on the table by the stage.
+Only one person on set can say "Cut"...
+That castle looks awfully flimsy...
+The musical number on the backlot has been waiting 47 takes for a real voice.
+Quiet on set!
+MY CASTLE! I need my trailer. NOW!
+Finally! Somebody get me a smoothie!
+Starla drops the crystal on the prop table!
+Fizzwick Stadium · Cup Final
+The part landed on the centre spot of the cup final and everyone thinks it's the match ball. Tank the steward lets nobody down the tunnel.
+PLAYERS' TUNNEL
+FIZZWICK FC 0 – 0 SHELLBY UTD
+CUP FINAL · KICK-OFF DELAYED
+FIZZWICK STADIUM
+CUP FINAL TODAY
+HOT DOGS
+TEAM BUS
+Away Days
+"The team bus smells like socks and hope. — Glim"
+Stadium Food
+"The hot dog cost more than my saucer. — Glim"
+Cheap Seats
+"From up here the players look like ants. Fast, angry ants. — Glim"
+Blow the kick-off whistle
+The official kick-off whistle point. Referees only!
+Start a stadium wave!
+The mascot podium. Only a mascot can whip up the crowd
+The crowd is waiting for the kick-off whistle...
+Tank guards the players' tunnel. "Players and officials only. You are neither."
+Nope.
+Cute whistle.
+I don't dance.
+I've seen worse at away games.
+Get past Tank into the players' tunnel
+Tank takes orders from officials... but he also loves a good dance.
+Ref Whistlewood can show a red card (F). Rocco the mascot can hype-dance (F).
+Possess the ref and press F facing Tank. Or possess Rocco and dance next to Tank.
+Grab the "match ball" on the centre spot
+Down the tunnel and onto the pitch!
+The part is on the centre spot.
+Run to the middle of the pitch.
+Even the toughest steward can't resist a feathery dance...
+Rules are rules. Someone carries a red card...
+The crowd is bored. Blow the kick-off whistle, then give them a reason to do the wave.
+Tank leaves the tunnel!
+KICK-OFF! The crowd roars!
+The whole stadium does the wave!
+Fizzwick SuperMart
+Manager Facet found the part and locked it in his back office "for lost property". He never, ever leaves the STAFF ONLY door.
+Open 24/7 · Mostly
+LOST PROPERTY · DO NOT TOUCH
+Employee of the Month
+"Mr. Facet. Every month. Since 1998. — Glim"
+COLD ROOM
+AISLE 5
+Aisle 5
+"There has been a clean-up on aisle 5 since 2009. — Glim"
+PA: "Mr. Facet to checkout ONE!"
+The store PA microphone. Only cashiers are allowed to use it
+Mr. Facet to checkout one. URGENT price check!
+BALL PIT · KIDS ONLY
+Dive into the ball pit!
+BALL PIT · KIDS ONLY (strictly enforced)
+WHEEEE! ...ooh, shiny!
+Ball Pit
+"Found: 3 socks, a phone, and a very old fry. — Glim"
+Mr. Facet guards the STAFF ONLY door. "Lost property is MY department."
+Staff only. You are not staff.
+I don't do promotions.
+I AM the manager.
+I've survived Black Friday.
+Get Mr. Facet away from the STAFF ONLY door
+A manager always answers the PA... and always runs to a screaming child.
+Clara the cashier can use the PA microphone at checkout 1. Pip the brat can throw a tantrum (F).
+Possess Clara and press F at the microphone on checkout 1. Or possess Pip and scream near Mr. Facet.
+Take the part from the back office
+The STAFF ONLY door is free!
+The part is on the manager's desk in the back office.
+Go through the STAFF ONLY door and walk to the desk.
+The manager always answers the store PA...
+Nobody can ignore a screaming child...
+Something shiny is buried in the ball pit. Kids only, though.
+Mr. Facet leaves the STAFF ONLY door!
+Pip found something in the ball pit!
+Quark Laboratories
+Prof. Volta sealed the part in the Containment Chamber "for science". The chamber only opens with full power, and the lab is in power-saving mode.
+QUARK LABORATORIES
+Safety third!
+POWER LEVEL
+SEALED · needs FULL POWER
+Containment Chamber
+CONTAINMENT · DO NOT OPEN (FOR SCIENCE)
+BACKUP GEN A
+BACKUP GEN B
+Zap the generator
+A dead backup generator. It needs a jump-start... a big electric one
+GENERATOR ROOM
+PANCAKE'S HABITAT
+WHEEL ROOM
+Run in the wheel!
+A giant exercise wheel wired to the mains. Built for something small and energetic
+Hamster Power
+"The whole lab runs on one guinea pig. Respect. — Glim"
+RELAY · HEAVY LOAD ONLY
+ROBOTICS BAY
+TELEPORTER (PROTOTYPE)
+Zap the teleporter
+An experimental teleporter. Only its inventor knows how to start it
+The teleporter needs FULL POWER first
+Eureka! Something came THROUGH!
+Do Not Step On
+"Last week it teleported a sandwich. Into a cat. — Glim"
+Tesla Coil
+"My antennae have been sparking for an hour. — Glim"
+Restore FULL POWER to the lab
+Two ways to make power: the backup generators, or the wheel + relay.
+Prof. Volta can zap both generators. Or Pancake runs in the wheel (through the tube) while B0LT stands on the relay plate.
+Possess Volta and press F at Gen A and Gen B. Or possess Pancake, crawl through the tube and run in the wheel (F); then possess B0LT and stand on the yellow relay plate.
+Grab the part from the Containment Chamber
+The chamber is open!
+Walk inside the glass chamber.
+The part floats on the pedestal.
+Someone here is basically a walking battery...
+A tiny runner and a heavy robot could share the work...
+The prototype teleporter is just waiting for power and its inventor.
+FULL POWER!
+Generator online · power 1/2
+The wheel spins! Now the relay needs a heavy load.
+The Containment Chamber hisses open!
+City Hall · the big festival
+The last part is in the City Treasury, labelled "The Fizzwick Meteor". The whole town is at the festival, Glim's saucer is parked in the plaza, and it is time to go home.
+CITY HALL
+Est. whenever
+CITY HALL · closed for the festival. Only the Mayor can open it
+City Hall
+SERVICE DOOR · locked. A professional could pick it
+Service door
+CITY TREASURY · THE FIZZWICK METEOR
+Sign "Glim Appreciation Day" into law
+The Mayor's desk. A blank decree and a VERY official pen
+By the power vested in me... GLIM DAY!
+Hall of Mayors
+"Fourteen portraits. Every single one is Mayor Bumbleton. — Glim"
+Wishing Fountain
+"I wished for a saucer part. A pigeon took my coin. — Glim"
+HAPPY FIZZWICK DAY!
+CANDY FLOSS
+SPACE JELLY
+SERVICE ALLEY
+PARKING: SAUCERS ONLY (1)
+Guard Gertie protects the Mayor's stage. "No autographs!"
+The Mayor is BUSY being festive.
+I outrank you.
+I've seen better clowns.
+Guard Waldo patrols the street by the service alley. Don't get caught being shady!
+Get inside City Hall
+Only the Mayor can open the front doors. There is also a service door round the side...
+Get the Mayor off his stage (Guard Gertie can be lured by a song or scared by a ghost) and DECREE the doors open. Or a pickpocket could pick the service door.
+Velvet sings (F) or Mopewell BOOs (F) near Gertie; then possess the Mayor and press F at the front doors. Or possess Slink, avoid Waldo, and pick the service door on the east side (F).
+Take the last part from the City Treasury
+The "Fizzwick Meteor" is on the red podium.
+Walk to the back of the hall.
+Walk into the part!
+Launch your saucer and go home!
+Back to the plaza!
+The saucer is parked by the fountain.
+Press E at the saucer.
+Only one person can open the front doors today...
+Every building has a back door...
+The Mayor keeps a blank decree on his desk. What would he sign into law, if someone else held the pen?
+Gertie leaves the stage stairs!
+All ten parts! Run to the saucer!
+Fizzwick Square
+No guards, no rules: possess anyone and cause harmless mayhem.
+FIZZWICK SQUARE
+
+
+
+More help
+Hint
+Use
+
+
+
+Find the saucer part
+Never get caught
+Find the secret star
+
+Continue
+Play
+
+Sound off
+Sound on
+
+
+
+
+Chaos!
+Chaos · after level 3
+Chaos mode unlocks after level 3.
+Finish the previous level first.
+
+Replay
+Done today!
+Double coins once per day
+Chaos
+Not caught yet!
+Secret star found
+
+
+
+
+
+· replay to find the others!
+
+
+
+No medal
+Bronze!
+Silver!
+
+
+
+
+3-day daily streak
+
+
+
+Hidden trophy: keep experimenting!
+
+Off
+On
+High
+Low
+
+Erase all stars, coins and costumes?
+Yes, erase everything
+
+
+
+FOUNTAIN SQUARE
+UFO OVER STATION?
+Fizzwick Gazette
+LOST: ONE HAT
+(very tall, answers to Officer)
+GLITTERBOX MALL
+City Pass holders only
+Opens at 3 Star Cores
+Opens at 4 Star Cores
+Scream Machine
+Conga Line
+Crowd Pleaser
+Heavy Hitter
+Body Surfer
+Classic Glim
+Train Conductor
+Dapper Groom
+Little Ringmaster
+Museum Mummy
+Garden Sprout
+Movie Starlet
+Super Fan
+Lab Rat
+Mini Mayor
+Ruby Glim
+Sunny Glim
+Grape Glim
+Sky Glim
+Bubblegum
+Midnight
+Petit Chef
+Deputy Glim
+Clowny
+Punk Rocker
+Disco Fever
+Professor
+Beatnik Poet
+Smooth Operator
+Royal Highness
+Solid Gold
+Zebra
+Inferno
+Cosmic
+Ghost Glim
+First Ride
+Body Hopper
+Triple Twinkle
+Homeward Bound
+Constellation
+Lateral Thinker
+Full House
+Animal Magnetism
+Fashion Icon
+Postmaster General
+Agent of Chaos
+Daily Disaster
+Busted!
+Mass Hysteria
+Shock Therapy
+Professional Haunter
+Sticky Fingers
+Heavy Lifting
+King of Fizzwick
+Ding Ding Ding
+needs Slink
+put it here
+the scientist can power this
+something strong could break this
+Glitterbox Mall
+Big Top Bonanza
+Museum of Peculiar History
+Fizzwick City Hall
+Fountain Square
+City Pass
+Velvet's Lucky Mic
+Velvet refuses to sing a note without it.
+Mega Burger
+Triple Soufflé
+Cotton Candy
+Backstage Keycard
+Moose's keycard for the ringmaster's trailer.
+Cannon Fuse
+Stamped Permit
+Rubber Duck
+Lost Wallet
+Crash Landing
+steamer trunk
+heavy crate
+Small Enough
+Wedding Crashers
+Here Comes the Bride
+Everybody Conga!
+Send in the Clown
+Night at the Museum
+Through the Bars
+Park Panic
+Bird's-Eye View
+Jack of All Trades
+Lights, Camera, Abduction!
+That's a Wrap!
+Bring the House Down
+CUT! Take five!
+Final Whistle
+Pitch Invasion
+Sent Off!
+Clean-up on Aisle 5
+Price Check!
+Meltdown
+Mad Science
+It's ALIVE!
+Fizzwick Day
+By Order of the Mayor
+Inside Job
+the Fizzwick Meteor
+The Ticket Inspector
+Hop out
+Jump
+Exit
+Run
+Shell Switch game view
+Star Cores
+Mute sound
+Pause
+Suspicion
+A tiny alien. A whole town of bodies.
+Wardrobe
+Collection
+Settings
+WASD move · Mouse look · E possess / use · F ability · Q hop out · Space jump · H hint · P pause
+Are you sure?
+Cancel
+Level {0}: {1}
+Chaos mode
+Title
+Solutions {0}/{1}
+Best {0}
+{0} postcards
+costume
+costume: ???
+Best {0} · gold {1}
+Best {0} · gold {1} · gold unlocks
+Chaos Mode
+Fizzwick Square · possess anyone
+No guards, no rules. Possess anybody in town and cause as much harmless mayhem as you can before the clock runs out.
+Daily: {0}
+{0} · streak {1}
+Paused
+Caught {0}× this attempt (restart to try again)
+Resume
+Restart level
+Restart challenge
+I'm stuck! (back to checkpoint)
+Quit to map
+Part recovered!
+NEW
+NEW +{0}
+Time
+BEST
+Star Bits
+Postcards
+Coins
+New costume unlocked! Try it on in the Wardrobe.
+Solutions found {0}/{1}
+Solutions found {0}/{1} · replay to find the others!
+Next level
+Back to the map
+Map
+Time's up!
+Daily · {0}
+Score
+Best
+Medals
+Costume unlocked:
+Try again
+Back
+Glim's disguises: {0}/{1}. Earn coins by finishing levels, stars and new solutions.
+Wearing
+Wear
+Hidden in level {0}
+Chaos gold: {0}
+Hosts
+Stars
+Costumes
+Trophies
+Not yet possessed.
+F · {0}
+Sound
+Music volume
+Sound effects
+Camera sensitivity
+Invert camera Y
+Graphics quality
+Reduce motion & shake
+Objective marker
+Move
+Possess / use / talk
+Host ability
+Hop out of host
+Camera (click to lock)
+Erase saved progress
+Language
+Auto
+NEW HOST DISCOVERED
+Let's go!
+HOME, SWEET ORBIT
+With ten parts back in place, Glim's saucer hiccups into the sky. Down in Fizzwick, a porter, a bride, a lion, a night watchman, a pigeon, a film director, a referee, a cashier, a robot and a mayor all wake up with the same strange craving for space jelly.
+THE END ... for now. Chaos mode, hidden stars, secret solutions and {0} costumes are still waiting in Fizzwick.
+Design, code, art, music and sound: made from scratch, procedurally.
+Thank you for playing!
+{0} Got <b>{1}</b> — {2}
+{0} Got <b>{1}</b>
+{0} New solution found: <b>{1}</b>
+{0} Costume found: <b>{1}</b>! Wear it from the Wardrobe.
+<b>{0}</b> sees you coming! Sneak up from <b>behind</b>, or distract them first.
+You are now <b>{0}</b> · F: {1}
+{0} <b>Alarm!</b> {1} caught Glim. Back to the last checkpoint.{2}
+Possess {0}
+Possess {0} (they see you!)
+Hop into {0}
+Hop into {0} (they see you!)
+Give {0}
+Talk to {0}
+Chat
+Pickpocket {0}
+Zap {0}?!
+Feed {0}
+Swiped <b>{0}</b>!
+Swiped {0}!
+{0} Checkpoint reached
+Level {0} · step {1}/{2}
+Needs {0}.
+Needs {0}. Go possess them!
+Needs {0}. Hop over to them (E) or hop out (Q).
+{0} or {1}
+You are <b>{0}</b>! Every host has a special ability on <b>{1}</b>. The bar at the bottom shows what <b>E</b> and <b>F</b> do right now.
+Body-hop! Press <b>E</b> next to another character to jump straight into them, no need to hop out first.
+{0} seconds · {1}
+{0} left
+next medal at {0}
++{0} {1}
+{0} <b>+{1} coins</b>
+{0} Trophy: <b>{1}</b><br><small>{2}</small>
+{0} Postcard: <b>{1}</b><br><small>{2}</small>
+Too heavy · needs someone very strong
+Open {0}
+Use {0}
+{0}: needs {1}
+{0}: locked · Slink can pick it
+{0}: only the Mayor's decree opens it
+{0}: {1}
+only {0} can open it
+Pick lock
+{0}: dead · Prof. Volta can zap it
+Zap {0}
+Kitchen · only Chef Bun can cook {0} here
+Cook {0}
+Cooking {0}…
+Pull {0}
+Take {0}
+Climb in! (aimed at {0})
+Aimed at {0} · needs muscles to turn
+Turn cannon (→ {0})
+Glim's saucer · {0}/10 parts
+Only {0} can do this
+Power {0}/2
+{0} ({1})
+{0}…
+{0} · {1}m
+Heavy lifting! Walk somewhere and press <b>F</b> again to put it down.{0}
+Press <b>{0}</b> to hop out. Hosts stay where you leave them.
+*yaaawn*
+Auto ({0})
+BAGGAGE
+BANDSTAND
+BUFFET
+CATERING
+CEREAL
+CHAOS
+CIRCUS
+CURATOR
+FROZEN
+GELATO
+KITCHEN
+LASERS
+LEMONADE
+MALL
+MAZE
+MUSEUM
+NACHOS
+OFFICIALS
+PETS
+POPCORN
+ROAR
+SCARVES
+SECURITY
+SNACKS
+STAFF
+STAGE
+STATION
+SUPERMART
+TAXI
+TICKETS
+Space
+— {0}
+Officer Pepper
+Officer Pina Pepper
+Chef Bun
+Chef Bun Bonbon
+Prof. Volta
+Prof. Volta Quark
+Night Watchman Otto
+Guard Gertie
+Guard Waldo
+Stage Manager Gus
+Ringmaster Rosalind
+Moose the Bouncer
+Madame Tilly
+Curator Orla
+Receptionist Doris
+Mayor Bumbleton
+Uncle Tano
+Ref Whistlewood
+Keeper Hazel
+King of the Ring
+OPEN!
+"Clean-up on aisle 5!"
+"Mr. Facet to checkout ONE!"
+♥︎ Velvet ♥︎
+Decree: OPEN!

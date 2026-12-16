@@ -31,7 +31,8 @@ Platform: CrazyGames only (Playgama backend to be removed at the end).
 - [x] 4. Levels 2-10 (Wedding, Circus, Museum, Park, Film Studio, Stadium, Supermarket, Lab, City Hall finale)
 - [x] 5. Chaos mode and daily challenge
 - [x] 6. Costumes, collection, trophies, coins
-- [ ] 7. i18n (6 languages), auto quality, rotate prompt — not started (English only for now)
+- [x] 7a. i18n: en/it/es/pt/fr/de (src/i18n, English-keyed dictionaries, auto-detect + Language setting)
+- [ ] 7b. auto quality, rotate prompt
 - [~] 8. Bots: every level has a bot covering both solutions + secret (+ costume where tricky). Captures, covers/trailer and CrazyGames zip still to redo for 2.0.
 
 ## Log
@@ -40,3 +41,4 @@ Platform: CrazyGames only (Playgama backend to be removed at the end).
 - Levels 4-10 built and verified with bots (scripts/bot/L0X.cjs, L10.cjs). Run: `npx vite build`, `npx vite preview --port 4188`, then `node scripts/bot/L05.cjs [route]`.
 - Engine fixes found by bots: "Chat" prompt yields to objects; cannon E prompt beats nearby hosts (`ePrio`); finale levels end on the saucer launch (`LevelDef.finale`, `Game.endFinale`).
 - Headless note: swiftshader runs ~3 fps, so bots wait on flags (`until`) rather than fixed delays.
+- i18n: `src/i18n/en.txt` lists every English string (line = id); `xx.txt` holds `id|translation`. Keys with `{0}` are patterns. `tr()` is applied at the HUD/signs/menus display sinks; game logic stays English. Bots run in a language with `GAME_LANG=de`, and `MISS_OUT=file` dumps untranslated strings.
