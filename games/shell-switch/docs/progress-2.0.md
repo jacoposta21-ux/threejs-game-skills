@@ -33,7 +33,8 @@ Platform: CrazyGames only (Playgama backend to be removed at the end).
 - [x] 6. Costumes, collection, trophies, coins
 - [x] 7a. i18n: en/it/es/pt/fr/de (src/i18n, English-keyed dictionaries, auto-detect + Language setting)
 - [x] 7b. Auto graphics quality (src/core/AutoQuality.ts: FPS governor over 6 tiers; Settings cycles Auto/High/Low) and portrait-phone rotate prompt (#rotate, skippable, pauses play)
-- [~] 8. Bots: every level has a bot covering both solutions + secret (+ costume where tricky). Captures, covers/trailer and CrazyGames zip still to redo for 2.0.
+- [x] 8. Bots: every level has a bot covering both solutions + secret (+ costume where tricky).
+- [x] 9. Store media from the real game: covers (16:9, 2:3, 1:1) and 30 s trailers (16:9, 2:3) via scripts/media (see its README).
 
 ## Log
 - 2026-12-16: design approved; started the framework.

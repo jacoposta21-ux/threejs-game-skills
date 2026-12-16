@@ -12,7 +12,9 @@
     "inspect:canvas": "node scripts/inspect-threejs-canvas.mjs",
     "bot": "bash tests/bot/run.sh",
     "build:crazygames": "tsc && vite build --mode crazygames",
-    "build:single": "npm run build && python3 scripts/build-single-file.py"
+    "build:single": "npm run build && python3 scripts/build-single-file.py",
+    "media:covers": "node scripts/media/covers.mjs media/covers",
+    "media:trailer": "node scripts/media/trailer.mjs landscape media/trailer/land && node scripts/media/trailer.mjs portrait media/trailer/port"
   },
   "dependencies": {
     "lil-gui": "^0.21.0",
