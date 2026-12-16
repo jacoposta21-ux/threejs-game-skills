@@ -36,6 +36,9 @@ export const CELEBRATIONS = [
 /** Reward for the daily challenge, in XP. */
 export const DAILY_XP = 2000;
 
+/** Bonus for the first win of each day, in XP. */
+export const FIRST_WIN_XP = 1000;
+
 /**
  * Daily challenges. `metric` reads the match log; `per: 'match'` needs it in a single match,
  * otherwise progress adds up over the day. `court` / `mode` limit where it counts.
@@ -95,6 +98,9 @@ export const META_DEFAULTS = {
   streak: 0,
   lastDailyDone: null,
   hints: [],
+  autoLevel: 'easy', // AI level used while the setting is AUTO
+  autoForm: 0, // recent results: + good, - bad; two either way moves the level
+  firstWinDay: null, // day the first-win-of-the-day bonus was last paid
 };
 
 /** Today's challenge state, rolled over if the saved one is from another day. */
@@ -130,4 +136,36 @@ export function applyDaily(data, log, day = today()) {
 /** XP a match is worth: its style points, plus a bonus for winning. */
 export function matchXp(log) {
   return Math.round(log.style + (log.wins ? 1000 : 0));
+}
+
+/** The first level-locked item still ahead of a level (boots or celebration), or null. */
+export function nextUnlock(level) {
+  const items = [...BOOTS.map((b) => ({ ...b, kind: 'boots' })), ...CELEBRATIONS.map((c) => ({ ...c, kind: 'celebration' }))];
+  return items.filter((it) => it.level > level).sort((a, b) => a.level - b.level)[0] ?? null;
+}
+
+/** Milliseconds until the player's local midnight (when the next challenge starts). */
+export function timeToTomorrow(date = new Date()) {
+  const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+  return next - date;
+}
+
+const AUTO_LEVELS = ['easy', 'normal', 'hard'];
+
+/**
+ * AUTO AI level after a match: winning by two or more is a good result (a big win counts double),
+ * losing by two or more a bad one. Two net results either way move the level one step.
+ * Returns the new level if it changed, else null.
+ */
+export function applyAutoLevel(data, goalDiff) {
+  const delta = goalDiff >= 4 ? 2 : goalDiff >= 2 ? 1 : goalDiff <= -2 ? -1 : 0;
+  data.autoForm = (data.autoForm ?? 0) + delta;
+  const i = AUTO_LEVELS.indexOf(data.autoLevel ?? 'easy');
+  let next = i;
+  if (data.autoForm >= 2 && i < AUTO_LEVELS.length - 1) next = i + 1;
+  else if (data.autoForm <= -2 && i > 0) next = i - 1;
+  if (data.autoForm >= 2 || data.autoForm <= -2) data.autoForm = 0;
+  if (next === i) return null;
+  data.autoLevel = AUTO_LEVELS[next];
+  return data.autoLevel;
 }

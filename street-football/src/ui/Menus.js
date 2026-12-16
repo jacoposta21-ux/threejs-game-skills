@@ -50,7 +50,9 @@ export class Menus {
     for (const btn of document.querySelectorAll('[data-results]')) {
       btn.addEventListener('click', () => {
         this.click();
-        if (btn.dataset.results === 'again') handlers.restart();
+        const r = btn.dataset.results;
+        if (r === 'again') handlers.restart();
+        else if (r === 'next') handlers.next();
         else handlers.quit();
       });
     }
@@ -207,7 +209,7 @@ export class Menus {
   showOnly(name) {
     for (const id of SCREENS) $(id).classList.toggle('hidden', id !== name);
     this.current = name;
-    const first = name && $(name)?.querySelector('button:not([disabled])');
+    const first = name && $(name)?.querySelector('button:not([disabled]):not(.hidden)');
     if (first && !matchMedia('(pointer: coarse)').matches) first.focus({ preventScroll: true });
   }
 
@@ -242,6 +244,18 @@ export class Menus {
     $('results-title').textContent = opts.title ?? 'FULL TIME';
     $('results-mode').textContent = opts.mode ?? '';
     $('results-again').textContent = opts.again ?? 'PLAY AGAIN';
+    // NEXT MATCH leads (a new court and opponent); the tournament has its own next step.
+    const next = $('results-next-btn');
+    next.classList.toggle('hidden', !opts.next);
+    if (opts.next) next.textContent = opts.next;
+    $('results-again').classList.toggle('primary', !opts.next);
+    const lv = opts.progress;
+    $('results-level').classList.toggle('hidden', !lv);
+    if (lv) {
+      $('results-lv').textContent = lv.level;
+      $('results-xp').style.transform = `scaleX(${Math.min(1, lv.fill).toFixed(3)})`;
+      $('results-next').textContent = lv.text;
+    }
     if (opts.home) $('final-home').textContent = opts.home;
     if (opts.away) $('final-away').textContent = opts.away;
     const rows = Object.entries(stats).map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('');

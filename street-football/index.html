@@ -52,7 +52,7 @@
         </div>
         <div id="trick-name" aria-live="off"></div>
         <div id="hint" class="hidden" aria-live="polite"><kbd id="hint-key"></kbd><span id="hint-text"></span></div>
-        <div id="lobby-bar"><span>FREE PLAY</span><small>Practise with the ball · <kbd>ESC</kbd> or <kbd>M</kbd> for the menu</small><button type="button" id="lobby-menu-btn">MENU</button></div>
+        <div id="lobby-bar"><span>FREE PLAY</span><small>Practise with the ball · <kbd>ESC</kbd> or <kbd>M</kbd> for the menu</small><button type="button" id="lobby-menu-btn">MENU</button><button type="button" id="lobby-play-btn">PLAY MATCH <kbd>ENTER</kbd></button></div>
         <aside id="controls-card">
           <button type="button" id="controls-toggle" aria-expanded="true">CONTROLS <small>C</small></button>
           <div class="cc-body">
@@ -115,6 +115,7 @@
             <small id="daily-where"></small>
             <div class="xpbar"><i id="daily-fill"></i></div>
             <footer><b id="daily-prog"></b><span id="daily-reward"></span></footer>
+            <p id="daily-bonus"></p>
           </div>
         </aside>
       </section>
@@ -170,7 +171,7 @@
           <label>CROWD &amp; STREET<input type="range" min="0" max="1" step="0.05" id="vol-ambience" /></label>
           <label class="check">MUTE<input type="checkbox" id="mute-check" /></label>
           <div class="seg" data-setting="quality"><span>GRAPHICS</span><button type="button" data-value="low">LOW</button><button type="button" data-value="medium">MED</button><button type="button" data-value="high">HIGH</button></div>
-          <div class="seg" data-setting="difficulty"><span>AI LEVEL</span><button type="button" data-value="easy">EASY</button><button type="button" data-value="normal">NORMAL</button><button type="button" data-value="hard">HARD</button></div>
+          <div class="seg" data-setting="difficulty"><span>AI LEVEL</span><button type="button" data-value="auto">AUTO</button><button type="button" data-value="easy">EASY</button><button type="button" data-value="normal">NORMAL</button><button type="button" data-value="hard">HARD</button></div>
           <label class="check">CAMERA SHAKE<input type="checkbox" id="shake-check" /></label>
         </div>
         <p class="hint" id="settings-note"></p>
@@ -191,9 +192,11 @@
         <h2 id="results-title">FULL TIME</h2>
         <p class="results-mode" id="results-mode"></p>
         <div class="final"><span class="badge" id="final-home">CAN</span><strong id="final-score">0 - 0</strong><span class="badge away" id="final-away">VRB</span></div>
+        <div id="results-level"><b>LV <span id="results-lv">1</span></b><div class="xpbar"><i id="results-xp"></i></div><small id="results-next"></small></div>
         <div class="stats" id="final-stats"></div>
         <nav class="menu-list">
-          <button type="button" class="menu-btn primary" data-results="again" id="results-again">PLAY AGAIN</button>
+          <button type="button" class="menu-btn primary" data-results="next" id="results-next-btn">NEXT MATCH</button>
+          <button type="button" class="menu-btn" data-results="again" id="results-again">PLAY AGAIN</button>
           <button type="button" class="menu-btn" data-results="menu">MAIN MENU</button>
         </nav>
       </section>

@@ -1,8 +1,8 @@
-# Release notes — v1.12.1
+# Release notes — v1.13.0
 
 ## Deliverable
 
-`npm run package` → `release/rua10-crazygames-v1.12.1.zip` (static build, 33 files, `index.html` at the root, relative paths). The same `dist/` can be served from any static host. Hashed files under `assets/` can be cached forever; `index.html` should be served with `no-cache`.
+`npm run package` → `release/rua10-crazygames-v1.13.0.zip` (static build, 34 files, `index.html` at the root, relative paths). The same `dist/` can be served from any static host. Hashed files under `assets/` can be cached forever; `index.html` should be served with `no-cache`.
 
 | Piece | Compressed (gzip) |
 | --- | --- |
@@ -12,13 +12,14 @@
 | Characters (2 bodies, hair, animations) | 1.12 MB |
 | Fonts (woff2 and woff fallbacks; a browser downloads only the three woff2 files it needs) | 0.27 MB |
 | Recorded audio (6 MP3 files) | 0.06 MB |
-| **Zip total** | **2.94 MB** |
+| **Zip total** | **2.96 MB** |
 
 `npm run build:single` also produces `dist-single/index.html` (7.7 MB, everything inlined) for handing the game around as one file. It is not the CrazyGames upload.
 
-## What is in v1.12.1
+## What is in v1.13.0
 
-- **Home screen:** free play on an empty court with a controls card; the menu opens over it (Esc / M / MENU).
+- **Home screen:** free play on an empty court with a controls card; PLAY MATCH (or ENTER) starts a match straight away, the menu opens over it (Esc / M / MENU).
+- **Between matches:** NEXT MATCH moves to the next court; a level bar shows the next unlock; first win of the day +1,000 XP; AUTO AI level that starts new players on Easy and follows their results.
 - **Modes:** Quick Match, First to 5, Style Challenge, 1 v 1, three-round Tournament.
 - **Content:** five courts, six teams with rated players, and unlockable second kits with saved progress.
 - **Moves:**

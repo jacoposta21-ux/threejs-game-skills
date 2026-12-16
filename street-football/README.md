@@ -1,4 +1,4 @@
-# RUA 10 — Street Football (v1.12.1 — release candidate)
+# RUA 10 — Street Football (v1.13.0 — release candidate)
 
 A 3D arcade street-football game for the browser: Three.js rendering, Rapier physics, a loose physically simulated ball, skeletal animation, and a Brazilian street court. It is built for CrazyGames-style distribution: one static bundle that loads fast.
 
@@ -17,7 +17,7 @@ Production build, local preview and the CrazyGames upload:
 ```bash
 npm run build      # outputs dist/ (relative paths, deploy anywhere)
 npm run preview    # http://127.0.0.1:4188
-npm run package    # build + checks + release/rua10-crazygames-v1.12.1.zip
+npm run package    # build + checks + release/rua10-crazygames-v1.13.0.zip
 ```
 
 Single self-contained HTML (double-click to play from disk, works offline; about 7.6 MB, physics WASM and models inlined):
@@ -97,6 +97,18 @@ Control follows the ball automatically: when a teammate wins it or receives your
   - On top: a stinger wipe in and out, a white flash on each cut, the scorer's name and number, and a "press any key to skip" hint.
   - Film look: grade, grain and a heavier vignette.
   - The ball trail now draws on the shot.
+
+## v1.13.0 — from free play into matches
+
+The CrazyGames numbers after launch: 82% of visitors start playing and 67% stay a minute, but only 8.5% reach ten minutes (average 4m11s, about one match). Getting from free play to a match took four screens, and nothing pulled a player into a second one. This version works on that.
+
+- **PLAY MATCH in free play.** A yellow button on the free-play bar (and ENTER) starts a Quick Match straight away with the saved team and court. MENU stays for modes, teams and courts.
+  - New players are pointed at it after a goal in free play or 20 s: the button pulses and a line says "READY? PRESS ENTER FOR A 3 V 3 MATCH" ("TAP PLAY MATCH" on touch). The pulse stops after the first match.
+  - Portrait phones show just MENU and PLAY MATCH; landscape phones drop the key hints.
+- **AUTO AI level (new default).** New players start on Easy. A win by two or more counts as one good result (four or more counts double), a loss by two or more as one bad result; two net results either way move the AI one step (Easy ↔ Normal ↔ Hard). The results screen says when it changes. Settings → AI LEVEL gains AUTO; a level picked by hand is kept. The tournament keeps its own levels.
+- **NEXT MATCH.** The results screen leads with "NEXT MATCH • NEW YORK": same mode, the next court and its home side, so the cities come one after the other. PLAY AGAIN and MAIN MENU sit beside it. The buttons stay at the bottom of the screen while the stats scroll; landscape phones get one row of buttons and a smaller header.
+- **Level bar on the results screen,** with the XP to the next level and what it unlocks ("1,000 XP to level 2 • unlocks GOLD boots").
+- **First win of the day: +1,000 XP.** Shown on the results screen and on the menu's daily card, with the time until the next challenge once it is done.
 
 ## v1.12.1 — SDK call order
 
@@ -390,7 +402,7 @@ Checks:
 3. **Defending:** lose the ball and the AI attacks — the carrier dribbles at goal, passes when pressed, shoots from range. Press **Q** to jump to the teammate nearest the ball, close in, and press **F** to tackle. Win it from the front: tackles from behind fail more and the victim staggers when you win it cleanly.
 4. **Interceptions and blocks:** stand in a passing lane to steal passes; stand in front of a shot and it bounces off you (BLOCKED!).
 5. **Scoring:** both teams score; the scorer celebrates, the other team kicks off. 3:00 match, full-time stats (shots for/against, passes, tackles, steals, style).
-6. **AI level:** Settings → AI LEVEL Easy / Normal / Hard changes how fast the AI thinks, how often and how well it tackles, how hard it presses, pass accuracy and shooting range, plus keeper reactions.
+6. **AI level:** Settings → AI LEVEL Auto / Easy / Normal / Hard (Auto, the default, starts on Easy and follows your results) changes how fast the AI thinks, how often and how well it tackles, how hard it presses, pass accuracy and shooting range, plus keeper reactions.
 
 ## How to test Phase 1 features
 

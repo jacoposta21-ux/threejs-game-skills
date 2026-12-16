@@ -27,7 +27,7 @@ import { buildNeighborhood } from '../world/Neighborhood.js';
 import { buildFestoons } from '../world/Festoons.js';
 import { applyVenueLighting } from '../world/Environment.js';
 import { VENUE_STYLE, buildVenueBackdrop } from '../world/Venues.js';
-import { BOOTS, CELEBRATIONS, DAILY_XP, applyDaily, challengeWhere, dailyState, levelFor, matchXp } from './Meta.js';
+import { BOOTS, CELEBRATIONS, DAILY_XP, FIRST_WIN_XP, applyAutoLevel, applyDaily, challengeWhere, dailyState, levelFor, matchXp, nextUnlock, timeToTomorrow, today } from './Meta.js';
 import { Hints } from '../ui/Hints.js';
 import { Commentary } from '../ui/Commentary.js';
 import { MODES, Progress, TEAM_LIST, TOURNAMENT_ROUNDS, UNLOCKS, VENUES, teamById } from './Content.js';
@@ -58,7 +58,7 @@ export class Game {
     this.storage = storage;
     // Phones and tablets default to Low (mobile render budget); desktops to Medium.
     const handheld = matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 500;
-    this.settings = { quality: handheld ? 'low' : 'medium', difficulty: 'normal', shake: true, ...this.loadJson(SETTINGS_KEY) };
+    this.settings = { quality: handheld ? 'low' : 'medium', difficulty: 'auto', shake: true, ...this.loadJson(SETTINGS_KEY) };
     if (!QUALITY[this.settings.quality]) this.settings.quality = 'medium';
     this.quality = QUALITY[this.settings.quality];
 
@@ -123,9 +123,9 @@ export class Game {
       // Home defends +X (attacks -X); away defends -X.
       const kf = new Footballer({ lib, physics, scene: this.scene, look: keeperLook(teamId, ROSTERS[`${teamId}Keeper`]) });
       team.keeper = new KeeperAI(kf, this.ball, this.events, this.rng, -team.attackSign, this.match);
-      team.keeper.difficulty = this.settings.difficulty;
+      team.keeper.difficulty = this.aiLevel();
       team.ai = new TeamAI(this.match, teamId, this.rng);
-      team.ai.difficulty = this.settings.difficulty;
+      team.ai.difficulty = this.aiLevel();
       this.footballers.push(kf);
     }
     this.human = null;
@@ -155,6 +155,8 @@ export class Game {
         meta: () => ({ level: levelFor(this.progress.data.xp).level, boots: this.progress.data.boots, celebration: this.progress.data.celebration, BOOTS, CELEBRATIONS }),
         resume: () => this.resume(),
         restart: () => this.restartFromMenu(),
+        next: () => this.nextMatch(),
+        quickPlay: () => this.quickPlay(),
         quit: () => this.quitToMenu(),
         setMuted: (m) => this.setMuted(m),
         setSetting: (k, v) => this.setSetting(k, v),
@@ -211,6 +213,13 @@ export class Game {
     muteBtn.addEventListener('click', () => this.setMuted(!this.audio.settings.muted));
     document.getElementById('pause-btn').addEventListener('click', () => (this.phase === 'lobby' ? this.openLobbyMenu() : this.pause()));
     document.getElementById('lobby-menu-btn').addEventListener('click', () => this.openLobbyMenu());
+    document.getElementById('lobby-play-btn').addEventListener('click', () => this.quickPlay());
+    window.addEventListener('keydown', (e) => {
+      if ((e.code === 'Enter' || e.code === 'NumpadEnter') && this.phase === 'lobby' && !this.lobbyMenu && !e.repeat) {
+        e.preventDefault();
+        this.quickPlay();
+      }
+    });
     // Free play: the controls card folds away (button or C).
     const card = document.getElementById('controls-card');
     const toggleCard = () => {
@@ -355,12 +364,7 @@ export class Game {
   setSetting(key, value) {
     this.settings[key] = value;
     this.storage.set(SETTINGS_KEY, JSON.stringify(this.settings));
-    if (key === 'difficulty') {
-      for (const t of Object.values(this.match.teams)) {
-        t.keeper.difficulty = value;
-        t.ai.difficulty = value;
-      }
-    }
+    if (key === 'difficulty') this.applyDifficulty(this.aiLevel());
     if (key === 'shake') this.cameraRig.shakeEnabled = value;
     if (key === 'quality') {
       this.quality = QUALITY[value];
@@ -514,6 +518,9 @@ export class Game {
     $('daily-card').classList.toggle('done', state.done);
     $('daily-streak').textContent = d.streak > 0 ? `🔥 ${d.streak} DAY${d.streak > 1 ? 'S' : ''}` : '';
     $('daily-reward').textContent = `+${DAILY_XP} XP`;
+    $('daily-bonus').textContent = d.firstWinDay === today()
+      ? `First win of the day: done • new challenge in ${this.untilTomorrow()}`
+      : `First win of the day: +${FIRST_WIN_XP.toLocaleString('en')} XP`;
   }
 
   /** What the hints need to know this frame. */
@@ -697,6 +704,16 @@ export class Game {
     if (this.human?.benched) this.human = null;
   }
 
+  /**
+   * AI level for the next match. AUTO (the default) starts new players on Easy and moves a step
+   * up after two good results, a step down after two bad ones (see Meta.applyAutoLevel).
+   */
+  aiLevel() {
+    const set = this.settings.difficulty;
+    if (set !== 'auto') return set;
+    return this.progress.data.autoLevel ?? 'easy';
+  }
+
   applyDifficulty(level) {
     for (const t of Object.values(this.match.teams)) {
       t.keeper.difficulty = level;
@@ -720,7 +737,7 @@ export class Game {
     const homeId = this.choice.team;
     let awayId;
     let venue = this.choice.court;
-    let level = this.settings.difficulty;
+    let level = this.aiLevel();
     if (mode.id === 'tournament') {
       this.tournament ??= this.newTournament();
       const r = this.tournament.round;
@@ -809,6 +826,8 @@ export class Game {
     document.getElementById('hud').classList.add('lobby');
     this.cameraRig.setMode('play');
     this.cameraRig.snap(hk.p, this.ball);
+    this.lobbyTime = 0;
+    document.getElementById('lobby-play-btn').classList.toggle('nudge', !!this.lobbyNudged && (this.progress.data.matchesPlayed ?? 0) === 0);
     if (openMenu) this.openLobbyMenu();
     else this.closeLobbyMenu();
   }
@@ -832,6 +851,26 @@ export class Game {
     this.platform.gameplayStart();
     this.syncTouchUi();
     this.canvas.focus?.({ preventScroll: true });
+  }
+
+  /** Free play's PLAY MATCH (button or ENTER): a quick match straight away with the saved team and court. */
+  quickPlay() {
+    if (this.phase !== 'lobby') return;
+    this.menus.click();
+    this.startMode('quick');
+  }
+
+  /**
+   * New players are pointed at a real match once they have had a feel of the ball:
+   * after a goal in free play or 20 s, whichever comes first.
+   */
+  updateLobbyNudge(dt) {
+    this.lobbyTime = (this.lobbyTime ?? 0) + dt;
+    if (this.lobbyNudged || (this.progress.data.matchesPlayed ?? 0) > 0) return;
+    if (this.lobbyTime < 20 && !(this.lobbyGoals > 0 && this.lobbyGoalAt == null)) return;
+    this.lobbyNudged = true;
+    document.getElementById('lobby-play-btn').classList.add('nudge');
+    this.hud.toast(this.touchUi ? 'READY? TAP PLAY MATCH FOR A 3 V 3' : 'READY? PRESS ENTER FOR A 3 V 3 MATCH', 4);
   }
 
   /** ESC in the lobby: open the menu, step back a screen, or close it from the main screen. */
@@ -887,6 +926,7 @@ export class Game {
     if (Math.abs(b.x) < COURT.halfLength + BALL.radius || Math.abs(b.z) > COURT.goalHalfWidth || b.y > COURT.goalHeight) return;
     this.ball.inGoal = true;
     this.lobbyGoalAt = this.time;
+    this.lobbyGoals = (this.lobbyGoals ?? 0) + 1;
     const at = new THREE.Vector3(Math.sign(b.x) * (COURT.halfLength - 1), 2.4, b.z);
     this.hud.popup(this.venueId === 'brazil' ? 'GOL!' : 'GOAL!', at, this.camera, { big: true });
     this.audio.play('cheer', { group: 'crowd', volume: 0.5 });
@@ -1699,6 +1739,7 @@ export class Game {
       this.publishDiagnostics();
       return;
     }
+    if (this.phase === 'lobby' && !this.lobbyMenu) this.updateLobbyNudge(dt);
     if (it.anyPressed) this.audio.unlock().catch(() => {});
     this.phaseTime += dt;
     this.updatePhase(dt, it);
@@ -1953,16 +1994,26 @@ export class Game {
     Object.assign(log, { style: this.style, wins: won ? 1 : 0, cleanWins: won && this.score.away === 0 ? 1 : 0, court: this.venueId, mode: m.id });
     const before = levelFor(this.progress.data.xp).level;
     let dailyDone = false;
+    let firstWin = false;
+    let levelChange = null;
     const xp = matchXp(log);
     if (!this.autoplay) {
       this.progress.update((d) => {
         d.xp += xp;
         dailyDone = applyDaily(d, log);
+        // First win of the day: a reason to come back tomorrow.
+        if (won && d.firstWinDay !== today()) {
+          d.firstWinDay = today();
+          d.xp += FIRST_WIN_XP;
+          firstWin = true;
+        }
+        // AUTO AI level follows how the matches go (the tournament sets its own levels).
+        if (this.settings.difficulty === 'auto' && m.id !== 'tournament' && !m.styleGoal) levelChange = applyAutoLevel(d, this.score.home - this.score.away);
       });
     }
     const after = levelFor(this.progress.data.xp).level;
     const newItems = [...BOOTS, ...CELEBRATIONS].filter((it) => it.level > before && it.level <= after).map((it) => `${it.label} ${BOOTS.includes(it) ? 'boots' : 'celebration'}`);
-    this.metaResult = { xp: xp + (dailyDone ? DAILY_XP : 0), before, after, dailyDone, newItems };
+    this.metaResult = { xp: xp + (dailyDone ? DAILY_XP : 0) + (firstWin ? FIRST_WIN_XP : 0), before, after, dailyDone, firstWin, levelChange, newItems };
     this.newUnlocks = this.autoplay ? [] : this.progress.update((d) => {
       if (won) d.wins += 1;
       d.bestStyle = Math.max(d.bestStyle, this.style);
@@ -1999,8 +2050,10 @@ export class Game {
     if (mr) {
       extra.XP = `+${mr.xp.toLocaleString('en')}${mr.after > mr.before ? `  •  LEVEL UP! ${mr.before} → ${mr.after}` : `  •  LEVEL ${mr.after}`}`;
       const { challenge: c, state } = dailyState(this.progress.data);
-      extra['DAILY CHALLENGE'] = mr.dailyDone ? `DONE! +${DAILY_XP} XP  •  streak ${this.progress.data.streak}` : state.done ? 'Done for today' : `${state.progress.toLocaleString('en')} / ${c.target.toLocaleString('en')} — ${c.text}`;
+      if (mr.firstWin) extra['FIRST WIN OF THE DAY'] = `+${FIRST_WIN_XP.toLocaleString('en')} XP`;
+      extra['DAILY CHALLENGE'] = mr.dailyDone ? `DONE! +${DAILY_XP} XP  •  streak ${this.progress.data.streak}  •  new one in ${this.untilTomorrow()}` : state.done ? `Done  •  new one in ${this.untilTomorrow()}` : `${state.progress.toLocaleString('en')} / ${c.target.toLocaleString('en')} — ${c.text}`;
       if (mr.newItems.length) extra['NEW GEAR'] = mr.newItems.join(', ');
+      if (mr.levelChange) extra['AI LEVEL'] = mr.levelChange === 'easy' ? 'Back to EASY for the next one' : `Up to ${mr.levelChange.toUpperCase()}: they will press harder`;
     }
     if (this.newUnlocks?.length) extra.UNLOCKED = this.newUnlocks.join(', ');
     this.menus.showResults(this.score, {
@@ -2013,7 +2066,35 @@ export class Game {
       'BEST COMBO': s.bestCombo >= 2 ? `x${s.bestCombo}` : '—',
       'STYLE POINTS': this.style,
       [newBest ? 'NEW BEST!' : 'BEST']: newBest ? `${s.goals} goals / ${this.style}` : `${best.goals} goals / ${best.style}`,
-    }, { title, again, home: TEAMS.home.short, away: TEAMS.away.short, mode: m.label });
+    }, { title, again, next: m.id === 'tournament' ? null : `NEXT MATCH • ${this.nextVenue().name}`, home: TEAMS.home.short, away: TEAMS.away.short, mode: m.label, progress: this.progressBar() });
+  }
+
+  /** "5h 12m" until the next daily challenge. */
+  untilTomorrow() {
+    const mins = Math.max(1, Math.round(timeToTomorrow() / 60000));
+    return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+  }
+
+  /** Level bar for the results screen: where you are and the next thing it unlocks. */
+  progressBar() {
+    const { level, into, need } = levelFor(this.progress.data.xp);
+    const next = nextUnlock(level);
+    const togo = need - into;
+    let text = `${togo.toLocaleString('en')} XP to level ${level + 1}`;
+    if (next) text += next.level === level + 1 ? `  •  unlocks ${next.label} ${next.kind}` : `  •  next unlock: ${next.label} ${next.kind} at level ${next.level}`;
+    return { level, fill: into / need, text };
+  }
+
+  /** The court after the current one: NEXT MATCH tours the cities. */
+  nextVenue() {
+    const i = VENUES.findIndex((v) => v.id === this.venueId);
+    return VENUES[(i + 1) % VENUES.length];
+  }
+
+  /** Results screen: the next court (and its home side) with the same mode. */
+  nextMatch() {
+    this.saveChoice({ court: this.nextVenue().id });
+    this.restartFromMenu();
   }
 
   updateMenuCamera(dt) {
@@ -2226,7 +2307,7 @@ export class Game {
             this.simulate(0.3, run);
             hk.requestKick('shot', 0.45);
             this.simulate(0.62, NEUTRAL_INTENTS);
-            k.difficulty = this.settings.difficulty;
+            k.difficulty = this.aiLevel();
           } else if (name === 'goal') {
             this.place('home', [[-11, 0], [-6, 4], [-2, -4]]);
             this.place('away', [[-9, 4], [-8, -3], [0, 2]]);
