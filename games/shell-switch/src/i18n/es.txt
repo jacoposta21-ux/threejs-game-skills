@@ -1427,3 +1427,6 @@
 1517|"¡Señor Facet a la caja UNO!"
 1518|♥︎ Velvet ♥︎
 1519|Decreto: ¡ÁBRETE!
+1520|Gira el móvil en horizontal
+1521|Shell Switch se juega mejor en horizontal.
+1522|Jugar igualmente

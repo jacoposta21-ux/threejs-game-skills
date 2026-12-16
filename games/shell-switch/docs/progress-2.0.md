@@ -32,7 +32,7 @@ Platform: CrazyGames only (Playgama backend to be removed at the end).
 - [x] 5. Chaos mode and daily challenge
 - [x] 6. Costumes, collection, trophies, coins
 - [x] 7a. i18n: en/it/es/pt/fr/de (src/i18n, English-keyed dictionaries, auto-detect + Language setting)
-- [ ] 7b. auto quality, rotate prompt
+- [x] 7b. Auto graphics quality (src/core/AutoQuality.ts: FPS governor over 6 tiers; Settings cycles Auto/High/Low) and portrait-phone rotate prompt (#rotate, skippable, pauses play)
 - [~] 8. Bots: every level has a bot covering both solutions + secret (+ costume where tricky). Captures, covers/trailer and CrazyGames zip still to redo for 2.0.
 
 ## Log

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRenderer, resizeRenderer, IS_MOBILE } from '../core/Renderer';
 import { Loop } from '../core/Loop';
+import { AutoQuality, MANUAL_HIGH, MANUAL_LOW, TIERS, type QualityTier } from '../core/AutoQuality';
 import { Input } from '../core/Input';
 import { CameraRig } from '../core/CameraRig';
 import { Materials } from '../world/Materials';
@@ -181,7 +182,9 @@ export class Game {
     );
     this.installHooks();
     if (IS_MOBILE) document.body.classList.add('touch');
+    this.setupRotatePrompt();
     document.addEventListener('visibilitychange', () => {
+      this.autoQ.reset();
       if (document.hidden && this.state === 'play') this.pause();
       if (document.hidden) this.save.write();
     });
@@ -723,21 +726,54 @@ export class Game {
     this.input.sensitivity = s.sensitivity;
     this.input.invertY = s.invertY;
     this.cam.reducedShake = s.reducedMotion;
-    const high = s.quality === 'high';
-    const mapSize = high ? (IS_MOBILE ? 1024 : 2048) : 512;
-    if (this.sun.shadow.mapSize.x !== mapSize) {
-      this.sun.shadow.mapSize.set(mapSize, mapSize);
+    this.applyQuality();
+  }
+
+  /** The tier currently in force: fixed for High/Low, adaptive for Auto. */
+  get qualityTier(): QualityTier {
+    const q = this.settings.quality;
+    if (q === 'low') return MANUAL_LOW;
+    return TIERS[q === 'high' ? MANUAL_HIGH : this.autoQ.tier];
+  }
+
+  readonly autoQ = new AutoQuality(() => this.applyQuality());
+
+  private applyQuality(): void {
+    const t = this.qualityTier;
+    if (this.sun.shadow.mapSize.x !== t.shadow) {
+      this.sun.shadow.mapSize.set(t.shadow, t.shadow);
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
+      this.renderer.shadowMap.needsUpdate = true;
     }
     this.renderer.shadowMap.enabled = true;
-    this.maxDpr = high ? (IS_MOBILE ? 1.5 : 2) : 1;
-    this.vfx.density = high ? 1 : 0.5;
+    this.maxDpr = t.dpr;
+    this.vfx.density = t.vfx;
     resizeRenderer(this.renderer, this.camera, this.maxDpr);
   }
   private maxDpr = 2;
+
+  /** Phones held upright get a skippable "turn sideways" card; play pauses under it. */
+  private rotateDismissed = false;
+  private setupRotatePrompt(): void {
+    const el = document.querySelector<HTMLElement>('#rotate')!;
+    const check = () => {
+      const portrait = window.innerHeight > window.innerWidth * 1.05;
+      const show = IS_MOBILE && portrait && !this.rotateDismissed;
+      if (show && el.classList.contains('hidden') && this.state === 'play') this.pause();
+      el.classList.toggle('hidden', !show);
+    };
+    el.querySelector('#rotate-dismiss')!.addEventListener('click', () => {
+      this.rotateDismissed = true;
+      this.audio.play('uiClick');
+      check();
+    });
+    window.addEventListener('resize', check);
+    window.addEventListener('orientationchange', check);
+    check();
+  }
   get lowCost(): boolean {
-    return IS_MOBILE || this.settings.quality === 'low';
+    return IS_MOBILE || this.qualityTier.lowCost;
   }
 
   private bindUi(): void {
@@ -1697,6 +1733,8 @@ export class Game {
     resizeRenderer(this.renderer, this.camera, this.maxDpr);
     this.hud.resize(this.canvas.clientWidth, this.canvas.clientHeight);
     this.vfx.setScale(this.canvas.clientHeight);
+    if (this.state === 'play' && this.settings.quality === 'auto') this.autoQ.sample();
+    else this.autoQ.reset();
     const dt = this.hitstopT > 0 ? rawDt * 0.08 : rawDt;
     this.hitstopT = Math.max(0, this.hitstopT - rawDt);
     this.input.poll();

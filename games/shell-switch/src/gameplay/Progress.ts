@@ -142,7 +142,7 @@ export interface Settings {
   sfx: number;
   sensitivity: number;
   invertY: boolean;
-  quality: 'high' | 'low';
+  quality: 'auto' | 'high' | 'low';
   reducedMotion: boolean;
   showHints: boolean;
   muted: boolean;
@@ -151,11 +151,14 @@ export interface Settings {
 }
 
 export function loadSettings(): Settings {
-  const def: Settings = { music: 0.7, sfx: 0.85, sensitivity: 1, invertY: false, quality: 'high', reducedMotion: false, showHints: true, muted: false, lang: '' };
+  const def: Settings = { music: 0.7, sfx: 0.85, sensitivity: 1, invertY: false, quality: 'auto', reducedMotion: false, showHints: true, muted: false, lang: '' };
   const raw = safeGet(SETTINGS_KEY);
   if (!raw) return def;
   try {
-    return { ...def, ...(JSON.parse(raw) as Partial<Settings>) };
+    const saved = JSON.parse(raw) as Partial<Settings>;
+    // Saves from before "Auto" existed stored the old default 'high': move them to Auto.
+    if (!('lang' in saved) && saved.quality === 'high') saved.quality = 'auto';
+    return { ...def, ...saved };
   } catch {
     return def;
   }

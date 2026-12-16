@@ -1690,3 +1690,43 @@ canvas {
   .map-body { grid-template-columns: minmax(0, 1fr) min(320px, 42%); grid-template-rows: none; }
   .map-card { max-height: none; }
 }
+
+/* Portrait-phone prompt: the game still works in portrait, so this is skippable. */
+#rotate {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: rgba(30, 26, 52, 0.94);
+  color: #fff;
+  text-align: center;
+}
+#rotate.hidden {
+  display: none;
+}
+.rotate-card {
+  max-width: 320px;
+}
+.rotate-card h2 {
+  font: 900 26px var(--font);
+  margin: 12px 0 6px;
+  color: #ffe27a;
+}
+.rotate-card p {
+  font: 700 16px var(--font);
+  margin: 0 0 20px;
+  opacity: 0.9;
+}
+.rotate-phone {
+  animation: rotate-hint 2.4s ease-in-out infinite;
+}
+@keyframes rotate-hint {
+  0%, 25% { transform: rotate(0deg); }
+  55%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rotate-phone { animation: none; transform: rotate(-90deg); }
+}

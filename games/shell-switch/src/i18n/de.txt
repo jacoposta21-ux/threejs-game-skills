@@ -1427,3 +1427,6 @@
 1517|„Herr Facet zu Kasse EINS!“
 1518|♥︎ Velvet ♥︎
 1519|Erlass: OFFEN!
+1520|Dreh dein Handy quer
+1521|Shell Switch spielt sich am besten im Querformat.
+1522|Trotzdem spielen

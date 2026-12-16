@@ -507,7 +507,7 @@ export class Menus {
         <label class="setting">Sound effects<input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-k="sfx" /></label>
         <label class="setting">Camera sensitivity<input type="range" min="0.3" max="2.5" step="0.05" value="${s.sensitivity}" data-k="sensitivity" /></label>
         <div class="setting">Invert camera Y<button class="toggle ${s.invertY ? 'on' : ''}" data-b="invertY">${s.invertY ? 'On' : 'Off'}</button></div>
-        <div class="setting">Graphics quality<button class="toggle ${s.quality === 'high' ? 'on' : ''}" data-b="quality">${s.quality === 'high' ? 'High' : 'Low'}</button></div>
+        <div class="setting">Graphics quality<button class="toggle ${s.quality !== 'low' ? 'on' : ''}" data-b="quality">${s.quality === 'auto' ? 'Auto' : s.quality === 'high' ? 'High' : 'Low'}</button></div>
         <div class="setting">Reduce motion &amp; shake<button class="toggle ${s.reducedMotion ? 'on' : ''}" data-b="reducedMotion">${s.reducedMotion ? 'On' : 'Off'}</button></div>
         <div class="setting">Objective marker<button class="toggle ${s.showHints ? 'on' : ''}" data-b="showHints">${s.showHints ? 'On' : 'Off'}</button></div>
         <div class="controls-help">
@@ -537,7 +537,7 @@ export class Menus {
     el.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) =>
       b.addEventListener('click', () => {
         const k = b.dataset.b!;
-        if (k === 'quality') s.quality = s.quality === 'high' ? 'low' : 'high';
+        if (k === 'quality') s.quality = s.quality === 'auto' ? 'high' : s.quality === 'high' ? 'low' : 'auto';
         else if (k === 'invertY' || k === 'reducedMotion' || k === 'showHints' || k === 'muted') s[k] = !s[k];
         this.g.audio.play('uiClick');
         this.g.applySettings();
