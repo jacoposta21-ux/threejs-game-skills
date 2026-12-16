@@ -890,7 +890,12 @@ export class Game {
     this.vfx.ring(pos.x, pos.y, pos.z, '#9ff0cf', 6, 0.7);
     this.hud.showBanner('Saucer part recovered!', this.level?.name ?? '', '#5fe0b8');
     this.say(this.controlled, 'Blorp blorp! Got it!', true);
-    this.completeT = 0;
+    if (!this.level?.finale) this.completeT = 0;
+  }
+
+  /** Finale levels end on their own trigger (the saucer launch). */
+  endFinale(): void {
+    if (this.completeT < 0) this.completeT = 0;
   }
 
   /** Screams spread: nearby civilians panic too. */

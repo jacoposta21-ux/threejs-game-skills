@@ -8,10 +8,11 @@ import { L06 } from './L06Studio';
 import { L07 } from './L07Stadium';
 import { L08 } from './L08Market';
 import { L09 } from './L09Lab';
+import { L10 } from './L10CityHall';
 import { LCHAOS } from './LChaos';
 
 /** Story levels in order (map nodes follow this order). */
-export const LEVELS: LevelDef[] = [L01, L02, L03, L04, L05, L06, L07, L08, L09];
+export const LEVELS: LevelDef[] = [L01, L02, L03, L04, L05, L06, L07, L08, L09, L10];
 
 /** The Chaos-mode sandbox (not a story level). */
 export const CHAOS_LEVEL: LevelDef = LCHAOS;

@@ -81,6 +81,8 @@ export interface LevelDef {
   tips?: LevelTip[];
   /** Camera framing for the title/map backdrop. */
   showcase?: { pos: [number, number, number]; look: [number, number, number] };
+  /** Finale: picking up the part does not end the level (the saucer launch does). */
+  finale?: boolean;
   /** Called once after everything is built (post-build wiring). */
   ready?(g: Game): void;
 }
