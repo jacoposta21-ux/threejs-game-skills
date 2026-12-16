@@ -308,7 +308,7 @@ export const SFX: Record<SfxName, SfxFn> = {
 
 type StepFn = (s: Voice) => number;
 
-export const FOOTSTEPS: Record<CharacterKind, StepFn> = {
+export const FOOTSTEPS: Record<string, StepFn> = {
   alien: (s) => tone(s, { f: rand(850, 1050), f1: 1300, dur: 0.035, peak: 0.05 }),
   strongman: (s) => {
     thump(s, 0, 75, 0.34, 0.22);
@@ -360,7 +360,7 @@ interface Timbre {
   breath?: number;
 }
 
-const TIMBRES: Record<CharacterKind, Timbre> = {
+const TIMBRES: Record<string, Timbre> = {
   alien: { type: 'sine', base: 640, formant: 2400, rate: 0.065, peak: 0.12, vib: 120, slide: 1.25 },
   strongman: { type: 'sawtooth', base: 92, formant: 620, rate: 0.12, peak: 0.12 },
   police: { type: 'square', base: 190, formant: 1100, rate: 0.085, peak: 0.07 },
@@ -396,4 +396,29 @@ export function voiceBlips(s: Voice, kind: CharacterKind, syllables: number, pit
     at += d + tb.rate * rand(0.15, 0.6);
   }
   return at;
+}
+
+// 2.0 hosts reuse the closest footstep and voice timbre.
+const ALIAS: Record<string, string> = {
+  inspector: 'police',
+  bride: 'singer',
+  uncle: 'chef',
+  tamer: 'police',
+  lion: 'strongman',
+  nightguard: 'police',
+  pigeon: 'alien',
+  dog: 'alien',
+  gardener: 'civilian',
+  director: 'scientist',
+  stuntman: 'thief',
+  mascot: 'clown',
+  referee: 'police',
+  cashier: 'civilian',
+  brat: 'clown',
+  robot: 'strongman',
+  guinea: 'alien',
+};
+for (const [k, v] of Object.entries(ALIAS)) {
+  FOOTSTEPS[k] = FOOTSTEPS[v];
+  TIMBRES[k] = TIMBRES[v];
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CharacterModel, hatHeight, type CharacterSpec } from '../characters/CharacterModel';
+import { hatHeight, type CharacterSpec } from '../characters/CharacterModel';
+import { makeRig } from '../characters/Character';
 import { HOSTS, HOST_ORDER, type HostKind } from '../characters/Archetypes';
 import type { Materials } from '../world/Materials';
 
@@ -29,7 +30,7 @@ class PortraitRig {
   }
 
   render(spec: CharacterSpec, bg: string): string {
-    const m = new CharacterModel(spec, this.mats, 1);
+    const m = makeRig(spec, this.mats, 1);
     m.emotion = 'happy';
     m.update(0.016, 0, false, true, 0, 0);
     m.shadow.visible = false;
@@ -38,7 +39,7 @@ class PortraitRig {
     const head = new THREE.Vector3();
     m.head.getWorldPosition(head);
     const r = m.headR;
-    const extra = hatHeight(spec.hat.type, r) * 0.6 + (spec.hair.type === 'beehive' ? r * 0.5 : 0);
+    const extra = spec.animal ? 0 : hatHeight(spec.hat.type, r) * 0.6 + (spec.hair.type === 'beehive' ? r * 0.5 : 0);
     const target = new THREE.Vector3(0, head.y - r * 0.35 + extra * 0.5, 0);
     const dist = (r * 3.3 + extra * 1.6) / Math.tan(THREE.MathUtils.degToRad(15));
     this.cam.position.set(dist * 0.32, target.y + r * 0.4, dist);

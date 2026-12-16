@@ -19,6 +19,8 @@ export const ITEM_ICONS: Record<ItemId, string> = {
 };
 
 export const ICON = {
+  star: wrap('<path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="#ffe27a"/>', 20),
+  flag: wrap('<path d="M6 21V3"/><path d="M6 4h11l-2.5 4L17 12H6z" fill="#5fe0b8"/>', 20),
   check: wrap('<circle cx="12" cy="12" r="9" fill="#5fe0b8"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke-width="2.2"/>', 20),
   open: wrap('<path d="M12 3l8 9-8 9-8-9z" fill="#ffe27a"/>', 20),
   lock: wrap('<rect x="5" y="10" width="14" height="10" rx="2" fill="#b79cf0"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none"/>', 18),

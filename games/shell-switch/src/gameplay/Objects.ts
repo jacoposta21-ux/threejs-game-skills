@@ -5,8 +5,14 @@ import type { Game } from '../game/Game';
 import type { AreaId, ItemId } from './types';
 import { ITEM_INFO } from './types';
 import type { HostKind } from '../characters/Archetypes';
+import type { Pose } from '../characters/CharacterModel';
+import { HOSTS } from '../characters/Archetypes';
 
 const tmp = new THREE.Vector3();
+
+/** Hosts strong enough for heavy lifting and smashing. */
+export const STRONG = new Set<string>(['strongman', 'robot', 'lion']);
+const strong = (g: Game) => STRONG.has(g.hostKind);
 
 export abstract class WorldObject {
   readonly group = new THREE.Group();
@@ -128,7 +134,7 @@ export class Crate extends WorldObject {
 
   promptF(g: Game): string | null {
     if (this.state !== 'rest' || g.carrying) return null;
-    if (g.hostKind === 'strongman') {
+    if (strong(g)) {
       // Can't lift something with somebody standing on it.
       return `Lift ${this.style.name}`;
     }
@@ -136,11 +142,11 @@ export class Crate extends WorldObject {
   }
 
   promptInfo(g: Game): string | null {
-    return this.state === 'rest' && g.hostKind !== 'strongman' ? `Too heavy · only Brick can lift this` : null;
+    return this.state === 'rest' && !strong(g) ? `Too heavy · needs someone very strong` : null;
   }
 
   useF(g: Game): void {
-    if (g.hostKind !== 'strongman') return;
+    if (!strong(g)) return;
     this.state = 'carried';
     this.syncCollider();
     g.carrying = this;
@@ -283,6 +289,10 @@ export class Plate extends WorldObject {
 
   update(_dt: number, g: Game): void {
     let on = false;
+    for (const ch of g.characters) {
+      const hk = ch.host?.id;
+      if ((hk === 'robot' || hk === 'lion') && Math.abs(ch.pos.x - this.pos.x) < this.w / 2 && Math.abs(ch.pos.z - this.pos.z) < this.d / 2 && ch.pos.y < 0.5) on = true;
+    }
     for (const c of g.crates) {
       if (c.style.kind !== 'crate' || !c.isInside(this.pos.x - this.w / 2, this.pos.x + this.w / 2, this.pos.z - this.d / 2, this.pos.z + this.d / 2)) continue;
       on = true;
@@ -317,6 +327,7 @@ export type Lock =
   | { type: 'item'; item: ItemId; consume?: boolean; hint: string }
   | { type: 'pick'; hint: string }
   | { type: 'decree'; hint: string }
+  | { type: 'host'; hosts: HostKind[]; verb: string; hint: string; dur?: number; pose?: Pose }
   | { type: 'none' };
 
 export type DoorStyle = 'gate' | 'slide' | 'rope' | 'vault' | 'shutter' | 'flap' | 'turnstile' | 'power' | 'decree';
@@ -420,7 +431,7 @@ export class Door extends WorldObject {
     // Lock telegraph: padlock (pick), keycard slot (item), seal (decree).
     if (lock.type !== 'none' && lock.type !== 'flag') {
       const lb = new GeoBuilder();
-      const color = lock.type === 'pick' ? '#f2c14e' : lock.type === 'decree' ? '#e2473f' : '#4a8fe0';
+      const color = lock.type === 'pick' ? '#f2c14e' : lock.type === 'decree' ? '#e2473f' : lock.type === 'host' ? HOSTS[lock.hosts[0]].color : '#4a8fe0';
       lb.block(0, 0, 0, 0.32, 0.26, 0.12, color);
       if (lock.type === 'pick') lb.add(new THREE.TorusGeometry(0.11, 0.035, 4, 10, Math.PI), '#c0c4d0', { y: 0.26 });
       else lb.block(0, 0.08, 0.07, 0.18, 0.04, 0.02, '#1a1426');
@@ -474,7 +485,7 @@ export class Door extends WorldObject {
       if (g.hasItem(l.item)) return `Use ${ITEM_INFO[l.item].name}`;
       return `${this.label}: needs ${ITEM_INFO[l.item].name}`;
     }
-    if (l.type === 'pick' || l.type === 'decree' || l.type === 'flag') return null;
+    if (l.type === 'pick' || l.type === 'decree' || l.type === 'flag' || l.type === 'host') return null;
     return `Open ${this.label}`;
   }
 
@@ -503,6 +514,9 @@ export class Door extends WorldObject {
     if (this.lock.type === 'pick' && g.hostKind !== 'thief') return `${this.label}: locked · Slink can pick it`;
     if (this.lock.type === 'decree' && g.hostKind !== 'mayor') return `${this.label}: only the Mayor's decree opens it`;
     if (this.lock.type === 'flag') return `${this.label}: ${this.lock.hint}`;
+    if (this.lock.type === 'host' && !this.lock.hosts.includes(g.hostKind as HostKind)) {
+      return `${this.label}: ${this.lock.hint || `only ${this.lock.hosts.map((h) => HOSTS[h].name.split(' ')[0]).join(' or ')} can open it`}`;
+    }
     return null;
   }
 
@@ -510,6 +524,7 @@ export class Door extends WorldObject {
     if (this.open) return null;
     if (this.lock.type === 'pick' && g.hostKind === 'thief') return `Pick lock`;
     if (this.lock.type === 'decree' && g.hostKind === 'mayor') return `Decree: OPEN!`;
+    if (this.lock.type === 'host' && this.lock.hosts.includes(g.hostKind as HostKind)) return this.lock.verb;
     return null;
   }
 
@@ -523,6 +538,12 @@ export class Door extends WorldObject {
     } else if (this.lock.type === 'decree' && g.hostKind === 'mayor') {
       g.proclaim();
       this.unlock(g);
+    } else if (this.lock.type === 'host' && this.lock.hosts.includes(g.hostKind as HostKind)) {
+      const l = this.lock;
+      g.beginAction(l.dur ?? 0.8, l.verb, l.pose ?? 'point', () => {
+        g.audio.play('unlock', { pos: this.pos });
+        this.unlock(g);
+      });
     }
   }
 
@@ -918,63 +939,6 @@ export class ItemPickup extends WorldObject {
 }
 
 // ---------------------------------------------------------------------------
-export class CorePickup extends WorldObject {
-  private readonly crystal: THREE.Mesh;
-  private readonly beam: THREE.Mesh;
-  constructor(area: AreaId, pos: THREE.Vector3, g: Game, readonly requires?: HostKind[]) {
-    super(`core-${area}`, area, pos);
-    const b = new GeoBuilder();
-    b.add(new THREE.OctahedronGeometry(0.42, 0), '#ffe27a', { sy: 1.35 });
-    b.add(new THREE.OctahedronGeometry(0.26, 0), '#ff8fc0', { sy: 1.2, ry: 0.4 });
-    this.crystal = new THREE.Mesh(b.buildGeometry()!, g.mats.glow);
-    this.group.add(this.crystal);
-    const halo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 24), new THREE.MeshBasicMaterial({ color: '#fff4b0', transparent: true, opacity: 0.8, toneMapped: false, side: THREE.DoubleSide }));
-    this.crystal.add(halo);
-    this.beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.3, 0.6, 14, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: '#fff0a0', transparent: true, opacity: 0.18, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
-    );
-    this.beam.position.y = 7;
-    this.group.add(this.beam);
-    this.range = 1.6;
-    this.markerY = 1.2;
-  }
-  get flagName(): string {
-    return `core:${this.area}`;
-  }
-  init(g: Game): void {
-    if (g.progress.flag(this.flagName)) {
-      this.done = true;
-      this.group.visible = false;
-    }
-  }
-  promptE(g: Game): string | null {
-    if (this.done) return null;
-    if (this.requires && !this.requires.includes(g.hostKind as HostKind)) return 'Star Core: out of reach';
-    return 'Grab the Star Core!';
-  }
-  useE(g: Game): void {
-    if (this.done) return;
-    if (this.requires && !this.requires.includes(g.hostKind as HostKind)) {
-      g.hint('Something is in the way. Who could get past it?');
-      return;
-    }
-    this.done = true;
-    this.group.visible = false;
-    g.collectCore(this);
-  }
-  update(dt: number, g: Game): void {
-    if (this.done) return;
-    this.crystal.rotation.y += dt * 1.6;
-    this.crystal.position.y = Math.sin(g.time * 2) * 0.12;
-    (this.beam.material as THREE.MeshBasicMaterial).opacity = 0.14 + Math.sin(g.time * 3) * 0.05;
-    if (g.rng() < dt * 8 && g.near(this.pos, 30)) {
-      g.vfx.spawn('spark', this.pos.x + (g.rng() - 0.5) * 0.8, this.pos.y + (g.rng() - 0.5) * 0.8, this.pos.z + (g.rng() - 0.5) * 0.8, 0, 0.6, 0, '#fff4b0', 0.25, 0.8);
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
 export class Postcard extends WorldObject {
   private readonly m: THREE.Mesh;
   constructor(id: string, area: AreaId, pos: THREE.Vector3, readonly title: string, readonly text: string, g: Game) {
@@ -1034,13 +998,13 @@ export class Breakable extends WorldObject {
     if (g.progress.flag(`broken:${this.id}`)) this.breakNow(g, true);
   }
   promptF(g: Game): string | null {
-    return !this.done && g.hostKind === 'strongman' && !g.carrying ? 'Smash cracked wall' : null;
+    return !this.done && strong(g) && !g.carrying ? 'Smash cracked wall' : null;
   }
   promptInfo(g: Game): string | null {
-    return !this.done && g.hostKind !== 'strongman' ? 'Cracked wall · someone very strong could smash it' : null;
+    return !this.done && !strong(g) ? 'Cracked wall · someone very strong could smash it' : null;
   }
   useF(g: Game): void {
-    if (this.done || g.hostKind !== 'strongman') return;
+    if (this.done || !strong(g)) return;
     g.beginAction(0.45, 'HNNNG…', 'flex', () => this.breakNow(g, false));
   }
   breakNow(g: Game, instant: boolean): void {
@@ -1135,14 +1099,14 @@ export class Cannon extends WorldObject {
     g.vfx.burst('confetti', muzzle.x, muzzle.y, muzzle.z, { count: 30, color: ['#ff8fc0', '#ffe27a', '#4a8fe0', '#4fb06a'], speed: 6, up: 3, gravity: 6 });
   }
   promptInfo(g: Game): string | null {
-    return g.hostKind !== 'strongman' ? `Aimed at ${this.aims[this.aim].label} · only Brick can turn it` : null;
+    return !strong(g) ? `Aimed at ${this.aims[this.aim].label} · needs muscles to turn` : null;
   }
 
   promptF(g: Game): string | null {
-    return g.hostKind === 'strongman' && !g.carrying ? `Turn cannon (→ ${this.aims[(this.aim + 1) % this.aims.length].label})` : null;
+    return strong(g) && !g.carrying ? `Turn cannon (→ ${this.aims[(this.aim + 1) % this.aims.length].label})` : null;
   }
   useF(g: Game): void {
-    if (g.hostKind !== 'strongman') return;
+    if (!strong(g)) return;
     g.beginAction(0.6, 'Heave…', 'lift', () => {
       this.aim = (this.aim + 1) % this.aims.length;
       g.progress.values[`aim:${this.id}`] = this.aim;
@@ -1231,10 +1195,10 @@ export class HighStriker extends WorldObject {
     this.markerY = 2.2;
   }
   promptF(g: Game): string | null {
-    return g.hostKind === 'strongman' && !g.carrying ? 'Swing the mallet' : null;
+    return strong(g) && !g.carrying ? 'Swing the mallet' : null;
   }
   promptInfo(g: Game): string | null {
-    return g.hostKind !== 'strongman' ? 'Test your strength · needs serious muscles' : null;
+    return !strong(g) ? 'Test your strength · needs serious muscles' : null;
   }
   useF(g: Game): void {
     g.beginAction(0.5, 'Wind up…', 'lift', () => {
@@ -1257,13 +1221,12 @@ export class HighStriker extends WorldObject {
 }
 
 // ---------------------------------------------------------------------------
-/** Glim's crashed saucer — the finale objective. */
 export class Saucer extends WorldObject {
   private readonly body = new THREE.Group();
   private readonly lights: THREE.Mesh[] = [];
   launching = 0;
-  constructor(pos: THREE.Vector3, g: Game) {
-    super('saucer', 'station', pos);
+  constructor(pos: THREE.Vector3, g: Game, area = 'L1') {
+    super('saucer', area, pos);
     const b = new GeoBuilder();
     b.add(new THREE.SphereGeometry(2.2, 18, 8), '#c8d4e8', { sy: 0.28 });
     b.add(new THREE.TorusGeometry(2.1, 0.18, 6, 24), '#7d4fc9', { rx: Math.PI / 2 });
@@ -1295,33 +1258,33 @@ export class Saucer extends WorldObject {
     this.range = 3.6;
     this.markerY = 2.8;
   }
+  /** Repaired parts so far (one per completed level). */
+  parts(g: Game): number {
+    return Object.values(g.save.levels).filter((l) => l.done).length;
+  }
   init(g: Game): void {
-    this.done = g.progress.flag('saucerFixed');
-    if (this.done) this.body.rotation.set(0, 0, 0);
+    this.done = g.flag('saucerFixed');
   }
   promptE(g: Game): string | null {
-    if (this.done) return 'Saucer: ready for take-off';
-    const c = g.progress.cores;
-    return c >= 5 ? 'Install all 5 Star Cores!' : `Saucer: ${c}/5 Star Cores`;
+    if (this.done) return null;
+    if (!this.launchable) return `Glim's saucer · ${this.parts(g)}/10 parts`;
+    return 'Launch the saucer!';
   }
+  /** Set by the finale level: E launches the saucer. */
+  launchable = false;
   useE(g: Game): void {
-    if (this.done) {
-      g.startEnding(true);
-      return;
-    }
-    if (g.progress.cores < 5) {
-      g.hint(`The saucer needs ${5 - g.progress.cores} more Star Core${5 - g.progress.cores === 1 ? '' : 's'}. Check the tracker!`);
+    if (!this.launchable) {
+      g.hint('The saucer is missing parts. Every level hides one.');
       g.audio.play('denied');
       return;
     }
     this.done = true;
     g.setFlag('saucerFixed');
-    g.startEnding(false);
   }
   update(dt: number, g: Game): void {
-    const cores = g.progress.cores;
+    const cores = this.parts(g);
     for (let i = 0; i < this.lights.length; i += 1) {
-      const lit = i < Math.round((cores / 5) * 8) || this.done;
+      const lit = i < Math.round((cores / 10) * 8) || this.done;
       const m = this.lights[i].material as THREE.MeshBasicMaterial;
       m.color.set(lit ? (Math.sin(g.time * 6 + i) > 0 ? '#ffe27a' : '#ff8fc0') : '#444455');
     }

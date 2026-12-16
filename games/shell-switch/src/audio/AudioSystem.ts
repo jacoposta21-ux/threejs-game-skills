@@ -13,7 +13,7 @@ import { createImpulse, createNoiseBank, type NoiseBank, type Voice } from './sy
 
 export type AreaId = 'station' | 'mall' | 'circus' | 'museum' | 'cityhall' | 'hub';
 export type MusicTrack = AreaId | 'menu' | 'finale';
-export type CharacterKind = 'alien' | 'strongman' | 'police' | 'clown' | 'chef' | 'thief' | 'singer' | 'ghost' | 'scientist' | 'mayor' | 'civilian';
+export type CharacterKind = string;
 export type SfxName =
   | 'possess' | 'unpossess' | 'jump' | 'land' | 'dash' | 'collect' | 'core' | 'missionComplete' | 'missionStart'
   | 'uiClick' | 'uiHover' | 'uiBack' | 'uiOpen' | 'door' | 'gate' | 'lift' | 'throw' | 'thud' | 'smash' | 'flex'
@@ -255,6 +255,18 @@ export class AudioSystem {
     }
   }
 
+  /** Ambience bed chosen by the level (overrides the track's default). */
+  private ambArea: AreaId | null | undefined = undefined;
+
+  setAmbience(area: AreaId | null): void {
+    this.ambArea = area;
+    const ctx = this.ready();
+    if (!ctx || !this.nz || !this.ambBus || this.currentTrack === null) return;
+    if (this.ambience?.area === area) return;
+    this.ambience?.fadeOut(1.2);
+    this.ambience = area ? new AmbiencePlayer(ctx, this.nz, area, this.ambBus, 1.2) : null;
+  }
+
   private switchTrack(track: MusicTrack): void {
     const ctx = this.ready();
     if (!ctx || !this.nz || !this.musicBus || !this.ambBus) return;
@@ -263,7 +275,7 @@ export class AudioSystem {
     const fade = first ? 0.8 : CROSSFADE;
     if (this.track) this.track.fadeOut(fade);
     this.track = new TrackPlayer(ctx, this.nz, TRACKS[track], this.musicBus, fade);
-    const area = AREAS.includes(track) ? (track as AreaId) : null;
+    const area = this.ambArea !== undefined ? this.ambArea : AREAS.includes(track) ? (track as AreaId) : null;
     if (this.ambience?.area !== area) {
       this.ambience?.fadeOut(fade);
       this.ambience = area ? new AmbiencePlayer(ctx, this.nz, area, this.ambBus, fade) : null;

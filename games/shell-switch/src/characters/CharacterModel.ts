@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { AnimalSpec } from './AnimalModel';
 import { GeoBuilder } from '../world/GeoBuilder';
 import type { Materials } from '../world/Materials';
 
@@ -101,6 +102,8 @@ export interface CharacterSpec {
   heldColor?: string;
   gait: Gait;
   ghost?: boolean;
+  /** Four-legged or feathered: built by AnimalModel instead. */
+  animal?: AnimalSpec;
 }
 
 const tmpV = new THREE.Vector3();

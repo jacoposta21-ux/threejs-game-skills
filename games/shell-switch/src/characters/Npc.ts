@@ -139,10 +139,14 @@ export class Npc {
   // ------------------------------------------------------------- events
 
   /** Clown show / spectacle nearby. */
-  onShow(g: Game, pos: THREE.Vector3, duration: number): void {
+  onShow(g: Game, pos: THREE.Vector3, duration: number, w: Weakness = 'distract'): void {
     if (this.spawn.busy || this.state === 'flee' || this.state === 'sleep' || this.state === 'eat' || this.state === 'chase') return;
-    if (this.postGuard && !this.spawn.guard!.weak.includes('distract')) {
-      this.refuse(g, 'distract', 'Nice try. I\'m working.');
+    if (this.postGuard && !this.spawn.guard!.weak.includes(w)) {
+      this.refuse(g, w, 'Nice try. I\'m working.');
+      return;
+    }
+    if (this.spawn.guard && !this.moved && this.spawn.guard.permanent?.includes(w)) {
+      this.weaknessHit(g, w);
       return;
     }
     const was = this.state === 'watch';
@@ -203,8 +207,52 @@ export class Npc {
       if (g.rng() < 0.6) g.say(this.ch, lines[Math.floor(g.rng() * lines.length)]);
     }
     this.followChar = singer;
+    this.followStyle = 'swoon';
     this.busyT = 6;
     this.suspicion = 0;
+  }
+
+  /** Conga line, animal commands, tantrum pull: follow the leader for a while. */
+  onFollow(g: Game, leader: Character, w: Weakness, style: 'dance' | 'swoon' | 'trot', seconds: number, lines?: string[]): boolean {
+    if (this.spawn.busy || this.ch.possessed || this.state === 'flee' || this.state === 'sleep' || this.state === 'chase') return false;
+    const gd = this.spawn.guard;
+    if (gd && this.postGuard && !gd.weak.includes(w)) {
+      this.refuse(g, w, 'Not a chance.');
+      return false;
+    }
+    if (gd && !this.moved && gd.permanent?.includes(w)) {
+      this.weaknessHit(g, w);
+      return true;
+    }
+    if (this.state !== 'follow') {
+      if (this.lingerHome <= 0) this.savedHome.copy(this.home);
+      this.enter('follow');
+      if (lines && g.rng() < 0.5) g.say(this.ch, lines[Math.floor(g.rng() * lines.length)]);
+    }
+    this.followStyle = style;
+    this.followChar = leader;
+    this.busyT = Math.max(this.busyT, seconds);
+    this.suspicion = 0;
+    return true;
+  }
+
+  followStyle: 'dance' | 'swoon' | 'trot' = 'swoon';
+
+  /** Authority orders: red card, PA call, ticket check on a guard. */
+  onOrder(g: Game, w: Weakness, pos: THREE.Vector3, line?: string): boolean {
+    const gd = this.spawn.guard;
+    if (gd && !this.moved && gd.weak.includes(w)) {
+      this.weaknessHit(g, w);
+      return true;
+    }
+    if (gd && this.postGuard) {
+      this.refuse(g, w, 'Nope. Not today.');
+      return false;
+    }
+    this.ch.faceToward(pos.x, pos.z);
+    this.reactT = 1.2;
+    if (line) g.say(this.ch, line);
+    return false;
   }
 
   onScare(g: Game, pos: THREE.Vector3): void {
@@ -281,7 +329,7 @@ export class Npc {
       g.setFlag(gd.movedFlag);
       this.syncFlags(g);
       const line =
-        w === 'intimidate' ? 'Alright, alright! I\'m going!' : w === 'feed' ? 'Is that for ME?! *nom*' : w === 'scare' ? 'NOPE! I quit! I QUIT!' : w === 'decree' ? 'A holiday? Don\'t mind if I do!' : w === 'lure' ? 'Ugh... that song is stuck in my head. I need a sit-down.' : 'Fine!';
+        w === 'intimidate' ? 'Alright, alright! I\'m going!' : w === 'feed' ? 'Is that for ME?! *nom*' : w === 'scare' ? 'NOPE! I quit! I QUIT!' : w === 'decree' ? 'A holiday? Don\'t mind if I do!' : w === 'lure' ? 'Ugh... that song is stuck in my head. I need a sit-down.' : w === 'order' ? 'Okay, okay! I\'m going!' : w === 'distract' ? 'Ooh! Wait for me!' : 'Fine!';
       g.say(this.ch, line);
       if (w === 'feed') this.baseMode = 'sit';
     }
@@ -486,11 +534,12 @@ export class Npc {
           if (d > 2.2) this.moveTo(s.pos, 2.0, d > 6);
           else ch.faceToward(s.pos.x, s.pos.z);
         }
-        pose = 'swoon';
-        emotion = 'love';
-        if (g.rng() < dt * 2) g.vfx.spawn('heart', ch.pos.x, ch.pos.y + ch.model.height + 0.2, ch.pos.z, 0, 0.8, 0, '#ff6fb5', 0.3, 1);
+        pose = this.followStyle === 'dance' ? 'dance' : this.followStyle === 'trot' ? 'none' : 'swoon';
+        emotion = this.followStyle === 'swoon' ? 'love' : 'happy';
+        if (this.followStyle === 'swoon' && g.rng() < dt * 2) g.vfx.spawn('heart', ch.pos.x, ch.pos.y + ch.model.height + 0.2, ch.pos.z, 0, 0.8, 0, '#ff6fb5', 0.3, 1);
         if (this.busyT <= 0) {
           this.followChar = null;
+          this.followStyle = 'swoon';
           // Stay put a moment, humming, then wander back.
           this.enter('idle');
           this.home.copy(ch.pos);

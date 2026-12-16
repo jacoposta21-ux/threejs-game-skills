@@ -1,6 +1,5 @@
 /**
  * CrazyGames SDK v3 backend (build with `npm run build:crazygames`).
- * Same surface as the Playgama backend so the game code never changes.
  * The SDK script is loaded from sdk.crazygames.com by the HTML; without it
  * (local file, blocked network) every call degrades to a safe no-op and
  * saves fall back to localStorage.
@@ -176,32 +175,83 @@ export function createCrazyPlatform(keys: readonly string[]) {
       if (ready) safe(() => sdk()!.game.happytime(), undefined);
     },
 
+    /** Small celebration moments (three stars, new costume). */
+    happytime(): void {
+      if (ready) safe(() => sdk()!.game.happytime(), undefined);
+    },
+
     /**
-     * Midgame ads only at natural breaks (mission complete, ending). Opening the
-     * pause menu never triggers an ad on CrazyGames. The SDK enforces frequency.
+     * Midgame ad at a natural break (level complete). `done` always runs exactly
+     * once: after the ad, on error, or immediately without the SDK.
      */
-    interstitial(placement: string): void {
-      if (!ready || adOpen || placement === 'pause') return;
+    interstitial(placement: string, done?: () => void): void {
+      let called = false;
+      const finish = () => {
+        if (called) return;
+        called = true;
+        if (done) safe(done, undefined);
+      };
+      if (!ready || adOpen || placement === 'pause') {
+        finish();
+        return;
+      }
       const wasPlaying = playing;
-      safe(
-        () =>
-          sdk()!.ad.requestAd('midgame', {
-            adStarted: () => {
-              if (playing) safe(() => sdk()!.game.gameplayStop(), undefined);
-              setAd(true);
-            },
-            adFinished: () => {
-              setAd(false);
-              if (wasPlaying && playing) safe(() => sdk()!.game.gameplayStart(), undefined);
-            },
-            adError: () => {
-              const wasOpen = adOpen;
-              setAd(false);
-              if (wasOpen && playing) safe(() => sdk()!.game.gameplayStart(), undefined);
-            },
-          }),
-        undefined,
-      );
+      const ok = safe(() => {
+        sdk()!.ad.requestAd('midgame', {
+          adStarted: () => {
+            if (playing) safe(() => sdk()!.game.gameplayStop(), undefined);
+            setAd(true);
+          },
+          adFinished: () => {
+            setAd(false);
+            if (wasPlaying && playing) safe(() => sdk()!.game.gameplayStart(), undefined);
+            finish();
+          },
+          adError: () => {
+            setAd(false);
+            if (wasPlaying && playing) safe(() => sdk()!.game.gameplayStart(), undefined);
+            finish();
+          },
+        });
+        return true;
+      }, false);
+      if (!ok) finish();
+      // Never leave the player stuck if the SDK forgets a callback.
+      setTimeout(() => { if (!adOpen) finish(); }, 4000);
+    },
+
+    /** True when a rewarded ad can be offered. */
+    get rewardedAvailable(): boolean {
+      return ready;
+    },
+
+    /** Rewarded ad: `cb(true)` only if the ad finished. */
+    rewarded(cb: (granted: boolean) => void): void {
+      if (!ready || adOpen) {
+        cb(false);
+        return;
+      }
+      let called = false;
+      const finish = (v: boolean) => {
+        if (called) return;
+        called = true;
+        safe(() => cb(v), undefined);
+      };
+      const ok = safe(() => {
+        sdk()!.ad.requestAd('rewarded', {
+          adStarted: () => setAd(true),
+          adFinished: () => {
+            setAd(false);
+            finish(true);
+          },
+          adError: () => {
+            setAd(false);
+            finish(false);
+          },
+        });
+        return true;
+      }, false);
+      if (!ok) finish(false);
     },
 
     read(key: string): string | null {

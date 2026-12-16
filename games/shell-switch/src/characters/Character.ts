@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { CharacterModel, type CharacterSpec } from './CharacterModel';
+import { AnimalModel } from './AnimalModel';
+
+export type Rig = CharacterModel | AnimalModel;
+
+export function makeRig(spec: CharacterSpec, mats: Materials, seed: number): Rig {
+  return spec.animal ? new AnimalModel(spec.animal, mats, seed) : new CharacterModel(spec, mats, seed);
+}
 import type { CharacterKind, ControlKind, HostDef, MoveStats } from './Archetypes';
 import type { CollisionWorld, MoverInfo } from '../world/Collision';
 import type { Materials } from '../world/Materials';
@@ -7,7 +14,7 @@ import type { Materials } from '../world/Materials';
 const CIV_STATS: MoveStats = { speed: 2.0, run: 4.6, accel: 10, jump: 5.5, gravity: 1 };
 
 export class Character {
-  readonly model: CharacterModel;
+  readonly model: Rig;
   readonly vel = new THREE.Vector3();
   readonly mover: MoverInfo;
   yaw = 0;
@@ -46,7 +53,7 @@ export class Character {
     seed: number,
     area: string,
   ) {
-    this.model = new CharacterModel(spec, mats, seed);
+    this.model = makeRig(spec, mats, seed);
     this.stats = host ? host.stats : CIV_STATS;
     this.mover = {
       radius: this.model.radius,

@@ -1,6 +1,6 @@
 import type { CivilianType, HostKind } from '../characters/Archetypes';
 
-export type AreaId = 'station' | 'hub' | 'mall' | 'circus' | 'museum' | 'cityhall';
+export type AreaId = string;
 
 export interface AreaInfo {
   id: AreaId;
@@ -33,7 +33,7 @@ export function areaInfo(id: AreaId): AreaInfo {
   return AREAS.find((a) => a.id === id) ?? HUB_INFO;
 }
 
-export type Weakness = 'distract' | 'intimidate' | 'lure' | 'scare' | 'feed' | 'decree';
+export type Weakness = 'distract' | 'intimidate' | 'lure' | 'scare' | 'feed' | 'decree' | 'order';
 export type Personality = 'cheerful' | 'grumpy' | 'nervous' | 'snooty' | 'kid' | 'fan' | 'guard' | 'sleepy';
 
 export interface GuardDef {
@@ -90,21 +90,15 @@ export interface NpcSpawn {
   emotion?: 'neutral' | 'scared' | 'sad' | 'happy' | 'suspicious' | 'sleepy' | 'smug';
   /** Ignores shows and songs (busy staff). */
   busy?: boolean;
+  /** Key character who notices Glim coming from the front: distract them or sneak up from behind to possess. */
+  wary?: boolean;
+  /** Animal NPC (follows the tamer's command). */
+  animal?: boolean;
 }
 
-export type ItemId =
-  | 'cityPass'
-  | 'mic'
-  | 'burger'
-  | 'souffle'
-  | 'candy'
-  | 'keycard'
-  | 'fuse'
-  | 'permit'
-  | 'duck'
-  | 'wallet';
+export type ItemId = string;
 
-export const ITEM_INFO: Record<ItemId, { name: string; desc: string }> = {
+export const ITEM_INFO: Record<string, { name: string; desc: string }> = {
   cityPass: { name: 'City Pass', desc: 'Opens the station turnstiles and the city gates.' },
   mic: { name: "Velvet's Lucky Mic", desc: 'Velvet refuses to sing a note without it.' },
   burger: { name: 'Mega Burger', desc: 'Seven patties. Structurally questionable.' },
