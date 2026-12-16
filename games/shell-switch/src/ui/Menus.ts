@@ -129,24 +129,19 @@ export class Menus {
       // Default focus: the first unfinished unlocked level.
       this.mapFocus = (LEVELS.find((l) => g.isUnlocked(l.id) && !s.level(l.id).done) ?? LEVELS[LEVELS.length - 1]).id;
     }
-    const pts = LEVELS.map((l) => l.map);
-    const path = pts.map((p) => `${p[0]},${p[1]}`).join(' ');
-    let doneIdx = -1;
-    LEVELS.forEach((l, i) => {
-      if (s.level(l.id).done) doneIdx = i;
-    });
-    const donePath = pts.slice(0, Math.max(1, doneIdx + 2)).map((p) => `${p[0]},${p[1]}`).join(' ');
     const nodes = LEVELS.map((l) => {
       const rec = s.level(l.id);
       const open = g.isUnlocked(l.id);
       const cls = `map-node${open ? '' : ' locked'}${rec.done ? ' done' : ''}${this.mapFocus === l.id ? ' sel' : ''}${open && !rec.done ? ' next' : ''}`;
-      return `<button class="${cls}" data-l="${l.id}" style="left:${l.map[0]}%;top:${l.map[1]}%;--c:${l.color}" aria-label="Level ${l.num}: ${esc(l.name)}">
+      return `<button class="${cls}" data-l="${l.id}" style="--c:${l.color}" aria-label="Level ${l.num}: ${esc(l.name)}">
         <span class="num">${open ? l.num : ICON.lock}</span>
+        <span class="nlabel">${open ? esc(l.name) : '???'}</span>
         <span class="nstars">${open ? stars(rec.stars) : ''}</span>
       </button>`;
     }).join('');
     const chaosOpen = g.chaosUnlocked;
-    const chaosNode = `<button class="map-node chaos${chaosOpen ? '' : ' locked'}${this.mapFocus === 'chaos' ? ' sel' : ''}" data-l="chaos" style="left:50%;top:44%;--c:#ff6fb5" aria-label="Chaos mode"><span class="num">${chaosOpen ? '!' : ICON.lock}</span><span class="nlabel">CHAOS</span></button>`;
+    const chaosNode = `<button class="map-node chaos${chaosOpen ? '' : ' locked'}${this.mapFocus === 'chaos' ? ' sel' : ''}" data-l="chaos" style="--c:#ff6fb5" aria-label="Chaos mode"><span class="num">${chaosOpen ? '!' : ICON.lock}</span><span class="nlabel">${chaosOpen ? 'Chaos!' : 'Chaos · after level 3'}</span></button>`;
+    g.setMapFocus(this.mapFocus);
     const card = this.mapFocus === 'chaos' ? this.chaosCard() : this.levelCard(this.mapFocus);
     const el = this.set(
       `<div class="map-screen">
@@ -160,12 +155,9 @@ export class Menus {
           <button class="btn small" data-a="settings">Settings</button>
           <button class="btn small" data-a="title">Title</button>
         </div>
+        <div class="map-nodes">${chaosNode}${nodes}</div>
         <div class="map-body">
-          <div class="map-board">
-            ${MAP_ART}
-            <svg class="map-path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${path}" class="todo"/><polyline points="${donePath}" class="done"/></svg>
-            ${chaosNode}${nodes}
-          </div>
+          <div class="map-board"></div>
           <div class="map-card">${card}</div>
         </div>
       </div>`,
@@ -196,6 +188,20 @@ export class Menus {
     this.bind(el, '[data-a=settings]', () => this.settings('map'));
     this.bind(el, '[data-a=title]', () => g.quitToTitle());
     el.querySelector<HTMLElement>('[data-a=play]')?.focus();
+  }
+
+  /** Called every frame by the map camera: pin node buttons to their 3D landmarks. */
+  positionMapNodes(project: (id: string) => [number, number] | null): void {
+    if (this.screen !== 'map') return;
+    root().querySelectorAll<HTMLElement>('.map-node').forEach((n) => {
+      const p = project(n.dataset.l!);
+      if (!p) {
+        n.style.display = 'none';
+        return;
+      }
+      n.style.display = '';
+      n.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -100%)`;
+    });
   }
 
   private levelCard(id: string): string {
@@ -570,35 +576,3 @@ export class Menus {
     this.bind(el, '[data-a=ok]', () => cb());
   }
 }
-
-/** Illustrated, hand-drawn style town map (inline SVG, no images). */
-const MAP_ART = `<svg class="map-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-  <defs>
-    <pattern id="mapdots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".35" fill="#6bb35c"/></pattern>
-  </defs>
-  <rect width="100" height="100" fill="#8fd17a"/>
-  <rect width="100" height="100" fill="url(#mapdots)" opacity=".5"/>
-  <path d="M-2 30 C 20 26, 30 40, 48 36 S 80 20, 102 26 L102 34 C 80 28, 64 44, 48 44 S 18 34, -2 38 Z" fill="#6ec3f0" stroke="#4a8fe0" stroke-width=".4"/>
-  <path d="M0 88 L100 80 L100 100 L0 100 Z" fill="#e5d5ba"/>
-  <g fill="#f3e9d6" stroke="#c8b896" stroke-width=".3">
-    <path d="M8 60 h22 v-3 h-22z"/><path d="M40 70 h26 v-3 h-26z"/><path d="M58 52 h30 v-3 h-30z"/>
-    <path d="M30 22 h30 v-3 h-30z"/><path d="M66 12 h22 v-3 h-22z"/>
-  </g>
-  <g stroke="#2a2238" stroke-width=".3">
-    <rect x="11" y="74" width="12" height="7" fill="#d8775a"/><rect x="13" y="71" width="8" height="3" fill="#e2473f"/>
-    <rect x="25" y="56" width="8" height="6" fill="#fbf7ee"/><path d="M25 56 l4 -3 l4 3z" fill="#ff8fc0"/>
-    <circle cx="40" cy="62" r="5" fill="#f39a3d"/><path d="M35 62 l5 -7 l5 7z" fill="#e2473f"/>
-    <rect x="56" y="64" width="11" height="6" fill="#f4f0e8"/><path d="M55 64 l6.5 -4 l6.5 4z" fill="#3bb3a8"/>
-    <rect x="74" y="58" width="7" height="5" fill="#7d5130"/>
-    <rect x="80" y="40" width="12" height="7" fill="#9fd8ff"/>
-    <ellipse cx="66" cy="22" rx="8" ry="4" fill="#4fb06a"/>
-    <rect x="44" y="12" width="12" height="6" fill="#ffe27a"/>
-    <rect x="22" y="12" width="10" height="7" fill="#c8ccd8"/>
-    <rect x="73" y="2" width="14" height="8" fill="#e8d8c0"/><path d="M72 2 l8 -2 l8 2z" fill="#d8a830"/>
-  </g>
-  <g fill="#5aa652">
-    <circle cx="4" cy="8" r="3"/><circle cx="9" cy="5" r="2.4"/><circle cx="94" cy="70" r="3"/><circle cx="90" cy="92" r="2.4"/>
-    <circle cx="60" cy="27" r="2"/><circle cx="72" cy="26" r="2"/><circle cx="36" cy="88" r="2"/><circle cx="48" cy="90" r="2.4"/>
-  </g>
-  <g fill="#ffffff" opacity=".8"><ellipse cx="18" cy="44" rx="6" ry="1.6"/><ellipse cx="84" cy="30" rx="5" ry="1.3"/></g>
-</svg>`;

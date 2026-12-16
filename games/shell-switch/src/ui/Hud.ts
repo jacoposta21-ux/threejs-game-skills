@@ -33,7 +33,6 @@ export class Hud {
   private lastTip: string | null = null;
   private lastInv = '';
   private lastBits = '';
-  private lastCores = -1;
   private lastHost = '';
   private readonly eyeFill = $('#eye-fill');
   private readonly eye = $('#eye');
@@ -52,7 +51,7 @@ export class Hud {
     this.objective.innerHTML = '<div class="dia"></div><span></span>';
     this.objLabel = this.objective.querySelector('span')!;
     this.layer.appendChild(this.objective);
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       const s = document.createElement('div');
       s.className = 'core-slot';
       $('#cores').appendChild(s);
@@ -236,6 +235,18 @@ export class Hud {
     this.objective.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
   }
 
+  /** Star slots: [part, no alarm so far, secret]. Hidden in chaos mode. */
+  setStars(st: [boolean, boolean, boolean] | null): void {
+    const k = st ? st.map(Number).join('') : 'x';
+    if (k === this.lastStars) return;
+    this.lastStars = k;
+    $('#cores').classList.toggle('hidden', !st);
+    $('#bits').classList.toggle('hidden', !st);
+    const slots = $('#cores').children;
+    for (let i = 0; i < slots.length; i += 1) slots[i].classList.toggle('on', !!st?.[i]);
+  }
+  private lastStars = '';
+
   setStats(bits: number, totalBits: number, cores: number): void {
     const k = `${bits}/${totalBits}`;
     if (k !== this.lastBits) {
@@ -243,11 +254,7 @@ export class Hud {
       $('#bits-value').textContent = String(bits);
       $('#bits-total').textContent = `/${totalBits}`;
     }
-    if (cores !== this.lastCores) {
-      this.lastCores = cores;
-      const slots = $('#cores').children;
-      for (let i = 0; i < slots.length; i += 1) slots[i].classList.toggle('on', i < cores);
-    }
+    void cores;
   }
 
   setInventory(items: ItemId[]): void {

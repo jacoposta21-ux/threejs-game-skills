@@ -166,7 +166,7 @@ export class Pickup extends WorldObject {
     pos: THREE.Vector3,
     readonly kind: PickupKind,
     g: Game,
-    readonly opts: { requires?: HostKind[]; label?: string; costume?: string } = {},
+    readonly opts: { requires?: HostKind[]; label?: string; costume?: string; until?: string } = {},
   ) {
     super(id, area, pos);
     if (kind === 'part') {
@@ -220,6 +220,14 @@ export class Pickup extends WorldObject {
 
   update(dt: number, g: Game): void {
     if (this.done) return;
+    if (this.opts.until) {
+      const shown = g.flag(this.opts.until);
+      if (this.group.visible !== shown) {
+        this.group.visible = shown;
+        if (shown) g.vfx.burst('spark', this.pos.x, this.pos.y, this.pos.z, { count: 24, color: ['#fff4b0', '#ffffff'], speed: 4, up: 2 });
+      }
+      if (!shown) return;
+    }
     this.item.rotation.y += dt * (this.kind === 'star' ? 2.2 : 1.5);
     this.item.position.y = Math.sin(g.time * 2.2) * 0.14;
     if (this.beam) (this.beam.material as THREE.MeshBasicMaterial).opacity = 0.15 + Math.sin(g.time * 3) * 0.05;

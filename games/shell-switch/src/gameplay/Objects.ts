@@ -18,6 +18,8 @@ export abstract class WorldObject {
   readonly group = new THREE.Group();
   range = 1.9;
   markerY = 1.6;
+  /** Extra priority for the E prompt (subtracted from distance) so a key object can beat nearby hosts. */
+  ePrio = 0;
   /** Hidden from objective markers/prompts once finished. */
   done = false;
   constructor(
@@ -1062,6 +1064,7 @@ export class Cannon extends WorldObject {
     this.barrel.add(this.fuseMesh);
     g.col.box(pos.x, 0, pos.z, 1.8, 1.0, 1.8);
     this.range = 2.4;
+    this.ePrio = 1.6;
     this.markerY = 2.6;
   }
   init(g: Game): void {

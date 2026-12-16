@@ -412,13 +412,14 @@ export class Npc {
     if (alien && this.spawn.type === 'host') {
       // Hosts are curious, not scared: they just stare at the little visitor.
       if (distToPlayer < 5 && this.state !== 'sleep') {
-        ch.faceToward(pp.x, pp.z);
+        // Wary key characters keep their routine: sneaking up from behind must stay possible.
+        if (!this.spawn.wary) ch.faceToward(pp.x, pp.z);
         if (ch.barkCooldown <= 0 && distToPlayer < 3.5) {
           ch.barkCooldown = 10;
           g.say(ch, ['Well hello there, little fella.', 'Are you... lost?', 'What a peculiar jellybean.', 'Does it bite?'][Math.floor(g.rng() * 4)]);
         }
       }
-    } else if (alien && this.canSee(g, pp, 9.5)) {
+    } else if (alien && g.mode !== 'chaos' && this.canSee(g, pp, 9.5)) {
       const k = (this.spawn.guard?.strict || this.personality === 'guard' ? 0.9 : 0.5) * (1 - distToPlayer / 11);
       this.suspicion = Math.min(1.2, this.suspicion + dt * k * 1.4);
     } else if (this.state !== 'chase') {

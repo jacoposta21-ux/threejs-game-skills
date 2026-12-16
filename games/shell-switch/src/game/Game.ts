@@ -34,6 +34,7 @@ import { CHAOS_LEVEL, LEVELS, levelById } from '../levels/registry';
 import type { LevelDef, LevelStep, Target } from '../levels/types';
 import { abilityLabel, continuousAbilities, useAbility, ABILITY_STATE } from './Abilities';
 import { ChaosRun, type Chaos, type ChaosResult } from './Chaos';
+import { MapDiorama } from '../world/MapDiorama';
 
 interface Act {
   label: string;
@@ -140,6 +141,10 @@ export class Game {
   private hintLevel = 0;
   private pendingNext: string | null = null;
   readonly extraDefs = new Map<string, unknown>();
+  private mapView: MapDiorama | null = null;
+  private readonly mapLook = new THREE.Vector3(0, 0, 4);
+  private mapFocusId = '';
+  private mapT = 0;
 
   /** Kept for systems that check the post-game "anyone" mode (now: Chaos mode). */
   get storyDone(): boolean {
@@ -503,7 +508,55 @@ export class Game {
     this.audio.setPaused(false);
     this.audio.setMusic('menu');
     this.input.releasePointerLock();
+    if (!this.mapView) this.mapView = new MapDiorama(this.mats);
+    this.mapView.setProgress(LEVELS.map((l) => this.save.level(l.id).done), LEVELS.map((l) => this.isUnlocked(l.id)), this.chaosUnlocked);
+    this.renderer.shadowMap.needsUpdate = true;
     this.menus.map(focus);
+  }
+
+  /** Map camera glides toward the selected landmark. */
+  setMapFocus(id: string): void {
+    this.mapFocusId = id;
+  }
+
+  private mapAnchor(id: string): THREE.Vector3 | null {
+    if (!this.mapView) return null;
+    if (id === 'chaos') return this.mapView.chaosAnchor;
+    const i = LEVELS.findIndex((l) => l.id === id);
+    return i >= 0 ? (this.mapView.anchors[i] ?? null) : null;
+  }
+
+  private updateMap(dt: number): void {
+    const mv = this.mapView!;
+    this.mapT += dt;
+    mv.update(this.mapT, dt);
+    const a = this.mapAnchor(this.mapFocusId);
+    const tx = a ? a.x * 0.55 : 0;
+    const tz = a ? a.z * 0.55 + 2 : 4;
+    const k = 1 - Math.exp(-2.5 * dt);
+    this.mapLook.x += (tx - this.mapLook.x) * k;
+    this.mapLook.z += (tz - this.mapLook.z) * k;
+    const W = this.canvas.clientWidth;
+    const H = this.canvas.clientHeight;
+    const portrait = H > W * 1.05;
+    const dist = portrait ? 74 : 52;
+    const sway = Math.sin(this.mapT * 0.15) * 0.06;
+    this.camera.position.set(this.mapLook.x + Math.sin(sway) * dist * 0.75, dist * 0.78, this.mapLook.z + Math.cos(sway) * dist * 0.75);
+    this.camera.lookAt(this.mapLook.x, 0, this.mapLook.z);
+    // Keep the island centred in the space the info card leaves free.
+    const card = document.querySelector('.map-card');
+    const r = card?.getBoundingClientRect();
+    if (r && r.width > 0) {
+      if (r.left > W * 0.45) this.camera.setViewOffset(W, H, (W - r.left) / 2, -24, W, H);
+      else this.camera.setViewOffset(W, H, 0, (H - r.top) / 2 - 20, W, H);
+    } else this.camera.clearViewOffset();
+    this.camera.updateMatrixWorld();
+    this.menus.positionMapNodes((id) => {
+      const p = this.mapAnchor(id);
+      if (!p) return null;
+      tmpV.copy(p).project(this.camera);
+      return [((tmpV.x + 1) / 2) * W, ((1 - tmpV.y) / 2) * H];
+    });
   }
 
   /** Level ids unlocked in story order. */
@@ -1170,7 +1223,7 @@ export class Game {
       if (d > o.range) continue;
       if (Math.abs(o.pos.y - p.y) > 2.4 && Math.abs(o.pos.y + 1 - p.y) > 2.4) continue;
       const le = o.promptE(this);
-      if (le) consider('e', { label: le, pos: new THREE.Vector3(o.pos.x, o.pos.y + o.markerY, o.pos.z), dist: d, run: () => o.useE(this) });
+      if (le) consider('e', { label: le, pos: new THREE.Vector3(o.pos.x, o.pos.y + o.markerY, o.pos.z), dist: d - o.ePrio, run: () => o.useE(this) });
       const lf = o.promptF(this);
       if (lf) consider('f', { label: lf, pos: new THREE.Vector3(o.pos.x, o.pos.y + o.markerY, o.pos.z), dist: d - 0.3, run: () => o.useF(this) });
     }
@@ -1209,7 +1262,7 @@ export class Game {
       } else if (n.spawn.talk && this.level?.talk?.[n.spawn.talk]) {
         consider('e', { label: `Talk to ${ch.name.split(' ')[0]}`, pos: top, dist: d, run: () => this.talk(n) });
       } else if (hk !== 'alien') {
-        consider('e', { label: `Chat`, pos: top, dist: d + 0.5, run: () => this.chat(n) });
+        consider('e', { label: `Chat`, pos: top, dist: d + 3, run: () => this.chat(n) });
       }
       if (hk === 'thief' && n.spawn.pocket && !n.pocketTaken) {
         consider('f', { label: `Pickpocket ${ch.name.split(' ')[0]}`, pos: top, dist: d - 0.5, run: () => this.pickpocket(n) });
@@ -1642,6 +1695,14 @@ export class Game {
     const i = this.input.intent;
     this.save.tick(rawDt);
 
+    if (this.state === 'map' && this.mapView) {
+      this.time += rawDt;
+      this.updateMap(rawDt);
+      this.input.endFrame();
+      this.publish();
+      return;
+    }
+    if (this.camera.view?.enabled) this.camera.clearViewOffset();
     if (this.state === 'title' || this.state === 'map' || this.state === 'results' || this.state === 'cutscene') {
       if (this.glim) this.glim.model.root.visible = this.state !== 'title' && this.state !== 'map';
       this.titleT += rawDt;
@@ -1902,10 +1963,13 @@ export class Game {
     this.hud.setWorldPrompt(wp ? wp.pos : null, wp === pr.e ? 'E' : wp === pr.f ? 'F' : '?', wp?.label ?? '', !!wp?.info);
     this.hud.setAction(this.action ? this.action.t / this.action.dur : null, this.action?.label ?? '');
     const [bits, total] = this.bitsCount();
-    this.hud.setStats(bits, total, this.progress.flag('secret') ? 1 : 0);
+    this.hud.setStats(bits, total, -1);
+    this.hud.setStars(this.mode === 'chaos' ? null : [this.flag('part'), this.progress.stat('caught') === 0, this.flag('secret')]);
     this.hud.setInventory([...this.progress.items]);
-    if (this.mode === 'chaos') this.chaos?.hud();
-    else this.updateTracker(dt);
+    if (this.mode === 'chaos') {
+      this.chaos?.hud();
+      this.hud.setObjective(null, '', c.pos);
+    } else this.updateTracker(dt);
     this.updateTips(dt);
     let sMax = 0;
     this.hud.beginIcons();
@@ -1923,7 +1987,7 @@ export class Game {
 
   // ===================================================================== render + diagnostics
   private render(): void {
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.state === 'map' && this.mapView ? this.mapView.scene : this.scene, this.camera);
     this.frameInfo.calls = this.renderer.info.render.calls;
     this.frameInfo.triangles = this.renderer.info.render.triangles;
   }

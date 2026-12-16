@@ -1579,21 +1579,30 @@ canvas {
 .map-top h2 { margin: 0 6px 0 0; font-size: 30px; font-weight: 900; color: var(--hi); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); transform: rotate(-2deg); }
 .map-top .grow { flex: 1; }
 .map-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) min(360px, 38%); gap: 12px; }
-.map-board { position: relative; border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 7px 0 var(--ink); overflow: hidden; background: #8fd17a; min-height: 260px; }
-.map-art, .map-path { position: absolute; inset: 0; width: 100%; height: 100%; }
-.map-path polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.map-path .todo { stroke: rgba(255, 255, 255, 0.7); stroke-width: 5; stroke-dasharray: 2 10; }
-.map-path .done { stroke: #ffe27a; stroke-width: 7; filter: drop-shadow(0 2px 0 #241d38); }
-.map-node { position: absolute; transform: translate(-50%, -50%); width: 58px; height: 58px; border-radius: 50%; border: 4px solid var(--ink); background: var(--c); box-shadow: 0 5px 0 var(--ink); cursor: pointer; display: grid; place-items: center; padding: 0; transition: transform 0.12s; font-family: var(--font); }
-.map-node:hover, .map-node:focus-visible { transform: translate(-50%, -54%) scale(1.08); outline: none; }
-.map-node .num { font-size: 26px; font-weight: 900; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; line-height: 1; }
-.map-node .nstars { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 15px; }
-.map-node .nlabel { position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font: 900 12px var(--font); color: #fff; background: var(--ink); border-radius: 6px; padding: 1px 6px; }
-.map-node.locked { background: #8a86a0; filter: saturate(0.3); cursor: not-allowed; }
-.map-node.locked .num svg { width: 22px; height: 22px; }
-.map-node.sel { box-shadow: 0 5px 0 var(--ink), 0 0 0 6px #fff, 0 0 0 10px var(--ink); }
-.map-node.next::after { content: ''; position: absolute; inset: -12px; border-radius: 50%; border: 4px solid #fff; animation: node-pulse 1.4s ease-out infinite; pointer-events: none; }
-.map-node.chaos { width: 64px; height: 64px; border-radius: 18px; transform: translate(-50%, -50%) rotate(8deg); }
+.map-board { min-height: 200px; pointer-events: none; }
+.screen.map-wrap { background: linear-gradient(180deg, rgba(30, 24, 52, 0.35), transparent 90px); }
+.map-screen { position: relative; }
+.map-top, .map-body { position: relative; z-index: 2; }
+.map-body { pointer-events: none; }
+.map-card { pointer-events: auto; }
+.map-nodes { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.map-node { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0 0 12px; background: none; border: 0; cursor: pointer; pointer-events: auto; font-family: var(--font); will-change: transform; }
+.map-node:not([style*='translate']) { visibility: hidden; }
+.map-node::after { content: ''; position: absolute; bottom: 0; left: 50%; width: 0; height: 0; transform: translateX(-50%); border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 12px solid var(--ink); }
+.map-node .num { width: 46px; height: 46px; border-radius: 50%; background: var(--c); border: 4px solid var(--ink); box-shadow: 0 4px 0 var(--ink); display: grid; place-items: center; font-size: 22px; font-weight: 900; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; line-height: 1; transition: transform 0.12s; }
+.map-node:hover .num, .map-node:focus-visible .num { transform: translateY(-3px) scale(1.08); }
+.map-node:focus-visible { outline: none; }
+.map-node .nlabel { order: -1; font: 900 13px var(--font); color: #fff; background: var(--ink); border-radius: 8px; padding: 2px 8px; white-space: nowrap; opacity: 0; transform: translateY(4px); transition: opacity 0.15s, transform 0.15s; }
+.map-node:hover .nlabel, .map-node.sel .nlabel, .map-node.next .nlabel { opacity: 1; transform: none; }
+.map-node .nstars { font-size: 13px; line-height: 1; white-space: nowrap; filter: drop-shadow(0 1px 0 var(--ink)); }
+.map-node .nstars:empty { display: none; }
+.map-node.locked .num { background: #8a86a0; }
+.map-node.locked { cursor: not-allowed; }
+.map-node.locked .num svg { width: 20px; height: 20px; }
+.map-node.sel .num { box-shadow: 0 4px 0 var(--ink), 0 0 0 5px #fff, 0 0 0 9px var(--ink); }
+.map-node.next .num { animation: node-bob 1.2s ease-in-out infinite; }
+.map-node.chaos .num { border-radius: 14px; transform: rotate(8deg); }
+@keyframes node-bob { 50% { transform: translateY(-6px); } }
 @keyframes node-pulse { 0% { opacity: 0.9; transform: scale(0.8); } 100% { opacity: 0; transform: scale(1.35); } }
 .map-card { min-height: 0; overflow-y: auto; }
 .lvl-card { background: var(--panel); border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 7px 0 var(--ink); padding: 14px; display: flex; flex-direction: column; gap: 10px; color: #fff; border-top: 12px solid var(--c); }
@@ -1660,8 +1669,7 @@ canvas {
 @media (max-width: 760px), (max-height: 520px) {
   .map-body { grid-template-columns: 1fr; grid-template-rows: minmax(220px, 1fr) auto; }
   .map-card { max-height: 46vh; }
-  .map-node { width: 46px; height: 46px; }
-  .map-node .num { font-size: 20px; }
+  .map-node .num { width: 38px; height: 38px; font-size: 18px; }
   .map-top h2 { font-size: 22px; }
   .big-stars { font-size: 48px; }
   .big-stars span:nth-child(2) { font-size: 56px; }

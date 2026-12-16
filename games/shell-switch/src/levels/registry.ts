@@ -1,9 +1,12 @@
 import type { LevelDef } from './types';
 import { L01 } from './L01Station';
+import { L02 } from './L02Wedding';
+import { L03 } from './L03Circus';
+import { L04 } from './L04Museum';
 import { LCHAOS } from './LChaos';
 
 /** Story levels in order (map nodes follow this order). */
-export const LEVELS: LevelDef[] = [L01];
+export const LEVELS: LevelDef[] = [L01, L02, L03, L04];
 
 /** The Chaos-mode sandbox (not a story level). */
 export const CHAOS_LEVEL: LevelDef = LCHAOS;

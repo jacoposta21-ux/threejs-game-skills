@@ -209,13 +209,13 @@ export const L01: LevelDef = {
     // ---- the street outside: forecourt, fountain, taxi, bus stop
     w.cyl(0, 0, 22, 3.0, 3.2, 0.6, '#d9cdb8', 16);
     w.cyl(0, 0.6, 22, 3.1, 3.1, 0.12, '#f4e6c8', 16);
-    w.cyl(0, 0, 22, 0.4, 0.55, 1.8, '#d9cdb8', 10);
-    w.cyl(0, 1.6, 22, 1.1, 0.6, 0.3, '#f4e6c8', 12);
+    w.cyl(0, 0, 22, 0.45, 0.6, 1.1, '#d9cdb8', 10);
+    w.cyl(0, 1.0, 22, 1.1, 0.6, 0.32, '#f4e6c8', 12);
     water(ctx, new THREE.CylinderGeometry(2.9, 2.9, 0.08, 22), 0, 0.52, 22);
     col.box(0, 0, 22, 6, 0.7, 6);
-    col.box(0, 0, 22, 1.2, 2, 1.2);
+    col.box(0, 0, 22, 2.0, 1.32, 2.0);
     // The saucer part, resting on the fountain spout (jump up to grab it).
-    ctx.add(new Pickup('part', 'L1', V(0, 2.75, 22), 'part', g));
+    ctx.add(new Pickup('part', 'L1', V(0, 2.1, 22), 'part', g));
     for (const [x, z] of [[-14, 20], [14, 20], [-14, 27], [14, 27]]) props.tree(x, z, 1.1, Math.abs(x + z) % 3);
     for (const x of [-8, 8]) {
       props.lamp(x, 18.5);
