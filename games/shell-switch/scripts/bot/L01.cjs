@@ -40,7 +40,7 @@ async function routeA(B, log) {
   log.push('prompt at turnstile: ' + JSON.stringify(await B.prompts()));
   await B.press('ability', 200);
   await B.press('interact', 2000);
-  check('turnstile open', await B.flag('door:turnstile'), log);
+  check('turnstile open', await B.until(() => window.__SHELL__.game.flag('door:turnstile'), null, 9000), log);
   await B.walkTo(0, 27, 0.8);
   check('outside', await B.flag('outside'), log);
   await B.press('exit', 900);

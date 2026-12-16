@@ -25,14 +25,18 @@ Platform: CrazyGames only (Playgama backend to be removed at the end).
 - Body-to-body hop: E on a host while possessed.
 
 ## Status
-- [ ] 1. Level framework (Game refactor, LevelDef, load/unload, map, results, stars, checkpoints)
-- [ ] 2. Level 1 Station, polished to the quality bar
-- [ ] 3. New hosts and the animal rig
-- [ ] 4. Levels 2-10
-- [ ] 5. Chaos mode and daily challenge
-- [ ] 6. Costumes, collection, trophies, coins
-- [ ] 7. i18n (6 languages), auto quality, rotate prompt
-- [ ] 8. Bots for every level and solution, captures, covers/trailer, CrazyGames zip
+- [x] 1. Level framework (Game refactor, LevelDef, load/unload, map, results, stars, checkpoints)
+- [x] 2. Level 1 Station, polished to the quality bar
+- [x] 3. New hosts and the animal rig
+- [x] 4. Levels 2-10 (Wedding, Circus, Museum, Park, Film Studio, Stadium, Supermarket, Lab, City Hall finale)
+- [x] 5. Chaos mode and daily challenge
+- [x] 6. Costumes, collection, trophies, coins
+- [ ] 7. i18n (6 languages), auto quality, rotate prompt — not started (English only for now)
+- [~] 8. Bots: every level has a bot covering both solutions + secret (+ costume where tricky). Captures, covers/trailer and CrazyGames zip still to redo for 2.0.
 
 ## Log
 - 2026-12-16: design approved; started the framework.
+- Map rebuilt as a 3D low-poly diorama island (user found the flat SVG map "terribile").
+- Levels 4-10 built and verified with bots (scripts/bot/L0X.cjs, L10.cjs). Run: `npx vite build`, `npx vite preview --port 4188`, then `node scripts/bot/L05.cjs [route]`.
+- Engine fixes found by bots: "Chat" prompt yields to objects; cannon E prompt beats nearby hosts (`ePrio`); finale levels end on the saucer launch (`LevelDef.finale`, `Game.endFinale`).
+- Headless note: swiftshader runs ~3 fps, so bots wait on flags (`until`) rather than fixed delays.
