@@ -48,7 +48,10 @@ export interface CityMaterials {
   glow: THREE.MeshBasicMaterial;
   contactShadow: THREE.MeshBasicMaterial;
   water: THREE.MeshStandardMaterial;
-  uniforms: { uNight: { value: number }; uWet: { value: number }; uTime: { value: number } };
+  uniforms: {
+    uNight: { value: number }; uWet: { value: number }; uTime: { value: number };
+    uMask: { value: THREE.Texture | null }; uMaskRect: { value: THREE.Vector4 }; uViewDir: { value: THREE.Vector3 }; uCut: { value: number };
+  };
   textures: THREE.Texture[];
   dispose(): void;
 }
@@ -161,7 +164,10 @@ export function radialTexture(inner = 'rgba(0,0,0,0.55)', outer = 'rgba(0,0,0,0)
 }
 
 export function createCityMaterials(): CityMaterials {
-  const uniforms = { uNight: { value: 0 }, uWet: { value: 0 }, uTime: { value: 0 } };
+  const uniforms = {
+    uNight: { value: 0 }, uWet: { value: 0 }, uTime: { value: 0 },
+    uMask: { value: null as THREE.Texture | null }, uMaskRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uViewDir: { value: new THREE.Vector3(0, -1, 0) }, uCut: { value: 0 },
+  };
   const asphalt = canvasTex(256, (g, s) => {
     noise(g, s, 128, 40, 9000, 3, 1.4);
     const r = rand(9);
@@ -220,8 +226,33 @@ export function createCityMaterials(): CityMaterials {
   building.onBeforeCompile = (sh) => {
     sh.uniforms.facadeMap = { value: facade };
     sh.uniforms.uNight = uniforms.uNight;
-    sh.fragmentShader = sh.fragmentShader
+    sh.uniforms.uMask = uniforms.uMask;
+    sh.uniforms.uMaskRect = uniforms.uMaskRect;
+    sh.uniforms.uViewDir = uniforms.uViewDir;
+    sh.uniforms.uCut = uniforms.uCut;
+    sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
+varying vec3 vCutWP;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+vCutWP = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+// X-ray cutaway: upper floors that hide a road behind them become screen-door transparent.
+if (uCut > 0.0 && vCutWP.y > 3.2) {
+  vec3 cutG = vCutWP + uViewDir * (-vCutWP.y / uViewDir.y);
+  vec2 cutUv = (cutG.xz - uMaskRect.xy) * uMaskRect.zw;
+  float onRoad = texture2D(uMask, cutUv).r * step(0.0, cutUv.x) * step(cutUv.x, 1.0) * step(0.0, cutUv.y) * step(cutUv.y, 1.0);
+  float ramp = smoothstep(3.2, 6.0, vCutWP.y);
+  vec2 cq = mod(floor(gl_FragCoord.xy), 2.0);
+  float pat = cq.x < 0.5 ? (cq.y < 0.5 ? 0.125 : 0.625) : (cq.y < 0.5 ? 0.875 : 0.375);
+  if (smoothstep(0.2, 0.8, onRoad) * ramp * uCut * 0.8 > pat) discard;
+}`)
+      .replace('#include <common>', `#include <common>
+varying vec3 vCutWP;
+uniform sampler2D uMask;
+uniform vec4 uMaskRect;
+uniform vec3 uViewDir;
+uniform float uCut;
 uniform sampler2D facadeMap;
 uniform float uNight;
 float fhash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -240,14 +271,15 @@ if (vUv.x >= 0.0) {
   vec4 fac = textureGrad(facadeMap, auv, gx, gy);
   diffuseColor.rgb = mix(diffuseColor.rgb, fac.rgb, fac.a);
   facMask = fac.a * smoothstep(0.03, 0.12, fac.b - fac.r);
-  facLit = step(0.45, fhash(cell + floor(vUv.x / 1000.0) * 7.0)) * facMask;
+  facLit = step(0.6, fhash(cell + floor(vUv.x / 1000.0) * 7.0)) * facMask;
 }
 `)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.22, facMask);
 `)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += vec3(1.0, 0.78, 0.45) * facLit * uNight * 1.25;
+totalEmissiveRadiance += vec3(1.0, 0.7, 0.38) * facLit * smoothstep(0.5, 1.0, uNight) * 0.9;
+diffuseColor.rgb *= 1.0 - 0.35 * uNight * facMask;
 `);
   };
 

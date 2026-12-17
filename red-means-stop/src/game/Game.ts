@@ -159,6 +159,8 @@ export class Game {
       }
     } else w.sim.physics = new SimpleCrashPhysics();
     const s = w.city.slab;
+    this.mats.uniforms.uMask.value = w.city.roadMask;
+    this.mats.uniforms.uMaskRect.value.set(s.minX, s.minZ, 1 / (s.maxX - s.minX), 1 / (s.maxZ - s.minZ));
     this.cam.setBounds({ minX: s.minX + 8, maxX: s.maxX - 8, minZ: s.minZ + 8, maxZ: s.maxZ - 8 });
     this.env.setThemeSky(w.city.theme.sky);
     this.env.apply(LEVEL_TOD[level.id] ?? 'day');
@@ -182,7 +184,11 @@ export class Game {
 
   private warmUp(seconds: number, resetStats = true) {
     const w = this.world!;
+    // denser spawning while warming so the player starts with queues at the red lights
+    const m = w.sim.spawnMultiplier;
+    w.sim.spawnMultiplier = m * 2.2;
     for (let i = 0; i < seconds * 30; i++) w.fixedStep(FIXED_DT);
+    w.sim.spawnMultiplier = m;
     if (resetStats) {
       w.sim.delivered = 0; w.sim.accidents = 0; w.sim.gaveUp = 0; w.sim.redRuns = 0;
       w.peds.closeCalls = 0; w.peds.hits = 0; w.peds.crossed = 0;
@@ -229,13 +235,11 @@ export class Game {
     for (const c of w.signals) { c.mode = 'manual'; c.independent = mode === 'chaos'; }
     if (mode === 'sandbox') this.applySandboxVisuals();
     // short warm-up so queues already wait at the red lights: first decision within seconds
-    this.warmUp(opts.warm ?? (mode === 'chaos' ? 6 : 9));
+    this.warmUp(opts.warm ?? (mode === 'chaos' ? 8 : level.id === 1 ? 22 : 12));
     const hooks = this.sessionHooks();
     this.session = new Session(mode, level, w, this.save.data, hooks, this.sandbox);
-    const b = w.net.bounds;
-    const span = Math.max(b.maxX - b.minX, b.maxZ - b.minZ);
-    const zoom = clamp(span * 0.22, 26, 46) * (innerWidth < innerHeight ? 1.3 : 1);
-    this.cam.jumpTo((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, zoom, Math.PI / 4);
+    const f = this.playFocus();
+    this.cam.jumpTo(f.x, f.z, f.zoom, Math.PI / 4);
     this.cam.autoOrbit = 0;
     this.cam.inputEnabled = true;
     this.speed = 1;
@@ -258,6 +262,19 @@ export class Game {
     this.save.save();
     this.platform.gameplayStart();
     this.audio.whoosh();
+  }
+
+  /** Camera framing that covers every controllable junction. */
+  private playFocus() {
+    const js = [...this.world!.net.junctions.values()].filter((j) => j.kind !== 'edge');
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const j of js) { minX = Math.min(minX, j.x); maxX = Math.max(maxX, j.x); minZ = Math.min(minZ, j.z); maxZ = Math.max(maxZ, j.z); }
+    if (!js.length) { minX = maxX = minZ = maxZ = 0; }
+    const aspect = innerWidth / Math.max(1, innerHeight);
+    // isometric footprint: the box's diagonal extent matters more than its axis extent
+    const ext = Math.hypot(maxX - minX, maxZ - minZ);
+    const need = Math.max(ext * 0.5 / Math.min(aspect, 1.6) * 1.05, ext * 0.38) + 16;
+    return { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, zoom: clamp(need, 24, 70) };
   }
 
   private applySandboxVisuals() {
@@ -349,8 +366,9 @@ export class Game {
       setSpeed: (n) => { this.speed = n; if (this.userPaused) this.togglePause(); },
       togglePause: () => this.togglePause(),
       cameraReset: () => {
-        const b = this.world?.net.bounds;
-        if (b) this.cam.focus((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
+        if (!this.world) return;
+        const f = this.playFocus();
+        this.cam.focus(f.x, f.z, f.zoom);
       },
       zoom: (f) => this.cam.zoomBy(f),
       rotate: (a) => this.cam.rotateBy(a),
@@ -720,6 +738,9 @@ export class Game {
     this.mats.uniforms.uWet.value = this.wet;
     this.mats.uniforms.uNight.value = this.env.night;
     this.mats.uniforms.uTime.value = this.realTime;
+    this.cam.camera.getWorldDirection(this.mats.uniforms.uViewDir.value);
+    const cutGoal = this.state === 'playing' || this.state === 'paused' ? 1 : 0;
+    this.mats.uniforms.uCut.value += (cutGoal - this.mats.uniforms.uCut.value) * Math.min(1, dt * 4);
     // interaction visuals
     const focusHead = this.state === 'playing' ? this.hovered ?? this.selected : null;
     w.signalR.hovered = this.state === 'playing' ? this.hovered : null;
@@ -890,7 +911,7 @@ export class Game {
         switch (name) {
           case 'menu': this.state = 'results'; this.goMenu(); break;
           case 'playing': this.startLevel('career', 2, { tutorial: false, warm: 40 }); this.selectBusy(); break;
-          case 'tutorial': this.startLevel('career', 1, { tutorial: true, warm: 10 }); break;
+          case 'tutorial': this.startLevel('career', 1, { tutorial: true }); break;
           case 'chaos': this.startLevel('chaos', 4, { warm: 30 }); this.forceChaos(); break;
           case 'sandbox': this.startLevel('sandbox', 3, { warm: 30 }); break;
           case 'emergency': this.startLevel('emergency', 2, { warm: 20 }); this.session?.dispatchEmergency('ambulance'); this.session?.dispatchEmergency('firetruck'); this.warmUp(4, false); break;
@@ -982,8 +1003,8 @@ export class Game {
     const w = this.world;
     if (!w) return;
     // flip every light green so crashes happen immediately for the capture
-    for (const c of w.signals) for (const h of c.heads) c.request(h);
-    for (let i = 0; i < 30 * 6; i++) { w.fixedStep(FIXED_DT); this.session?.step(FIXED_DT); }
+    for (const c of w.signals) for (const h of c.heads) if (h.state !== 'green') c.request(h);
+    for (let i = 0; i < 30 * 12; i++) { w.fixedStep(FIXED_DT); this.session?.step(FIXED_DT); }
   }
 
   dispose() {
