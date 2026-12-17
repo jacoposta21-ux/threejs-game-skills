@@ -783,7 +783,7 @@ export class TrafficSim {
   }
 
   /** Decide whether the vehicle may enter junction connection `conn`. Sets v.go. */
-  private decide(v: Vehicle, lane: Edge, conn: Edge, distToLine: number): void {
+  private decide(v: Vehicle, _lane: Edge, conn: Edge, distToLine: number): void {
     const p = v.pers;
     if (v.committed) { v.go = true; return; }
     const stopDist = (v.v * v.v) / (2 * v.spec.decel);
@@ -1046,7 +1046,6 @@ export class TrafficSim {
         if (b.state === 'drive' && b.id < a.id) continue; // each pair once
         if ((a.emergency && b.yieldEmerg > 0) || (b.emergency && a.yieldEmerg > 0)) continue;
         if (a.tow && b.state === 'crashed') continue;
-        if (b.tow && a.state === 'crashed') continue;
         if (!obbOverlap(a.x, a.z, a.h, a.length * 0.45, a.width * 0.4, b.x, b.z, b.h, b.length * 0.45, b.width * 0.4)) continue;
         const avx = Math.sin(a.h) * a.v, avz = Math.cos(a.h) * a.v;
         let bvx = 0, bvz = 0;
