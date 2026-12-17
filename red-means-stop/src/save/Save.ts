@@ -1,4 +1,4 @@
-import type { UpgradeId } from '../game/Upgrades';
+import { UPGRADES, type UpgradeId } from '../game/Upgrades';
 
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
 
@@ -94,7 +94,7 @@ export function sanitize(raw: unknown): SaveData {
   if (r.upgrades && typeof r.upgrades === 'object') {
     for (const [k, v] of Object.entries(r.upgrades as Record<string, unknown>)) {
       const n = Math.floor(num(v, 0, 0, 5));
-      if (n > 0) (d.upgrades as Record<string, number>)[k] = n;
+      if (n > 0 && UPGRADES.some((u) => u.id === k)) (d.upgrades as Record<string, number>)[k] = n;
     }
   }
   if (r.settings && typeof r.settings === 'object') {

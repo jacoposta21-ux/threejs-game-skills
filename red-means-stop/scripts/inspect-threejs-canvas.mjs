@@ -324,6 +324,8 @@ function computePixelMetrics(png) {
 // the full Chromium build in new headless mode against the real GPU.
 async function launchBrowser() {
   const { chromium } = await loadDependency('@playwright/test');
+  // Environments with a preinstalled Chromium can point at it explicitly.
+  if (process.env.PW_CHROMIUM_PATH) return chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH });
   try {
     return await chromium.launch({ channel: 'chromium' });
   } catch {

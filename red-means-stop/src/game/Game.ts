@@ -77,6 +77,10 @@ export class Game {
   private maxDpr = 2;
   private fpsAcc = { t: 0, n: 0, fps: 0, ms: 0 };
   private simMs = 0;
+  private frameNo = 0;
+  private markReady!: () => void;
+  /** Resolves once boot has finished and the menu is live (test hooks wait on it). */
+  readonly ready = new Promise<void>((r) => { this.markReady = r; });
   private menuWorldLevel = 4;
   private _v = new THREE.Vector3();
   private canvasRect: DOMRect;
@@ -127,13 +131,15 @@ export class Game {
     const backend = this.platform.dataBackend;
     if (backend) this.save.setBackend(backend);
     setP(0.35);
-    this.rapier = await Promise.race([loadRapier(), new Promise<null>((r) => setTimeout(() => r(null), 8000))]);
+    // Rapier (WASM) streams in the background; levels started before it arrives use the simple integrator.
+    void loadRapier().then((R) => { this.rapier = R; });
     setP(0.65);
     await new Promise((r) => setTimeout(r, 30));
     this.applyQuality();
     this.goMenu(true);
     setP(1);
     this.platform.loadingStop();
+    this.markReady();
     if (this.save.corruptRecovered) this.ui.toast('Your save data was damaged and has been reset.', 'warn', '⚠');
     this.start();
   }
@@ -865,7 +871,7 @@ export class Game {
     const info = this.renderer.info;
     const diag = {
       renderer: { calls: info.render.calls, triangles: info.render.triangles, geometries: info.memory.geometries, textures: info.memory.textures },
-      fps: Math.round(f.fps), frameMs: +f.ms.toFixed(2), simMs: +this.simMs.toFixed(3), dpr: this.dpr,
+      frame: ++this.frameNo, fps: Math.round(f.fps), frameMs: +f.ms.toFixed(2), simMs: +this.simMs.toFixed(3), dpr: this.dpr,
       vehicles: this.world?.sim.vehicles.length ?? 0, peds: this.world?.peds.peds.length ?? 0, state: this.state,
       physics: this.rapier ? 'rapier' : 'simple',
     };
@@ -906,6 +912,7 @@ export class Game {
       states,
       setState: async (name: string) => {
         if (!states.includes(name)) throw new Error(`Unknown state "${name}". Known: ${states.join(', ')}`);
+        await this.ready;
         this.screenshotPaused = false;
         this.save.data.tutorialDone = true;
         switch (name) {
@@ -945,11 +952,18 @@ export class Game {
         return { state: name };
       },
       setPausedForScreenshot: (p: boolean) => { this.screenshotPaused = p; },
+      /** Screen positions and states of every signal head (for input tests). */
+      heads: () => (this.world?.signalR.anchors ?? []).map((a) => {
+        const p = this.project(a.housing.x, a.housing.y, a.housing.z);
+        return { x: p.x, y: p.y, on: p.on, state: a.head.state, queue: a.head.queue, junction: a.head.junction.id };
+      }),
+      session: () => this.session && ({ time: this.session.time, delivered: this.session.delivered, switched: this.session.lightsSwitched, tutorialStep: this.tut?.step ?? -1, state: this.state, speed: this.speed, paused: this.userPaused, ui: this.ui.current }),
       setReducedMotion: (r: boolean) => { this.save.data.settings.reducedMotion = r; },
       hideDebugUi: () => this.ui.setFps(null),
       seed: (n: number) => { this.seedOverride = n; },
       /** Benchmarks the sim + renderer with N vehicles on a large map; returns timing stats. */
       bench: async (n: number, seconds = 5, levelId = 4) => {
+        await this.ready;
         this.save.data.tutorialDone = true;
         this.sandbox = { ...DEFAULT_SANDBOX, density: 3, spawnRate: 120, pedestrians: 30 };
         this.startLevel('sandbox', levelId, { warm: 0 });

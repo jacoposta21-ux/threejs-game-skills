@@ -1,4 +1,10 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+
+// Optional override for environments that ship a preinstalled Chromium build
+// (set PW_CHROMIUM_PATH, or it is picked up from /opt/pw-browsers/chromium).
+const executablePath = process.env.PW_CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
+const launchOptions = executablePath ? { executablePath } : {};
 
 export default defineConfig({
   testDir: './tests',
@@ -13,6 +19,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:5188',
     trace: 'retain-on-failure',
+    launchOptions,
     screenshot: 'only-on-failure',
   },
   webServer: {

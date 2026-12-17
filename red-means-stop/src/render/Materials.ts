@@ -271,14 +271,14 @@ if (vUv.x >= 0.0) {
   vec4 fac = textureGrad(facadeMap, auv, gx, gy);
   diffuseColor.rgb = mix(diffuseColor.rgb, fac.rgb, fac.a);
   facMask = fac.a * smoothstep(0.03, 0.12, fac.b - fac.r);
-  facLit = step(0.6, fhash(cell + floor(vUv.x / 1000.0) * 7.0)) * facMask;
+  facLit = step(0.72, fhash(cell + floor(vUv.x / 1000.0) * 7.0)) * facMask;
 }
 `)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.22, facMask);
 `)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += vec3(1.0, 0.7, 0.38) * facLit * smoothstep(0.5, 1.0, uNight) * 0.9;
+totalEmissiveRadiance += vec3(1.0, 0.7, 0.38) * facLit * smoothstep(0.5, 1.0, uNight) * 0.6;
 diffuseColor.rgb *= 1.0 - 0.35 * uNight * facMask;
 `);
   };

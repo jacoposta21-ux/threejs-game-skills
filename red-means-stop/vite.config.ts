@@ -7,7 +7,8 @@ export default defineConfig({
   preview: { host: '127.0.0.1', port: 4188, strictPort: true },
   build: {
     sourcemap: false,
-    chunkSizeWarningLimit: 2600,
+    // the lazily loaded Rapier chunk embeds its WASM (~1.7 MB gzip); the main bundle stays well below this
+    chunkSizeWarningLimit: 4500,
     assetsInlineLimit: 0,
     target: 'es2020',
   },

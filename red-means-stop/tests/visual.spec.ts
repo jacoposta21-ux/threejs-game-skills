@@ -44,7 +44,9 @@ async function sampleCanvas(page: import('@playwright/test').Page): Promise<Canv
   };
 }
 
-test('renders a nonblank interactive game canvas', async ({ page }, testInfo) => {
+test('menu renders, Play starts a level and tapping a light switches it', async ({ page }, testInfo) => {
+  // building a city + software-rendered screenshots can be slow on GPU-less CI machines
+  test.setTimeout(120_000);
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   page.on('console', (message) => {
@@ -54,40 +56,26 @@ test('renders a nonblank interactive game canvas', async ({ page }, testInfo) =>
 
   await page.goto('/');
   await expect(page.locator('#game-canvas')).toBeVisible();
-  await page.waitForFunction(() => (window.__THREE_GAME_DIAGNOSTICS__?.frame ?? 0) > 10);
+  await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__?.state === 'menu' && (window.__THREE_GAME_DIAGNOSTICS__?.frame ?? 0) > 10, null, { timeout: 25_000 });
 
   const sample = await sampleCanvas(page);
   expect(sample, JSON.stringify(sample)).toMatchObject({ ok: true });
 
-  const before = await page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__?.player.position.z ?? 0);
+  await page.getByRole('button', { name: /Play/ }).first().click();
+  await page.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__?.session()?.state === 'playing');
 
-  if (testInfo.project.name.includes('mobile')) {
-    const stick = page.locator('#touch-stick');
-    await expect(stick).toBeVisible();
-    const box = await stick.boundingBox();
-    expect(box).not.toBeNull();
-    if (box) {
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.05, { steps: 6 });
-      await page.waitForTimeout(450);
-      await page.mouse.up();
-    }
-  } else {
-    await page.keyboard.down('KeyW');
-    await page.waitForTimeout(450);
-    await page.keyboard.up('KeyW');
-  }
+  // real pointer input on the red light with the longest queue
+  const heads = await page.evaluate(() => window.__THREE_GAME_TEST_HOOKS__!.heads());
+  const target = heads.filter((h) => h.on && h.state === 'red').sort((a, b) => b.queue - a.queue)[0];
+  expect(target, 'a red signal head is on screen').toBeTruthy();
+  if (testInfo.project.name.includes('mobile')) await page.touchscreen.tap(target.x, target.y);
+  else await page.mouse.click(target.x, target.y);
 
-  await expect
-    .poll(async () => page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__?.player.position.z ?? 0))
-    .toBeLessThan(before - 0.3);
+  await expect.poll(async () => page.evaluate(() => window.__THREE_GAME_TEST_HOOKS__!.session()?.switched ?? 0)).toBeGreaterThan(0);
+  await expect.poll(async () => page.evaluate(() => window.__THREE_GAME_TEST_HOOKS__!.session()?.tutorialStep ?? -1)).toBe(1);
 
   const screenshot = await page.screenshot({ fullPage: true });
-  await testInfo.attach(`${testInfo.project.name}-game`, {
-    body: screenshot,
-    contentType: 'image/png',
-  });
+  await testInfo.attach(`${testInfo.project.name}-game`, { body: screenshot, contentType: 'image/png' });
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
