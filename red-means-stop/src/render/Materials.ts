@@ -58,14 +58,47 @@ export interface CityMaterials {
 
 export const FACADE_STYLES = 6;
 
-/** Facade atlas: one window bay per column (64 px wide), styles side by side. Alpha marks glass/frames. */
-function facadeAtlas(): THREE.CanvasTexture {
+/**
+ * Facade atlas: one window bay per column (64 px wide), styles side by side. Alpha marks glass/frames.
+ * A companion "light" atlas (linear data) marks every pane exactly: R = glass coverage, G = interior
+ * light pattern (bright ceiling, darker sill, mullion shadow), B = pane id (left 0 / right 1) so twin
+ * windows and curtain-wall halves light independently at night.
+ */
+function facadeAtlas(): { color: THREE.CanvasTexture; light: THREE.CanvasTexture } {
   const W = 64, H = 64;
   const c = document.createElement('canvas');
   c.width = W * FACADE_STYLES;
   c.height = H;
   const g = c.getContext('2d')!;
   g.clearRect(0, 0, c.width, c.height);
+  const lc = document.createElement('canvas');
+  lc.width = c.width;
+  lc.height = H;
+  const lg = lc.getContext('2d')!;
+  lg.fillStyle = '#000';
+  lg.fillRect(0, 0, lc.width, H);
+  /** Interior light for one pane: ceiling glow fading toward the sill, a soft furniture band low down. */
+  const pane = (x: number, y: number, w: number, h: number, id: 0 | 1) => {
+    const B = id ? 255 : 0;
+    for (let k = 0; k < h; k++) {
+      const t = k / Math.max(1, h - 1); // 0 top .. 1 bottom
+      let v = 1 - 0.5 * t; // ceiling-lit
+      if (t > 0.7) v *= 0.72; // furniture / sill shadow
+      if (k < 2) v *= 0.8; // lintel
+      lg.fillStyle = `rgb(255,${Math.round(v * 255)},${B})`;
+      lg.fillRect(x, y + k, w, 1);
+    }
+    // side falloff so panes read as rooms, not flat tiles
+    const gr = lg.createLinearGradient(x, 0, x + w, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0.25)');
+    gr.addColorStop(0.2, 'rgba(0,0,0,0)');
+    gr.addColorStop(0.8, 'rgba(0,0,0,0)');
+    gr.addColorStop(1, 'rgba(0,0,0,0.25)');
+    lg.globalCompositeOperation = 'multiply';
+    lg.fillStyle = gr;
+    lg.fillRect(x, y, w, h);
+    lg.globalCompositeOperation = 'source-over';
+  };
   const glass = (x: number, y: number, w: number, h: number) => {
     const gr = g.createLinearGradient(x, y, x + w, y + h);
     gr.addColorStop(0, '#5f86a6');
@@ -89,6 +122,8 @@ function facadeAtlas(): THREE.CanvasTexture {
     g.fillRect(o + 10, 18, 7, 32);
     g.fillRect(o + 47, 18, 7, 32);
     glass(o + 19, 18, 26, 32);
+    pane(o + 19, 18, 12, 32, 0);
+    pane(o + 33, 18, 12, 32, 1);
     frame(o + 19, 18, 26, 32);
     g.fillStyle = '#f4efe6';
     g.fillRect(o + 31, 18, 2, 32);
@@ -98,6 +133,8 @@ function facadeAtlas(): THREE.CanvasTexture {
   {
     const o = W;
     glass(o, 0, W, 50);
+    pane(o + 3, 0, 29, 50, 0);
+    pane(o + 34, 0, 30, 50, 1);
     g.fillStyle = 'rgba(215,222,228,1)';
     g.fillRect(o, 50, W, 14);
     g.fillStyle = 'rgba(180,190,200,1)';
@@ -108,6 +145,7 @@ function facadeAtlas(): THREE.CanvasTexture {
   {
     const o = W * 2;
     glass(o + 4, 14, 56, 46);
+    pane(o + 4, 14, 56, 46, 0);
     frame(o + 4, 14, 56, 46, '#3a3a40', 3);
     g.fillStyle = 'rgba(255,236,190,0.9)';
     g.fillRect(o + 8, 40, 20, 3);
@@ -119,6 +157,8 @@ function facadeAtlas(): THREE.CanvasTexture {
     g.fillStyle = 'rgba(0,0,0,0.12)';
     g.fillRect(o, 0, 2, 64);
     glass(o + 6, 8, 52, 12);
+    pane(o + 6, 8, 26, 12, 0);
+    pane(o + 32, 8, 26, 12, 1);
     frame(o + 6, 8, 52, 12, '#9aa0a6', 2);
   }
   // 4: tall narrow apartment window pair
@@ -126,6 +166,8 @@ function facadeAtlas(): THREE.CanvasTexture {
     const o = W * 4;
     glass(o + 12, 12, 16, 40);
     glass(o + 36, 12, 16, 40);
+    pane(o + 12, 12, 16, 40, 0);
+    pane(o + 36, 12, 16, 40, 1);
     frame(o + 12, 12, 16, 40, '#ece6da', 2);
     frame(o + 36, 12, 16, 40, '#ece6da', 2);
     g.fillStyle = 'rgba(60,60,66,1)';
@@ -135,6 +177,7 @@ function facadeAtlas(): THREE.CanvasTexture {
   {
     const o = W * 5;
     glass(o + 10, 14, 30, 30);
+    pane(o + 10, 14, 30, 30, 0);
     frame(o + 10, 14, 30, 30, '#e8e0cf', 3);
     g.fillStyle = 'rgba(236,236,232,1)';
     g.fillRect(o + 44, 30, 14, 12);
@@ -149,7 +192,13 @@ function facadeAtlas(): THREE.CanvasTexture {
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.needsUpdate = true;
-  return t;
+  const l = new THREE.CanvasTexture(lc);
+  l.colorSpace = THREE.NoColorSpace;
+  l.anisotropy = 4;
+  l.generateMipmaps = true;
+  l.minFilter = THREE.LinearMipmapLinearFilter;
+  l.needsUpdate = true;
+  return { color: t, light: l };
 }
 
 export function radialTexture(inner = 'rgba(0,0,0,0.55)', outer = 'rgba(0,0,0,0)', size = 64): THREE.CanvasTexture {
@@ -201,7 +250,7 @@ export function createCityMaterials(): CityMaterials {
       g.beginPath(); g.ellipse(r() * s, r() * s, 8 + r() * 30, 6 + r() * 20, r() * 3, 0, 7); g.fill();
     }
   });
-  const facade = facadeAtlas();
+  const { color: facade, light: facadeLight } = facadeAtlas();
   const shadowTex = radialTexture('rgba(0,0,0,0.75)', 'rgba(0,0,0,0)', 64);
   const glowTex = radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64);
 
@@ -225,7 +274,9 @@ export function createCityMaterials(): CityMaterials {
   building.defines = { USE_UV: '' };
   building.onBeforeCompile = (sh) => {
     sh.uniforms.facadeMap = { value: facade };
+    sh.uniforms.facadeLight = { value: facadeLight };
     sh.uniforms.uNight = uniforms.uNight;
+    sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uMask = uniforms.uMask;
     sh.uniforms.uMaskRect = uniforms.uMaskRect;
     sh.uniforms.uViewDir = uniforms.uViewDir;
@@ -254,13 +305,16 @@ uniform vec4 uMaskRect;
 uniform vec3 uViewDir;
 uniform float uCut;
 uniform sampler2D facadeMap;
+uniform sampler2D facadeLight;
 uniform float uNight;
+uniform float uTime;
 float fhash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 `)
       .replace('#include <color_fragment>', `#include <color_fragment>
-float facLit = 0.0;
-float facMask = 0.0;
+float glassM = 0.0;
+vec3 winEmit = vec3(0.0);
 if (vUv.x >= 0.0) {
+  vec3 bldTint = diffuseColor.rgb;
   float style = floor(vUv.x / 1000.0);
   vec2 local = vec2(vUv.x - style * 1000.0, vUv.y);
   vec2 cell = floor(local);
@@ -269,23 +323,53 @@ if (vUv.x >= 0.0) {
   vec2 gx = dFdx(local) / vec2(${FACADE_STYLES.toFixed(1)}, 1.0);
   vec2 gy = dFdy(local) / vec2(${FACADE_STYLES.toFixed(1)}, 1.0);
   vec4 fac = textureGrad(facadeMap, auv, gx, gy);
+  vec4 lit = textureGrad(facadeLight, auv, gx, gy);
   diffuseColor.rgb = mix(diffuseColor.rgb, fac.rgb, fac.a);
-  facMask = fac.a * smoothstep(0.03, 0.12, fac.b - fac.r);
-  facLit = step(0.72, fhash(cell + floor(vUv.x / 1000.0) * 7.0)) * facMask;
+  glassM = clamp(lit.r * fac.a, 0.0, 1.0);
+  // ---- night windows: every pane decides on/off, colour temperature, brightness and blinds
+  float nightOn = smoothstep(0.15, 0.85, uNight);
+  if (nightOn > 0.0 && glassM > 0.01) {
+    float paneId = step(0.5, lit.b);
+    vec2 wid = vec2(cell.x * 2.0 + paneId, cell.y) + vec2(style * 13.0, 0.0) + floor(bldTint.rg * 61.0);
+    float h1 = fhash(wid);
+    float h2 = fhash(wid + 17.3);
+    float h3 = fhash(wid + 41.9);
+    float h4 = fhash(wid + 73.1);
+    // occupancy by building type; shopfronts stay open, fewer lights at dusk
+    float frac = style < 0.5 ? 0.34 : style < 1.5 ? 0.46 : style < 2.5 ? 0.92 : style < 3.5 ? 0.3 : style < 4.5 ? 0.36 : 0.42;
+    float on = step(1.0 - frac * mix(0.55, 1.0, nightOn), h1);
+    // colour temperature: warm homes, neutral, cool office LEDs, rare flickering TV
+    vec3 warm = vec3(1.0, 0.62, 0.30);
+    vec3 neutral = vec3(1.0, 0.80, 0.56);
+    vec3 cool = vec3(0.72, 0.84, 1.0);
+    float coolBias = style > 0.5 && style < 1.5 ? 0.35 : 0.0;
+    vec3 col = h2 < 0.5 - coolBias ? warm : h2 < 0.82 - coolBias * 0.5 ? neutral : cool;
+    float tv = step(0.955, h2) * step(style, 0.5 + step(3.5, style) * 5.0);
+    col = mix(col, vec3(0.42, 0.55, 1.0) * (0.65 + 0.35 * sin(uTime * (5.0 + h3 * 6.0) + h1 * 40.0)), tv);
+    float bright = 0.45 + 0.55 * h3;
+    // half-drawn blinds dim the upper part of some panes
+    float blindY = 0.62 + 0.25 * fract(h4 * 7.0);
+    float blind = mix(1.0, 0.22, step(0.62, h4) * step(blindY, f.y));
+    float shop = 1.0 - step(0.5, abs(style - 2.0));
+    winEmit = col * (bright * lit.g * blind * on * glassM * nightOn) * mix(1.25, 1.8, shop);
+    // unlit panes: dark interiors with a faint cool sky sheen
+    winEmit += vec3(0.012, 0.018, 0.035) * glassM * (1.0 - on) * nightOn;
+  }
+  // glass reads dark at night instead of glowing pale blue
+  diffuseColor.rgb *= 1.0 - 0.82 * uNight * glassM;
 }
 `)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.22, facMask);
+roughnessFactor = mix(roughnessFactor, 0.18, glassM);
 `)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += vec3(1.0, 0.7, 0.38) * facLit * smoothstep(0.5, 1.0, uNight) * 0.6;
-diffuseColor.rgb *= 1.0 - 0.35 * uNight * facMask;
+totalEmissiveRadiance += winEmit;
 `);
   };
 
   const glow = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true, toneMapped: false });
   const contactShadow = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  const textures = [asphalt, paving, grass, facade, shadowTex, glowTex];
+  const textures = [asphalt, paving, grass, facade, facadeLight, shadowTex, glowTex];
   const all = [ground, road, marking, sidewalk, building, props, glow, contactShadow, water];
   return {
     ground, road, marking, sidewalk, building, props, glow, contactShadow, water, uniforms, textures,

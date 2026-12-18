@@ -78,7 +78,11 @@ export class World {
     this.signalR.update(realTime, camera);
     this.pedR.update(this.peds, alpha, realTime);
     const glow = this.city.group.getObjectByName('lampGlow');
-    if (glow) glow.visible = night > 0.3;
+    if (glow) {
+      glow.visible = night > 0.3;
+      const m = (glow as THREE.Mesh).material as THREE.MeshBasicMaterial;
+      m.opacity = Math.min(1, Math.max(0, (night - 0.3) / 0.5)) * 0.9;
+    }
   }
 
   vehicleById(id: number): Vehicle | undefined {

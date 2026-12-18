@@ -21,8 +21,9 @@ interface Preset {
 
 const PRESETS: Record<TimeOfDay, Preset> = {
   day: { sunColor: 0xfff1dc, sunIntensity: 2.6, sunElev: 0.95, sunAz: -0.75, hemiSky: 0xd4e8ff, hemiGround: 0x8f8466, hemiIntensity: 1.15, skyTop: '#a9d2ee', skyBottom: '#eef4ee', exposure: 1.0, night: 0, env: 0.55 },
-  dusk: { sunColor: 0xffa66b, sunIntensity: 2.0, sunElev: 0.42, sunAz: -1.25, hemiSky: 0xc9a6c4, hemiGround: 0x6b5a5a, hemiIntensity: 0.9, skyTop: '#6f6aa8', skyBottom: '#f4b383', exposure: 1.0, night: 0.55, env: 0.4 },
-  night: { sunColor: 0x9fb6ff, sunIntensity: 0.55, sunElev: 0.9, sunAz: 0.6, hemiSky: 0x4a5c8c, hemiGround: 0x2a2630, hemiIntensity: 0.55, skyTop: '#0f1730', skyBottom: '#2b3358', exposure: 1.1, night: 1, env: 0.25 },
+  dusk: { sunColor: 0xff8a48, sunIntensity: 1.65, sunElev: 0.3, sunAz: -1.25, hemiSky: 0x7f74b0, hemiGround: 0x3e3340, hemiIntensity: 0.55, skyTop: '#3d3f82', skyBottom: '#f09460', exposure: 0.98, night: 0.55, env: 0.22 },
+  // moonlit night: low blue key for form and shadows, dark ambient so windows, lamps and headlights carry the image
+  night: { sunColor: 0x7f9cff, sunIntensity: 0.75, sunElev: 0.85, sunAz: 0.6, hemiSky: 0x2c3b66, hemiGround: 0x141320, hemiIntensity: 0.42, skyTop: '#060a1a', skyBottom: '#1b2444', exposure: 1.05, night: 1, env: 0.1 },
 };
 
 /** Lighting, soft sun shadows fitted to the view, sky backdrop, time of day and rain. */
