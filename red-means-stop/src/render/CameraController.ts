@@ -167,6 +167,14 @@ export class CameraController {
     this.clampGoal();
   }
 
+  /** Scripted camera move (trailer / capture hooks): eases to the goal unless snap is set. */
+  shot(o: { x?: number; z?: number; zoom?: number; yaw?: number; snap?: boolean }) {
+    const x = o.x ?? this.goal.x, z = o.z ?? this.goal.y;
+    if (o.snap) this.jumpTo(x, z, o.zoom, o.yaw);
+    else { this.focus(x, z, o.zoom); if (o.yaw !== undefined) this.goalYaw = o.yaw; }
+    return { x: this.goal.x, z: this.goal.y, zoom: this.goalZoom, yaw: this.goalYaw };
+  }
+
   zoomBy(f: number) { this.goalZoom = clamp(this.goalZoom * f, this.minZoom, this.maxZoom); }
   rotateBy(a: number) { this.goalYaw += a; }
 

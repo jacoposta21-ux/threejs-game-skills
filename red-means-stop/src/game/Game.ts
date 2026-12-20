@@ -58,6 +58,8 @@ export class Game {
   private acc = 0;
   private last = 0;
   private raf = 0;
+  /** Recent crash positions (test hooks / scripted capture). */
+  private crashLog: { x: number; z: number; t: number }[] = [];
   private realTime = 0;
   private slowT = 0;
   private rapier: RapierModule | null = null;
@@ -174,6 +176,8 @@ export class Game {
     // visual + audio reactions to sim events
     const ev = w.sim.events;
     this.offs.push(ev.on('crash', (e) => {
+      this.crashLog.push({ x: e.x, z: e.z, t: this.realTime });
+      if (this.crashLog.length > 50) this.crashLog.shift();
       const fx = w.effects;
       fx.flash(e.x, 1, e.z, 4 + e.impact * 0.3);
       fx.sparks(e.x, 0.8, e.z, Math.round(10 + e.impact * 1.5));
@@ -1009,6 +1013,21 @@ export class Game {
           calls: info.render.calls, triangles: info.render.triangles, dpr: this.dpr,
         };
       },
+      /** Deterministic capture: stop the rAF loop so frames advance only through step(). */
+      freeze: (on: boolean) => {
+        cancelAnimationFrame(this.raf);
+        if (!on) this.start();
+      },
+      /** Advances the game by n frames of dt seconds (use with freeze for frame-exact video capture). */
+      step: (dt = 1 / 30, n = 1) => { for (let i = 0; i < n; i++) this.frame(dt); },
+      /** Camera control for scripted shots: snap (jump) or ease (focus) to a target. */
+      camera: (o: { x?: number; z?: number; zoom?: number; yaw?: number; snap?: boolean }) => this.cam.shot(o),
+      /** Recent crash positions and times (seconds of game-loop time). */
+      crashes: () => this.crashLog.slice(),
+      /** Advances the simulation by `seconds` without rendering. */
+      simulate: (seconds: number) => this.warmUp(seconds, false),
+      /** World positions of the current level's junctions. */
+      junctions: () => [...(this.world?.net.junctions.values() ?? [])].map((j) => ({ id: j.id, name: j.name, x: j.x, z: j.z, signal: !!j.signal })),
     };
     (window as unknown as Record<string, unknown>).__THREE_GAME_TEST_HOOKS__ = hooks;
   }
