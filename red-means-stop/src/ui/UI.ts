@@ -111,7 +111,6 @@ export class UI {
   private markerBox: HTMLElement;
   private overlayBox: HTMLElement;
   private vpanel: HTMLElement | null = null;
-  private chip: HTMLElement | null = null;
   private tut: HTMLElement | null = null;
   private pointer: HTMLElement | null = null;
   private sbox: HTMLElement | null = null;
@@ -393,7 +392,6 @@ export class UI {
     this.hud?.remove();
     this.hud = null;
     this.hideVehicle();
-    this.hideChip();
     this.hideTutorial();
     this.hideSandbox();
     this.markerBox.replaceChildren();
@@ -509,29 +507,6 @@ export class UI {
 
   hideVehicle() { this.vpanel?.remove(); this.vpanel = null; }
   get vehicleOpen() { return !!this.vpanel; }
-
-  // ------------------------------------------------------------------ junction chip
-  showChip(x: number, y: number, name: string, mode: 'manual' | 'auto' | 'smart', owned: { auto: boolean; smart: boolean }) {
-    const a = this.a;
-    if (!this.chip) {
-      this.chip = el('div', { class: 'panel jchip', 'data-panel': 'junction' });
-      this.root.append(this.chip);
-    }
-    const key = `${name}|${mode}|${owned.auto}|${owned.smart}`;
-    if (this.chip.dataset.key !== key) {
-      this.chip.dataset.key = key;
-      const btn = (m: 'manual' | 'auto' | 'smart', label: string, ok: boolean) =>
-        el('button', { class: mode === m ? 'on' : '', title: ok ? '' : 'Buy the upgrade to unlock', onclick: () => (ok ? a.junctionMode(m) : a.sound('error')) }, ok ? label : `🔒 ${label}`);
-      this.chip.replaceChildren(
-        el('span', { class: 'name' }, name),
-        el('div', { class: 'seg' }, btn('manual', '✋ Manual', true), btn('auto', '⏱ Auto', owned.auto), btn('smart', '📡 Smart', owned.smart)),
-      );
-    }
-    this.chip.style.left = `${x}px`;
-    this.chip.style.top = `${y}px`;
-  }
-
-  hideChip() { this.chip?.remove(); this.chip = null; }
 
   // ------------------------------------------------------------------ tutorial
   showTutorial(step: number, total: number, msg: string, detail: string) {

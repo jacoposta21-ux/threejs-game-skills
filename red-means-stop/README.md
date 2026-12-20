@@ -41,7 +41,7 @@ Where Chromium is preinstalled at a non-default path, set `PW_CHROMIUM_PATH` (th
 | Pause | Space (quick pause), Esc (pause menu) | ⏯ / ❚❚ buttons |
 | Speed | 1 / 2 / 3 | 1× 2× 3× buttons |
 | Inspect a driver | click a vehicle | tap a vehicle |
-| Junction mode (Manual / Auto / Smart) | chip above a selected junction (upgrades unlock Auto/Smart) | same |
+| Junction mode (Manual / Auto / Smart) | select a junction, press M to cycle (upgrades unlock Auto/Smart) | not available |
 
 ## Game content
 

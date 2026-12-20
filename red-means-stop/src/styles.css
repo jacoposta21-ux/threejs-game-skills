@@ -189,10 +189,6 @@ button { font-family: var(--font); }
 .patience { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-top: 2px; }
 .patience i { display: block; height: 100%; border-radius: 99px; }
 
-/* junction chip */
-.jchip { position: absolute; transform: translate(-50%, -100%); padding: 6px; display: flex; gap: 4px; align-items: center; }
-.jchip .seg button { padding: 8px 10px; }
-.jchip .name { font-size: 11px; font-weight: 900; color: var(--muted); padding: 0 6px; }
 
 /* tutorial */
 .tut { position: absolute; left: 50%; bottom: calc(92px + var(--safe-b)); transform: translateX(-50%); width: min(520px, 92vw); padding: 14px 16px; display: flex; gap: 12px; align-items: center; border: 2px solid var(--accent); }

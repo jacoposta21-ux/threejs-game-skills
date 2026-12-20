@@ -344,7 +344,6 @@ export class Game {
     if (r.stars >= 3) this.platform.happytime();
     this.state = 'results';
     this.ui.hideVehicle();
-    this.ui.hideChip();
     this.ui.hideTutorial();
     this.ui.setMarkers([]);
     if (r.passed) this.audio.levelComplete(); else this.audio.fail();
@@ -484,6 +483,20 @@ export class Game {
     this.ui.toast(this.userPaused ? 'Paused — press Space to resume' : 'Resumed', 'info', this.userPaused ? '❚❚' : '▶');
   }
 
+  /** M key: cycle the selected junction through the signal modes the player owns. */
+  private cycleJunctionMode() {
+    const ctrl = this.selected?.junction.signal;
+    const s = this.session;
+    if (!ctrl || !s || ctrl.independent || this.mode === 'chaos') { this.audio.error(); return; }
+    const modes: ('manual' | 'auto' | 'smart')[] = ['manual'];
+    if (s.has('autoTimers')) modes.push('auto');
+    if (s.has('smartSensors')) modes.push('smart');
+    if (modes.length === 1) { this.ui.toast('Buy Auto Timers to unlock signal modes', 'info', '🔒'); this.audio.error(); return; }
+    const m = modes[(modes.indexOf(ctrl.mode) + 1) % modes.length];
+    if (s.setJunctionMode(ctrl, m)) this.ui.toast(m === 'manual' ? 'Manual control' : m === 'auto' ? 'Auto timer on' : 'Smart sensors on', 'info', m === 'manual' ? '✋' : m === 'auto' ? '⏱' : '📡');
+    else this.audio.error();
+  }
+
   // ------------------------------------------------------------------ input
   private onKey = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
@@ -499,6 +512,7 @@ export class Game {
     else if (e.code === 'Digit1' || e.code === 'Numpad1') this.speed = 1;
     else if (e.code === 'Digit2' || e.code === 'Numpad2') this.speed = 2;
     else if (e.code === 'Digit3' || e.code === 'Numpad3') this.speed = 3;
+    else if (e.code === 'KeyM') { this.cycleJunctionMode(); return; }
     else return;
     if (e.code.startsWith('Digit') || e.code.startsWith('Numpad')) { if (this.userPaused) this.userPaused = false; }
   };
@@ -803,13 +817,6 @@ export class Game {
       paused: this.userPaused,
       combo: s.combo,
     });
-    // junction mode chip for the selected junction (not in independent/chaos control)
-    const sel = this.selected;
-    const ctrl = sel?.junction.signal;
-    if (sel && ctrl && !ctrl.independent && this.mode !== 'chaos') {
-      const p = this.project(sel.junction.x, 6, sel.junction.z);
-      this.ui.showChip(p.x, p.y - 40, sel.junction.name || 'Junction', ctrl.mode, { auto: s.has('autoTimers'), smart: s.has('smartSensors') });
-    } else this.ui.hideChip();
     if (this.selectedVehicle) {
       this.vpanelT -= dt;
       if (this.vpanelT <= 0) { this.vpanelT = 0.25; this.refreshVehiclePanel(); }

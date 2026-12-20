@@ -17,7 +17,7 @@ export const UPGRADES: UpgradeDef[] = [
   {
     id: 'autoTimers', name: 'Auto Timers', icon: '⏱', cost: 120, unlockLevel: 1,
     desc: 'Junctions can cycle their lights on a fixed timer.',
-    effect: 'Unlocks AUTO mode for any signal (tap a light, then the mode chip).',
+    effect: 'Unlocks AUTO mode for any signal (select a junction, press M).',
   },
   {
     id: 'rightTurnLanes', name: 'Right-Turn Lanes', icon: '↱', cost: 150, unlockLevel: 1,
