@@ -1,0 +1,64 @@
+# Artwork credits
+
+Every painting in Perfect Hue — Art Restoration is a photographic reproduction of a public-domain work,
+downloaded from Wikimedia Commons. Each file page was checked for a public-domain licence template
+(PD-Art / PD-old / PD-US …; see `licenseTemplates`) before inclusion. Faithful reproductions of
+two-dimensional public-domain works are treated as public domain on Commons (PD-Art); in a few
+jurisdictions photographs of artworks may carry their own rights, so re-check before reuse there.
+The images were resized, re-encoded to WebP and segmented into colour masks for the game.
+
+| # | Title | Artist | Year | Source | Licence |
+|---|---|---|---|---|---|
+| 1 | Fine Wind, Clear Morning | Katsushika Hokusai | c. 1830–1832 | [Red_Fuji_southern_wind_clear_morning.jpg](https://commons.wikimedia.org/wiki/File:Red_Fuji_southern_wind_clear_morning.jpg) | Public domain (PD-Art) |
+| 2 | The Great Wave off Kanagawa | Katsushika Hokusai | c. 1830–1832 | [Tsunami_by_hokusai_19th_century.jpg](https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg) | Public domain (PD-Art) |
+| 3 | Wheatfield with Crows | Vincent van Gogh | 1890 | [Vincent_van_Gogh_(1853-1890)_-_Wheat_Field_with_Crows_(1890).jpg](https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_(1853-1890)_-_Wheat_Field_with_Crows_(1890).jpg) | Public domain (PD-Art) |
+| 4 | Rainstorm Beneath the Summit | Katsushika Hokusai | c. 1830–1832 | [Lightnings_below_the_summit.jpg](https://commons.wikimedia.org/wiki/File:Lightnings_below_the_summit.jpg) | Public domain (PD-Art) |
+| 5 | Sunflowers | Vincent van Gogh | 1888 | [Vincent_Willem_van_Gogh_127.jpg](https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_127.jpg) | Public domain (PD-Art) |
+| 6 | Almond Blossom | Vincent van Gogh | 1890 | [Vincent_van_Gogh_-_Almond_blossom_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Almond_blossom_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 7 | Impression, Sunrise | Claude Monet | 1872 | [Monet_-_Impression,_Sunrise.jpg](https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg) | Public domain (PD-old) |
+| 8 | Haystacks, End of Summer | Claude Monet | 1891 | [Claude_Monet_-_Haystacks,_end_of_Summer_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Haystacks,_end_of_Summer_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 9 | The Starry Night | Vincent van Gogh | 1889 | [Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 10 | The Scream | Edvard Munch | 1893 | [Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg](https://commons.wikimedia.org/wiki/File:Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg) | Public domain (PD-Art) |
+| 11 | The Kiss | Gustav Klimt | 1907–1908 | [The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg](https://commons.wikimedia.org/wiki/File:The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg) | Public domain (PD-Art) |
+| 12 | The Potato Eaters | Vincent van Gogh | 1885 | [Van-willem-vincent-gogh-die-kartoffelesser-03850.jpg](https://commons.wikimedia.org/wiki/File:Van-willem-vincent-gogh-die-kartoffelesser-03850.jpg) | Public domain (PD-Art) |
+| 13 | Wanderer above the Sea of Fog | Caspar David Friedrich | c. 1818 | [Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg](https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg) | Public domain (PD-Art) |
+| 14 | The Night Watch | Rembrandt van Rijn | 1642 | [The_Night_Watch_-_HD.jpg](https://commons.wikimedia.org/wiki/File:The_Night_Watch_-_HD.jpg) | Public domain (PD-Art) |
+| 15 | Café Terrace at Night | Vincent van Gogh | 1888 | [Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg](https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg) | Public domain (PD-Art) |
+| 16 | Poppies | Claude Monet | 1873 | [Claude_Monet_-_Poppy_Field_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Poppy_Field_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 17 | The Fighting Temeraire | J. M. W. Turner | 1839 | [The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg](https://commons.wikimedia.org/wiki/File:The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg) | Public domain (PD-Art) |
+| 18 | The Creation of Adam | Michelangelo | c. 1508–1512 | [Michelangelo_-_Creation_of_Adam_(cropped).jpg](https://commons.wikimedia.org/wiki/File:Michelangelo_-_Creation_of_Adam_(cropped).jpg) | Public domain (PD-Art) |
+| 19 | Woman with a Parasol – Madame Monet and Her Son | Claude Monet | 1875 | [Claude_Monet_-_Woman_with_a_Parasol_-_Madame_Monet_and_Her_Son_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Woman_with_a_Parasol_-_Madame_Monet_and_Her_Son_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 20 | Water Lilies | Claude Monet | 1906 | [Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg](https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg) | Public domain (PD-Art) |
+| 21 | Irises | Vincent van Gogh | 1889 | [Irises-Vincent_van_Gogh.jpg](https://commons.wikimedia.org/wiki/File:Irises-Vincent_van_Gogh.jpg) | Public domain (PD-Art) |
+| 22 | Girl with a Pearl Earring | Johannes Vermeer | c. 1665 | [1665_Girl_with_a_Pearl_Earring.jpg](https://commons.wikimedia.org/wiki/File:1665_Girl_with_a_Pearl_Earring.jpg) | Public domain (PD-Art) |
+| 23 | View of Delft | Johannes Vermeer | c. 1660–1661 | [Vermeer-view-of-delft.jpg](https://commons.wikimedia.org/wiki/File:Vermeer-view-of-delft.jpg) | Public domain (PD-Art) |
+| 24 | Mona Lisa | Leonardo da Vinci | c. 1503–1519 | [Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg](https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg) | Public domain (PD-art) |
+| 25 | The Night Café | Vincent van Gogh | 1888 | [Van_Gogh_-_The_Night_Café_(1888).jpg](https://commons.wikimedia.org/wiki/File:Van_Gogh_-_The_Night_Café_(1888).jpg) | Public domain (PD-Art) |
+| 26 | The Bedroom | Vincent van Gogh | 1888 | [Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 27 | The Sleeping Gypsy | Henri Rousseau | 1897 | [La_Bohémienne_endormie.jpg](https://commons.wikimedia.org/wiki/File:La_Bohémienne_endormie.jpg) | Public domain (PD-Art) |
+| 28 | American Gothic | Grant Wood | 1930 | [Grant_Wood_-_American_Gothic_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Grant_Wood_-_American_Gothic_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 29 | Portrait of Adele Bloch-Bauer I | Gustav Klimt | 1907 | [Gustav_Klimt_046.jpg](https://commons.wikimedia.org/wiki/File:Gustav_Klimt_046.jpg) | Public domain (PD-Art) |
+| 30 | The Dream | Henri Rousseau | 1910 | [Henri_Rousseau_-_Le_Rêve_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Henri_Rousseau_-_Le_Rêve_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 31 | Self-Portrait | Vincent van Gogh | 1887 | [Vincent_van_Gogh_-_Self-Portrait_-_Google_Art_Project_(454045).jpg](https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Self-Portrait_-_Google_Art_Project_(454045).jpg) | Public domain (PD-Art) |
+| 32 | The Milkmaid | Johannes Vermeer | c. 1660 | [Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 33 | Girl with a Red Hat | Johannes Vermeer | c. 1665–1667 | [Vermeer_-_Girl_with_a_Red_Hat.JPG](https://commons.wikimedia.org/wiki/File:Vermeer_-_Girl_with_a_Red_Hat.JPG) | Public domain (PD-Art) |
+| 34 | Lady with an Ermine | Leonardo da Vinci | c. 1489–1491 | [Lady_with_an_Ermine_-_Leonardo_da_Vinci_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Lady_with_an_Ermine_-_Leonardo_da_Vinci_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 35 | The Swing | Jean-Honoré Fragonard | 1767 | [Fragonard,_The_Swing.jpg](https://commons.wikimedia.org/wiki/File:Fragonard,_The_Swing.jpg) | Public domain (PD-Art) |
+| 36 | The Birth of Venus | Sandro Botticelli | c. 1484–1486 | [Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg](https://commons.wikimedia.org/wiki/File:Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg) | Public domain (PD-Art) |
+| 37 | Las Meninas | Diego Velázquez | 1656 | [Las_Meninas,_by_Diego_Velázquez,_from_Prado_in_Google_Earth.jpg](https://commons.wikimedia.org/wiki/File:Las_Meninas,_by_Diego_Velázquez,_from_Prado_in_Google_Earth.jpg) | Public domain (PD-Art) |
+| 38 | The Arnolfini Portrait | Jan van Eyck | 1434 | [Van_Eyck_-_Arnolfini_Portrait.jpg](https://commons.wikimedia.org/wiki/File:Van_Eyck_-_Arnolfini_Portrait.jpg) | Public domain (PD-Art) |
+| 39 | The Hunters in the Snow | Pieter Bruegel the Elder | 1565 | [Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_(Winter)_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_(Winter)_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 40 | Paris Street; Rainy Day | Gustave Caillebotte | 1877 | [Gustave_Caillebotte_-_Paris_Street;_Rainy_Day_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Gustave_Caillebotte_-_Paris_Street;_Rainy_Day_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 41 | Luncheon on the Grass | Édouard Manet | 1863 | [Edouard_Manet_-_Luncheon_on_the_Grass_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Edouard_Manet_-_Luncheon_on_the_Grass_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 42 | The Last Supper | Leonardo da Vinci | 1495–1498 | [Leonardo_da_Vinci_(1452-1519)_-_The_Last_Supper_(1495-1498).jpg](https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_(1452-1519)_-_The_Last_Supper_(1495-1498).jpg) | Public domain (PD-Art) |
+| 43 | The Blue Boy | Thomas Gainsborough | c. 1770 | [The_Blue_Boy.jpg](https://commons.wikimedia.org/wiki/File:The_Blue_Boy.jpg) | Public domain (PD-Art) |
+| 44 | The Art of Painting | Johannes Vermeer | c. 1666–1668 | [Jan_Vermeer_-_The_Art_of_Painting_-_Google_Art_Project.jpg](https://commons.wikimedia.org/wiki/File:Jan_Vermeer_-_The_Art_of_Painting_-_Google_Art_Project.jpg) | Public domain (PD-Art) |
+| 45 | Liberty Leading the People | Eugène Delacroix | 1830 | [Eugène_Delacroix_-_La_liberté_guidant_le_peuple.jpg](https://commons.wikimedia.org/wiki/File:Eugène_Delacroix_-_La_liberté_guidant_le_peuple.jpg) | Public domain (PD-Art) |
+| 46 | The Raft of the Medusa | Théodore Géricault | 1818–1819 | [JEAN_LOUIS_THÉODORE_GÉRICAULT_-_La_Balsa_de_la_Medusa_(Museo_del_Louvre,_1818-19).jpg](https://commons.wikimedia.org/wiki/File:JEAN_LOUIS_THÉODORE_GÉRICAULT_-_La_Balsa_de_la_Medusa_(Museo_del_Louvre,_1818-19).jpg) | Public domain (PD-art) |
+| 47 | The Tower of Babel | Pieter Bruegel the Elder | 1563 | [Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_(Vienna)_-_Google_Art_Project_-_edited.jpg](https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_(Vienna)_-_Google_Art_Project_-_edited.jpg) | Public domain (PD-art) |
+| 48 | A Bar at the Folies-Bergère | Édouard Manet | 1882 | [Edouard_Manet,_A_Bar_at_the_Folies-Bergère.jpg](https://commons.wikimedia.org/wiki/File:Edouard_Manet,_A_Bar_at_the_Folies-Bergère.jpg) | Public domain (PD-Art) |
+| 49 | Primavera | Sandro Botticelli | c. 1480 | [Botticelli-primavera.jpg](https://commons.wikimedia.org/wiki/File:Botticelli-primavera.jpg) | Public domain (PD-Art) |
+| 50 | The Garden of Earthly Delights | Hieronymus Bosch | c. 1490–1510 | [The_Garden_of_earthly_delights.jpg](https://commons.wikimedia.org/wiki/File:The_Garden_of_earthly_delights.jpg) | Public domain (PD-Art) |
+| 51 | A Sunday on La Grande Jatte | Georges Seurat | 1884–1886 | [A_Sunday_on_La_Grande_Jatte,_Georges_Seurat,_1884.jpg](https://commons.wikimedia.org/wiki/File:A_Sunday_on_La_Grande_Jatte,_Georges_Seurat,_1884.jpg) | Public domain (PD-Art) |
+| 52 | The School of Athens | Raphael | 1509–1511 | ["The_School_of_Athens"_by_Raffaello_Sanzio_da_Urbino.jpg](https://commons.wikimedia.org/wiki/File:"The_School_of_Athens"_by_Raffaello_Sanzio_da_Urbino.jpg) | Public domain (PD-Art) |
+| 53 | Bal du moulin de la Galette | Pierre-Auguste Renoir | 1876 | [Pierre-Auguste_Renoir,_Le_Moulin_de_la_Galette.jpg](https://commons.wikimedia.org/wiki/File:Pierre-Auguste_Renoir,_Le_Moulin_de_la_Galette.jpg) | Public domain (PD-art) |

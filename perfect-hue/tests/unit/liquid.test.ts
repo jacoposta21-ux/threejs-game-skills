@@ -1,9 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import { UNIT, compFromUnits, compTotal, portion, emptyComp } from '../../src/core/Liquid';
 import { GameState } from '../../src/core/GameState';
-import { UndoManager } from '../../src/core/UndoManager';
-import { Rng } from '../../src/levels/Rng';
 import type { LevelDef } from '../../src/levels/LevelTypes';
+
+/** Small deterministic PRNG for reproducible random pours. */
+class Rng {
+  constructor(private s: number) {}
+  next(): number {
+    this.s = (this.s * 1664525 + 1013904223) >>> 0;
+    return this.s / 4294967296;
+  }
+  pick<T>(a: T[]): T {
+    return a[Math.floor(this.next() * a.length)];
+  }
+}
 
 function sandbox(): LevelDef {
   return {
@@ -64,17 +74,17 @@ describe('liquid transfers', () => {
 
   it('undo restores the exact previous state, repeatedly', () => {
     const g = new GameState(sandbox());
-    const u = new UndoManager();
+    const records: ReturnType<GameState['pour']>[] = [];
     const rng = new Rng(7);
     const snapshots: string[] = [JSON.stringify(g.serialize())];
     for (let i = 0; i < 300; i++) {
       const m = rng.pick(g.legalMoves());
-      u.push(g.pour(m.from, m.to));
+      records.push(g.pour(m.from, m.to));
       snapshots.push(JSON.stringify(g.serialize()));
     }
     for (let i = 300; i > 0; i--) {
       expect(JSON.stringify(g.serialize())).toBe(snapshots[i]);
-      u.undo(g);
+      g.undoPour(records.pop()!);
     }
     expect(JSON.stringify(g.serialize())).toBe(snapshots[0]);
   });

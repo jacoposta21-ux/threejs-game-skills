@@ -1,17 +1,13 @@
-# Perfect Hue — Color Mixing Puzzle
+# Perfect Hue — Art Restoration
 
-A relaxing tube-pouring puzzle where liquids really mix. Pour pigments between glass tubes
-to recreate target colours at the right volume. Red and yellow make orange, yellow and blue
-make green, white tints, black shades — mixed with a spectral paint model, not RGB
-averaging.
+A calm restoration game built on a real pigment-mixing engine. Famous paintings arrive
+faded to grey; you bring them back one colour at a time by mixing named artist pigments in
+a small 3D lab. When a mix is close enough, the colour soaks back into the canvas and the
+artist's own pixels — brushwork, texture, shadows — return. A finished work is an
+authentic reproduction of the original, not a flat recolouring.
 
-Built with Three.js, Vite and TypeScript. All art, shaders, illustrations, music and sound
-effects are procedural or drawn in code, so the game ships with no binary assets.
-
-**2.0** gives it a quiet studio look (ivory paper, matte shelves, clear glass, pigments as
-the only saturated colour), living liquids (pigment filaments that swirl and diffuse,
-ripples, drips, inertia), drag-to-pour, a TARGET | YOUR MIX comparison panel, a 12-chapter
-campaign, the Color the World mode with 22 illustrations, and a fuller Creative Lab.
+Built with Three.js, Vite and TypeScript. 53 public-domain masterpieces from Wikimedia
+Commons ship with the game, segmented into colour groups ahead of time.
 
 ## Run it
 
@@ -22,115 +18,180 @@ npm run build      # type-check + production build into dist/
 npm run preview    # serve dist/ on http://127.0.0.1:4188
 ```
 
-## Tests
-
-```bash
-npm run test:unit  # Vitest: mixing, conservation, undo, saves, generator, solver
-npm run test:e2e   # Playwright: real pointer/touch play on desktop, phone portrait and landscape
-```
-
-The unit suite covers volume and pigment conservation, partial transfers, exact undo,
-rounding exploits, invalid moves, save/load and corrupt-save recovery, colour clustering,
-all 300 campaign levels plus 1 000 random seeds (validation, determinism, solution replay
-to three stars) and solver hints. The e2e suite plays level 1 by tapping tubes, undoes
-during a pour animation, spams input mid-pour, and checks that every layout fits on screen
-without scrolling.
-
-If Playwright's pinned browser is not installed, point it at any Chromium build:
-`PW_CHROMIUM=/path/to/chromium npm run test:e2e` (the canvas inspector in
-`scripts/inspect-threejs-canvas.mjs` honours the same variable).
-
 ## How to play
 
-* Drag a tube onto another to pour one unit, or tap one and then the other. Hold (or keep
-  a carried tube over the destination) to keep pouring; let go to stop at once. Valid
-  destinations show a small chevron while a tube is held.
-* The comparison panel shows TARGET and YOUR MIX side by side, the match to one decimal
-  (CIEDE2000), a precision bar with the required mark and, optionally, a hint such as
-  "Too dark" or "Not saturated enough" that never reveals the recipe. Fill the flask
-  exactly: 95 % ★, 98 % ★★, 99.9 % ★★★.
-* Level 1 is the tutorial: a gesture guide shows the first pour.
-* Undo is unlimited; restart is free; hints use tokens (earned by clearing levels).
-* Keyboard: `1`–`0`, `-`, `=` select tubes · `Z`/`Backspace` undo · `R` restart · `H` hint ·
-  `E` extra tube · `Esc` back.
+1. **Museum → choose a painting.** It opens faded; the painting stays on screen the whole
+   time you mix (desktop: painting ~60 % left, lab right; phones: painting on top, palette
+   below it, lab underneath).
+2. **Choose a colour.** Tap a swatch in the palette under the painting, or tap the painting
+   itself. The areas that share that colour are outlined and gently breathe. Any order is
+   fine, and restored colours can be revisited to improve them.
+3. **Mix.** Tap a pigment, then the mixing jar, to pour one part (hold to keep pouring, or
+   drag the pigment onto the jar). TARGET COLOR and YOUR MIX sit side by side with a live
+   match percentage and a short hint ("needs more yellow", "too light"…). *Live preview*
+   tints the selected areas with your current mix, keeping the painting's light and shade.
+4. **Restore.** Available from 90 % match (95 % is *Great*, 99 % *Excellent*). The colour
+   spreads organically from inside the largest area, then the original pixels show
+   through. No timers, lives or penalties; Undo and Reset are always there.
+5. **Finish.** When every colour is back, the lab steps aside, the painting grows, a
+   before/after sweep plays, and the work is added to your museum with its average match.
+   Admire it, go back to the museum, or start the next painting.
 
-## Modes
+The first painting includes a five-step tutorial woven into play. Pigments are introduced
+gradually: Titanium White, Ivory Black, Cadmium Yellow, Ultramarine Blue and Vermilion at
+the start; Yellow Ochre, Burnt Sienna, Crimson, Prussian Blue, Raw Umber,
+Viridian, Cerulean Blue, Emerald Green and Violet as the campaign advances.
 
-| Mode | |
-| ---- | --- |
-| Campaign | 300 levels in 12 chapters: first colours, proportions, light & saturation, premixed pigments, multiple targets, limited resources, correcting mixes, palette reproduction, gradients, mystery pigments, intermediate mixes, mastery. Each chapter opens with a gentle level, then easy/medium/hard alternate with a calm level every eighth. |
-| Color the World | 22 code-drawn illustrations (3–12 colours each). Mix each colour to paint its regions; finished works go to a permanent gallery. |
-| Endless | a fresh run of generated puzzles every time, richer as the run goes on |
-| Daily Challenge | one date-seeded puzzle for everyone, with streak and calendar |
-| Creative Lab | bottomless pigments, four beakers, HEX + RGB, saved named colours, palettes, PNG export, "mix again" from any saved recipe |
-| Collection | a swatch book of every colour discovered, with name, HEX, RGB, recipe, category, date and source |
-| Studio | environments (each with light and dark palettes), shelf surfaces, containers, glass, mixing effects and ambience; unlocked with stars, purely aesthetic |
+**Creative Studio** opens after the first restoration: recolour any group of a restored
+painting with any mix (textures preserved), undo, return a group to its original colour,
+save versions (kept separately from the faithful restorations) and export full-resolution
+PNGs.
+
+## Museum and progression
+
+Eight halls — First Masterpieces, Impressionism, Post-Impressionism, Renaissance, Baroque,
+Japanese Art, Romanticism, The Great Masters. Each work is *Locked*, *Available*, *In
+progress*, *Restored* or *Mastered* (every colour at 99 %+). The next two works in
+campaign order are always open so there is a choice; works in progress stay open and
+resume exactly where they were left (restored colours, selected colour and the
+half-mixed jar of every colour). Restored works can be viewed full screen without the
+lab, with an information card (artist, year, movement, technique, collection,
+description, one sourced fact, credit).
+
+The campaign starts with three-colour works and grows to 20–24 colour groups; works were
+ordered by a difficulty score (colour count, how many hard mixes, smallest areas) with the
+tutorial work first.
 
 ## Architecture
 
 ```
 src/
-  colors/     Spectral data, Kubelka–Munk mixer, CIELAB/CIEDE2000, naming, collection
-  core/       Liquid (integer micro-units), GameState rules, Undo, Input, GameController
-  levels/     Seeded RNG, chapter tiers, constructive generator, validator, solver, modes
-  rendering/  SceneManager, glass/liquid/stream/background shaders, tube views,
-              pour animation, particles
-  services/   Audio (procedural Web Audio), saves, progression, cosmetics, CrazyGames SDK
-  ui/         DOM screens: menu, HUD, victory, level select, modes, collection, lab, settings
-  App.ts      wires screens, modes, progression and the platform layer
+  art/            ArtworkDB (catalogue + mixing sessions), ArtworkAssets (lazy load + cache),
+                  ArtworkRenderer (restoration shader, zoom/pan, before/after, PNG export),
+                  Progression (statuses, unlocking, percentages)
+  colors/         Pigments (14 named spectral pigments), PigmentMixer (Kubelka–Munk),
+                  ColorMath (CIELAB, CIEDE2000), ColorAccuracy, ColorNaming, MixAdvice
+  core/           GameState (integer liquid transfers), GameController (pouring, undo),
+                  InputManager, Liquid
+  rendering/      SceneManager, GlassTube, PouringAnimation, ParticleSystem (3D lab)
+  ui/             RestoreScreen, MuseumScreen, StudioScreen, MainMenu, Settings, Modal…
+  services/       SaveManager (v4), CrazyGamesService, AudioManager
+  data/artworks.json   generated by tools/artworks/fit.ts
+public/art/<id>/  image.webp (≤1400 px), thumb.webp (480 px), labels.png (group masks)
+tools/artworks/   the asset pipeline (below)
 ```
 
-Game rules live in `core/` and `levels/` and never depend on rendering: every pour is
-applied to `GameState` immediately and the animation only presents it, so taps during an
-animation, undo mid-pour, tab switches or resizes cannot corrupt the board.
+Two WebGL canvases: the 3D lab (Three.js scene, always running while visible) and the
+painting (a full-screen-quad shader rendered on demand only while something animates).
+Mixing maths never depends on animation: pours move integer micro-units between
+containers; the colour is a pure function of the jar's composition.
 
-Further reading: [docs/PIGMENT_MIXING.md](docs/PIGMENT_MIXING.md) and
-[docs/LEVEL_GENERATION.md](docs/LEVEL_GENERATION.md).
+### Mixing and accuracy
+
+Single-constant Kubelka–Munk over 31 spectral bands (see
+[docs/PIGMENT_MIXING.md](docs/PIGMENT_MIXING.md)); the pigment reflectance curves are
+hand-built to resemble the named paints, not measured data, and no historical-pigment
+claims are made. Match % comes from CIEDE2000:
+`100·e^(−ΔE/100)` up to ΔE 10, then a steeper fall-off — so ΔE 1 ≈ 99 %, ΔE 5 ≈ 95 %,
+ΔE 10 ≈ 90 %.
+
+### Every target is reachable
+
+Painting colours are not taken raw: `fit.ts` searches the closest colour that the
+painting's own pigment kit can actually mix (≤ 12 parts, ≤ 4 pigments) and stores both
+the reachable target and a known recipe. The game scores against that target; the final
+image shows the artist's original pixels. Unit tests pour every recipe of every painting
+through the real game state and check it passes.
+
+## Adding a painting (asset pipeline)
+
+Requirements: Python 3 with numpy, Pillow (WebP), opencv-python-headless and scipy;
+Node for the fitter.
+
+1. **Pick a source** on Wikimedia Commons whose file page carries a public-domain template
+   (PD-Art, PD-old-…, PD-US…) and add its filename to `tools/artworks/candidates.json`.
+2. **Verify the licence**: `python3 tools/artworks/verify.py` reads each file page's
+   wikitext and accepts only public-domain / CC0 templates.
+3. **Download**: `python3 tools/artworks/download.py` (polite, rate-limited thumbnails).
+4. **Describe it** in `tools/artworks/catalog.json`: id, title, artist, year, movement,
+   technique, museum, a one-line description, one verifiable fact, hall, target number of
+   colours `colors` (K), source file/url/licence templates, optional `crop`.
+5. **Segment**: `python3 tools/artworks/segment.py <id>` — clusters in CIELAB after a
+   bilateral filter, majority-filters the labels, dissolves islands below a minimum size
+   and merges groups closer than ΔE 7, so groups span multiple regions and no group is
+   microscopic. Writes `public/art/<id>/{image.webp,thumb.webp,labels.png}` and the group
+   palette into `tools/artworks/segments.json`. `review.py` renders side-by-side review
+   sheets for manual checking; adjust K or `crop` and re-run to correct a segmentation.
+6. **Fit recipes and order the campaign**: `npx tsx tools/artworks/fit.ts` → regenerates
+   `src/data/artworks.json` (re-run after any pigment change).
+7. **Credits**: `python3 tools/artworks/manifest.py` → `public/art/manifest.json` and
+   `public/art/CREDITS.md`.
+8. `npm run test:unit` checks metadata, licences, mask dimensions and validity, and
+   recipe reachability for every work.
+
+## Tests
+
+```bash
+npm run test:unit  # Vitest
+npm run test:e2e   # Playwright: desktop, phone portrait and phone landscape
+```
+
+* **Unit (135):** pigments distinct and usable; subtractive behaviour (yellow + blue →
+  green, white tints, black shades, proportions shift hue); CIEDE2000 reference pairs and
+  thresholds; liquid conservation, illegal pours, exact undo, rounding exploits; catalogue
+  metadata and licences; every group of every painting reachable with its own kit by
+  real pours; masks match image dimensions, contain every group and no stray labels;
+  progression and unlocking; save v4 round-trip, hostile values, v1–v3 saves load
+  without errors, throwing storage.
+* **E2E:** restores the first painting with real taps (pour, undo, choose colours,
+  Restore), checks the final render is pixel-identical to the original and the work
+  enters the museum; a refresh keeps progress, the selected colour and the half-mixed
+  jar; tapping the painting selects groups; museum halls, locked explanation, viewer;
+  Creative Studio recolour, save version, PNG export; layout never overlaps; no page
+  errors and no requests to any external host.
+
+If Playwright's pinned browser is not installed: `PW_CHROMIUM=/path/to/chromium npm run test:e2e`.
 
 ## CrazyGames
 
-`src/services/CrazyGamesService.ts` wraps SDK v3 and the game runs identically without it.
+`src/services/CrazyGamesService.ts` wraps SDK v3; the game runs identically without it.
 
-* The SDK script is skipped on localhost (add `?useLocalSdk` to test it locally); `?nosdk`
-  disables it anywhere. Off CrazyGames the SDK reports `disabled` and every call is a no-op. Loading and init have timeouts so a blocked script never stalls boot.
-* `loadingStart/Stop` around boot, `gameplayStart/Stop` around active puzzles (stopped on
-  menus, the victory screen and around rewarded ads), `happytime` on three-star clears.
-* Midgame ads only when moving to the next level, at most every second level and never in
-  the first few levels. No ad is ever needed to progress.
-* Rewarded ads are optional and only offered from a dialog when hint tokens or the extra
-  tube run out; the reward is granted only on `adFinished`. Audio mutes during ads and
-  follows the platform's mute setting.
+* The SDK script is skipped on localhost (`?useLocalSdk` to test it locally, `?nosdk` to
+  disable it anywhere); loading and init time out so a blocked script never stalls boot.
+* `loadingStart/Stop` around boot, `gameplayStart` when a painting opens, `gameplayStop`
+  when leaving it or when it is finished, `happytime` on completing a painting.
+* A midgame ad may play only after a finished painting, when the player chooses the next
+  step, at most once every three minutes and never before the first painting is done —
+  never during mixing or a restoration animation. No rewarded ads; nothing to buy.
 * Progress is mirrored to the SDK data module (cloud save) with localStorage as fallback.
-* Relative asset paths (`base: './'`), no text selection, iOS audio unlock in a gesture.
 
-Upload the contents of `dist/` after `npm run build`.
+Upload the contents of `dist/` after `npm run build` (relative paths, `base: './'`).
 
 ## Saves
 
-`perfect-hue.save` in localStorage, versioned (currently v3, with v1 and v2 migrations; retired 1.x looks map onto the new
-studio items and all progress, stars, records, colours and settings are kept). Every
-field is validated on load; unreadable saves are backed up to `perfect-hue.save.corrupt`
-and the game starts fresh instead of crashing. Writes are debounced.
+`perfect-hue.save` in localStorage (and CrazyGames cloud data), version 4: restoration
+progress per painting (best match per colour, half-mixed jars, current colour, completion
+date), last painting, Creative Studio versions, settings and stats. Every field is
+validated on load. Saves from the earlier colour-puzzle releases (v1–v3) load without
+errors: their levels no longer exist, so only settings carry over. Unreadable saves are
+backed up to `perfect-hue.save.corrupt`.
 
 ## Accessibility and performance
 
-Reduced motion, high-contrast mode, light/dark/system appearance, numeric accuracy and
-unit counts, textual colour hints, pigment symbols (● ▲ ■ ○ ◆) with composition bars,
-full keyboard play, separate music/SFX volume.
-Adaptive resolution with low/medium/high/auto quality, rendering pauses when the tab is
-hidden, WebGL context loss is handled, particles and drops are pooled, safe-area insets
-on notched phones, a dedicated one-row HUD for short landscape screens, no page scrolling.
+Mouse, touch and keyboard (number keys pick a tube then the jar, `[` `]` change colour,
+Enter restores, Z undo, R empties the jar); pigment names under every tube (short symbols on narrow screens) and in the swatch
+labels; match shown as number, grade and bar; text hints for what the mix needs;
+reduced motion; high contrast; light/dark appearance; separate music and sound volume;
+graphics quality (pixel-ratio cap). WebP images, lazy loading with a two-painting cache
+and prefetch of the next work, on-demand rendering of the painting, rendering pauses
+when the tab is hidden, WebGL context loss handled on both canvases.
 
-## Deviations from the original brief
+## Known limitations
 
-* **Mixing model:** a single-constant Kubelka–Munk spectral model instead of Mixbox, whose
-  CC BY-NC licence does not allow a commercial release. See
-  [docs/PIGMENT_MIXING.md](docs/PIGMENT_MIXING.md).
-* **Hints** use tokens (5 to start, +1 per first clear, max 15) with an optional rewarded
-  ad, rather than being unlimited.
-* **Cosmetics** unlock only with campaign stars; rewarded ads are not used for cosmetics.
-* **Art and audio** are entirely procedural (no generated or licensed assets were used);
-  2.0 replaced the original navy/purple look with the neutral studio direction requested
-  in the 2.0 brief.
-* **Liquid motion** is a shader approximation (domain-warped filaments, surface ripples,
-  spring-damped sloshing), not a fluid simulation; it never affects the mixing maths.
+* Some deep, saturated colours (dark olives, warm blacks) can only be approximated by the
+  available pigments: the reachable target differs from the painting's median colour by
+  ΔE ≈ 2.3 on average and up to ≈ 11 in the worst groups. The restored image always shows
+  the original pixels.
+* Segmentation is automatic with tuned parameters per work; very dark paintings (e.g. *The
+  Night Watch*, *The Potato Eaters*) end up with fewer groups than their nominal K.
+* Frame rate has been checked only in headless Chromium, not on real phones.

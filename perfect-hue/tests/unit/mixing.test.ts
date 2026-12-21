@@ -1,76 +1,90 @@
 import { describe, it, expect } from 'vitest';
 import { mixPigments } from '../../src/colors/PigmentMixer';
 import { labToLch, deltaE2000 } from '../../src/colors/ColorMath';
-import { P } from '../../src/colors/Pigments';
-import { accuracyFromDeltaE, starsFor } from '../../src/colors/ColorAccuracy';
+import { P, PIGMENTS, PIGMENT_COUNT, PIGMENT_UNLOCK_ORDER } from '../../src/colors/Pigments';
+import { accuracyFromDeltaE } from '../../src/colors/ColorAccuracy';
 
-const mix = (u: number[]) => mixPigments(u);
-const hue = (u: number[]) => labToLch(mix(u).lab)[2];
-const L = (u: number[]) => mix(u).lab[0];
-const C = (u: number[]) => labToLch(mix(u).lab)[1];
-const v = (r = 0, y = 0, b = 0, w = 0, k = 0) => [r, y, b, w, k];
+/** Mix by pigment → parts, e.g. m({ [P.CadmiumYellow]: 1, [P.Ultramarine]: 1 }). */
+const m = (parts: Partial<Record<P, number>>) => {
+  const u = new Array(PIGMENT_COUNT).fill(0);
+  for (const [k, v] of Object.entries(parts)) u[+k] = v;
+  return mixPigments(u);
+};
+const hue = (parts: Partial<Record<P, number>>) => labToLch(m(parts).lab)[2];
+const chroma = (parts: Partial<Record<P, number>>) => labToLch(m(parts).lab)[1];
+const L = (parts: Partial<Record<P, number>>) => m(parts).lab[0];
 
-describe('pigment mixing (Kubelka–Munk)', () => {
-  it('red + yellow → orange', () => {
-    const h = hue(v(1, 1));
-    expect(h).toBeGreaterThan(35);
-    expect(h).toBeLessThan(70);
-    expect(C(v(1, 1))).toBeGreaterThan(50);
+describe('named pigments', () => {
+  it('has 14 distinct, usable pigments in a complete unlock order', () => {
+    expect(PIGMENTS).toHaveLength(14);
+    expect(new Set(PIGMENT_UNLOCK_ORDER).size).toBe(PIGMENT_COUNT);
+    expect(PIGMENT_UNLOCK_ORDER.slice(0, 2)).toEqual([P.TitaniumWhite, P.IvoryBlack]);
+    const labs = PIGMENTS.map((p) => m({ [p.id]: 1 }).lab);
+    for (let i = 0; i < labs.length; i++) {
+      for (const v of labs[i]) expect(Number.isFinite(v)).toBe(true);
+      for (let j = i + 1; j < labs.length; j++) expect(deltaE2000(labs[i], labs[j]), `${PIGMENTS[i].name} vs ${PIGMENTS[j].name}`).toBeGreaterThan(5);
+    }
+    for (const p of PIGMENTS) {
+      expect(p.name.length).toBeGreaterThan(3);
+      expect(p.symbol.length).toBeGreaterThan(0);
+    }
   });
-  it('yellow + blue → green', () => {
-    const h = hue(v(0, 1, 1));
-    expect(h).toBeGreaterThan(120);
-    expect(h).toBeLessThan(180);
-  });
-  it('red + blue → purple', () => {
-    const h = hue(v(1, 0, 1));
-    expect(h).toBeGreaterThan(285);
-    expect(h).toBeLessThan(345);
-  });
-  it('is not RGB averaging (yellow+blue would be gray in RGB)', () => {
-    expect(C(v(0, 1, 1))).toBeGreaterThan(30);
-  });
-  it('white lightens and desaturates', () => {
-    expect(L(v(1, 0, 0, 1))).toBeGreaterThan(L(v(1)) + 8);
-    expect(C(v(0, 0, 1, 2))).toBeLessThan(C(v(0, 0, 1)));
-  });
-  it('black darkens', () => {
-    expect(L(v(3, 0, 0, 0, 1))).toBeLessThan(L(v(1)) - 10);
-  });
-  it('proportions shift hue progressively (more yellow → more yellow-orange)', () => {
-    const h1 = hue(v(3, 1)), h2 = hue(v(1, 1)), h3 = hue(v(1, 3));
-    expect(h1).toBeLessThan(h2);
-    expect(h2).toBeLessThan(h3);
-  });
-  it('three primaries make a muted colour', () => {
-    expect(C(v(1, 1, 1))).toBeLessThan(25);
-  });
-  it('depends only on proportions and is deterministic', () => {
-    expect(mix(v(2, 6)).rgb).toEqual(mix(v(1, 3)).rgb);
-    expect(mix(v(1, 3, 2, 1)).rgb).toEqual(mix(v(1, 3, 2, 1)).rgb);
-  });
-  it('pure pigments are distinct', () => {
-    const pure = [P.Red, P.Yellow, P.Blue, P.White, P.Black].map((p) => { const a = [0, 0, 0, 0, 0]; a[p] = 1; return mix(a).lab; });
-    for (let i = 0; i < pure.length; i++) for (let j = i + 1; j < pure.length; j++) expect(deltaE2000(pure[i], pure[j])).toBeGreaterThan(20);
+
+  it('white is the lightest and black the darkest pigment', () => {
+    const Ls = PIGMENTS.map((p) => L({ [p.id]: 1 }));
+    expect(Math.max(...Ls)).toBe(Ls[P.TitaniumWhite]);
+    expect(Math.min(...Ls)).toBe(Ls[P.IvoryBlack]);
+    expect(Ls[P.TitaniumWhite]).toBeGreaterThan(93);
+    expect(Ls[P.IvoryBlack]).toBeLessThan(25);
   });
 });
 
-describe('CIEDE2000 + accuracy', () => {
+describe('subtractive mixing (Kubelka–Munk)', () => {
+  it('yellow + blue → green, not grey (not RGB averaging)', () => {
+    const h = hue({ [P.CadmiumYellow]: 1, [P.Ultramarine]: 1 });
+    expect(h).toBeGreaterThan(110);
+    expect(h).toBeLessThan(200);
+    expect(chroma({ [P.CadmiumYellow]: 1, [P.Ultramarine]: 1 })).toBeGreaterThan(15);
+  });
+  it('yellow + vermilion → orange', () => {
+    const h = hue({ [P.CadmiumYellow]: 1, [P.Vermilion]: 1 });
+    expect(h).toBeGreaterThan(hue({ [P.Vermilion]: 1 }));
+    expect(h).toBeLessThan(hue({ [P.CadmiumYellow]: 1 }));
+  });
+  it('crimson + ultramarine → violet-purple', () => {
+    const h = hue({ [P.Crimson]: 1, [P.Ultramarine]: 1 });
+    expect(h > 270 || h < 10).toBe(true);
+  });
+  it('white lightens and desaturates, black darkens', () => {
+    expect(L({ [P.Vermilion]: 1, [P.TitaniumWhite]: 1 })).toBeGreaterThan(L({ [P.Vermilion]: 1 }) + 8);
+    expect(chroma({ [P.Ultramarine]: 1, [P.TitaniumWhite]: 3 })).toBeLessThan(chroma({ [P.Ultramarine]: 1 }));
+    expect(L({ [P.YellowOchre]: 3, [P.IvoryBlack]: 1 })).toBeLessThan(L({ [P.YellowOchre]: 1 }) - 10);
+  });
+  it('proportions shift the hue progressively', () => {
+    const a = hue({ [P.Vermilion]: 3, [P.CadmiumYellow]: 1 });
+    const b = hue({ [P.Vermilion]: 1, [P.CadmiumYellow]: 1 });
+    const c = hue({ [P.Vermilion]: 1, [P.CadmiumYellow]: 3 });
+    expect(a).toBeLessThan(b);
+    expect(b).toBeLessThan(c);
+  });
+  it('depends only on proportions and is deterministic', () => {
+    expect(m({ [P.BurntSienna]: 2, [P.TitaniumWhite]: 6 }).rgb).toEqual(m({ [P.BurntSienna]: 1, [P.TitaniumWhite]: 3 }).rgb);
+    expect(m({ [P.Viridian]: 1, [P.RawUmber]: 2 }).rgb).toEqual(m({ [P.Viridian]: 1, [P.RawUmber]: 2 }).rgb);
+  });
+});
+
+describe('CIEDE2000 + match percentage', () => {
   it('matches Sharma reference pairs', () => {
     expect(deltaE2000([50, 2.6772, -79.7751], [50, 0, -82.7485])).toBeCloseTo(2.0425, 3);
     expect(deltaE2000([50, -1.3802, -84.2814], [50, 0, -82.7485])).toBeCloseTo(1.0, 3);
     expect(deltaE2000([50, 2.5, 0], [73, 25, -18])).toBeCloseTo(27.1492, 3);
     expect(deltaE2000([60.2574, -34.0099, 36.2677], [60.4626, -34.1751, 39.4387])).toBeCloseTo(1.2644, 3);
   });
-  it('maps ΔE to calibrated percentages and stars', () => {
+  it('maps ΔE to the documented thresholds (90 valid / 95 great / 99 excellent)', () => {
     expect(accuracyFromDeltaE(0)).toBe(100);
-    expect(accuracyFromDeltaE(0.1)).toBeGreaterThanOrEqual(99.9);
-    expect(accuracyFromDeltaE(2)).toBeCloseTo(98, 0);
-    expect(accuracyFromDeltaE(5)).toBeGreaterThan(95);
+    expect(accuracyFromDeltaE(1)).toBeCloseTo(99, 0);
+    expect(accuracyFromDeltaE(5)).toBeCloseTo(95, 0);
+    expect(accuracyFromDeltaE(10)).toBeCloseTo(90, 0);
     expect(accuracyFromDeltaE(30)).toBeLessThan(65);
-    expect(starsFor(99.95)).toBe(3);
-    expect(starsFor(98.5)).toBe(2);
-    expect(starsFor(96)).toBe(1);
-    expect(starsFor(90)).toBe(0);
   });
 });

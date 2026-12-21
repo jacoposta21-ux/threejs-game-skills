@@ -1,39 +1,87 @@
 import { expect, test, type Page } from '@playwright/test';
 
 type Rect = { x: number; y: number; w: number; h: number; topX: number; topY: number; bottomY: number };
+type Progress = { groups: Record<string, number>; jars: Record<string, number[]>; current: number; completed?: string } | null;
 type Snap = {
   screen: string;
+  art: string | null;
   mode: string;
-  level: string | null;
-  moves: number;
-  complete: boolean;
+  group: number | null;
   busy: boolean;
   selected: number | null;
+  finale: boolean;
   tubes: { comp: number[]; capacity: number; rect: Rect }[];
-  solution: { from: number; to: number }[];
-  unlocked: number;
+  pigments: number[];
+  recipe: number[] | null;
+  progress: Progress;
+  match: number;
+  pass: number;
 };
+const UNIT = 720720;
 
 const snap = (page: Page) => page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.snapshot() as Snap);
-const pigmentTotals = (s: Snap) => s.tubes.reduce((acc, t) => acc.map((v, i) => v + t.comp[i]), [0, 0, 0, 0, 0]);
+const isTouch = () => !!test.info().project.use.hasTouch;
+
+async function tapAt(page: Page, x: number, y: number) {
+  if (isTouch()) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
 
 async function tapTube(page: Page, i: number) {
-  const s = await snap(page);
-  const r = s.tubes[i].rect;
-  const x = r.topX;
-  const y = (r.topY + r.bottomY) / 2;
-  if (test.info().project.use.hasTouch) await page.touchscreen.tap(x, y);
-  else await page.mouse.click(x, y);
+  const r = (await snap(page)).tubes[i].rect;
+  await tapAt(page, r.topX, r.topY + (r.bottomY - r.topY) * 0.55);
 }
 
 async function waitIdle(page: Page) {
   await expect.poll(async () => (await snap(page)).busy, { timeout: 8000 }).toBe(false);
 }
 
+/** Pour one unit of pigment `p` into the jar with real taps (dispenser, then jar). */
+async function pourUnit(page: Page, p: number) {
+  const s = await snap(page);
+  const src = s.pigments.indexOf(p);
+  const jar = s.tubes.length - 1;
+  const before = s.tubes[jar].comp[p];
+  if (s.selected !== src) await tapTube(page, src);
+  await expect.poll(async () => (await snap(page)).selected).toBe(src);
+  await tapTube(page, jar);
+  await waitIdle(page);
+  await expect.poll(async () => (await snap(page)).tubes[jar].comp[p]).toBe(before + UNIT);
+}
+
+/** Pour the current colour's recipe, one tap at a time, like a player would. */
+async function pourRecipe(page: Page) {
+  const s = await snap(page);
+  expect(s.recipe).not.toBeNull();
+  for (let p = 0; p < s.recipe!.length; p++) for (let k = 0; k < s.recipe![p]; k++) await pourUnit(page, p);
+}
+
+async function restoreCurrent(page: Page) {
+  const before = await snap(page);
+  const g = before.group!;
+  await pourRecipe(page);
+  const s = await snap(page);
+  expect(s.match).toBeGreaterThanOrEqual(s.pass);
+  const btn = page.locator('.lab-actions .btn.primary');
+  await expect(btn).toBeEnabled();
+  await btn.click();
+  await expect.poll(async () => (await snap(page)).progress?.groups[String(g)] ?? null, { timeout: 8000 }).not.toBeNull();
+}
+
+async function chipCount(page: Page) {
+  return page.locator('.pchip').count();
+}
+
 test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
+  const external: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (!['127.0.0.1', 'localhost'].includes(u.hostname) && !u.protocol.startsWith('data') && !u.protocol.startsWith('blob')) external.push(r.url());
+  });
   (page as any).__errors = errors;
+  (page as any).__external = external;
   await page.goto('/?nosdk');
   await page.waitForFunction(() => !!(window as any).__THREE_GAME_TEST_HOOKS__);
   await expect(page.locator('#loading')).toBeHidden({ timeout: 15000 });
@@ -41,155 +89,152 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   expect((page as any).__errors).toEqual([]);
+  // Every image, mask and script is served locally: no third-party requests.
+  expect((page as any).__external).toEqual([]);
 });
 
-test('menu fits the viewport without scrolling', async ({ page }) => {
+test('menu fits the viewport and offers the restoration loop', async ({ page }) => {
   const dims = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, w: innerWidth, h: innerHeight }));
   expect(dims.sw).toBeLessThanOrEqual(dims.w);
   expect(dims.sh).toBeLessThanOrEqual(dims.h);
-  await expect(page.getByRole('button', { name: /Continue/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Begin Restoration|Continue Restoration/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Museum/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Creative Studio/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Settings/ })).toBeVisible();
 });
 
-test('plays level 1 with real input: select, pour, undo, finish, victory', async ({ page }) => {
-  await page.getByRole('button', { name: /Continue/ }).first().click();
-  await expect.poll(async () => (await snap(page)).screen).toBe('game');
-  // Dismiss any first-run overlay by waiting for the board to be interactive.
-  const start = await snap(page);
-  const before = pigmentTotals(start);
-  const [m0, ...rest] = start.solution;
+test('restores the first painting with real input, ends on the original, and it joins the museum', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.getByRole('button', { name: /Begin Restoration/ }).click();
+  await expect.poll(async () => (await snap(page)).screen).toBe('restore');
+  const first = await snap(page);
+  expect(first.art).toBe('fine-wind');
+  // The painting stays visible while mixing.
+  const frame = await page.locator('.art-canvas').boundingBox();
+  expect(frame!.width).toBeGreaterThan(150);
+  expect(frame!.height).toBeGreaterThan(100);
+  // Before restoring, the painting differs from the original (it is aged/grey).
+  const grey = await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.artDiff());
+  expect(grey.mean).toBeGreaterThan(5);
 
-  // Invalid move: tapping an empty tube as source does not select it.
-  const emptyIdx = start.tubes.findIndex((t) => t.comp.every((v) => v === 0));
-  if (emptyIdx >= 0) {
-    await tapTube(page, emptyIdx);
-    expect((await snap(page)).selected).toBeNull();
-  }
-
-  await tapTube(page, m0.from);
-  await expect.poll(async () => (await snap(page)).selected).toBe(m0.from);
-  await tapTube(page, m0.to);
-  // Rules apply immediately; the animation only presents them.
-  await expect.poll(async () => (await snap(page)).moves).toBe(1);
-  expect(pigmentTotals(await snap(page))).toEqual(before);
-
-  // Undo while the pour animation may still be running must restore exactly.
-  await page.keyboard.press('z');
+  // Undo and reset work on the jar.
+  await pourUnit(page, first.pigments[0]);
+  await page.getByRole('button', { name: 'Undo' }).click();
   await waitIdle(page);
-  const undone = await snap(page);
-  expect(undone.moves).toBe(0);
-  expect(undone.tubes.map((t) => t.comp)).toEqual(start.tubes.map((t) => t.comp));
+  await expect.poll(async () => (await snap(page)).tubes.at(-1)!.comp.reduce((a, b) => a + b, 0)).toBe(0);
 
-  for (const m of [m0, ...rest]) {
-    await waitIdle(page);
-    await tapTube(page, m.from);
-    await expect.poll(async () => (await snap(page)).selected).toBe(m.from);
-    await tapTube(page, m.to);
-    await expect.poll(async () => (await snap(page)).selected).toBeNull();
-  }
-  await expect.poll(async () => (await snap(page)).complete, { timeout: 10000 }).toBe(true);
-  expect(pigmentTotals(await snap(page))).toEqual(before);
-  await expect(page.locator('.modal.open')).toContainText(/Next|Level/, { timeout: 8000 });
-  await expect.poll(async () => (await snap(page)).unlocked).toBeGreaterThanOrEqual(2);
-});
-
-test('rapid taps during a pour never corrupt state', async ({ page }) => {
-  await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.playCampaign(14));
-  await expect.poll(async () => (await snap(page)).screen).toBe('game');
-  const s0 = await snap(page);
-  const before = pigmentTotals(s0);
-  const m = s0.solution[0];
-  await tapTube(page, m.from);
-  await tapTube(page, m.to);
-  // Hammer taps and undo/redo-like input while the animation runs.
-  for (let k = 0; k < 6; k++) {
-    await tapTube(page, k % s0.tubes.length);
-    if (k % 2) await page.keyboard.press('z');
-  }
-  await waitIdle(page);
-  const s1 = await snap(page);
-  expect(pigmentTotals(s1)).toEqual(before);
-  for (const t of s1.tubes) expect(t.comp.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(t.capacity * 720720);
-});
-
-test('layout keeps every tube on screen and inside the HUD-free area', async ({ page }) => {
-  for (const id of [1, 88, 262]) {
-    await page.evaluate((n) => (window as any).__THREE_GAME_TEST_HOOKS__.app.playCampaign(n), id);
-    await expect.poll(async () => (await snap(page)).screen).toBe('game');
-    await page.waitForTimeout(150);
+  const n = await chipCount(page);
+  for (let i = 0; i < n; i++) {
     const s = await snap(page);
-    const vp = page.viewportSize()!;
+    if (s.finale) break;
+    // Pick the next colour from the palette (any order is allowed).
+    const todo = page.locator('.pchip[data-state="todo"], .pchip[data-state="working"]').first();
+    if (await todo.count()) await todo.click();
+    await restoreCurrent(page);
+  }
+  await expect.poll(async () => (await snap(page)).finale, { timeout: 10000 }).toBe(true);
+  await expect(page.getByRole('button', { name: /Next painting/ })).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('.finale-card')).toContainText('Average match');
+  // Final image == authentic reproduction (pixel-exact).
+  const diff = await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.artDiff());
+  expect(diff.max).toBe(0);
+  const s = await snap(page);
+  expect(s.progress?.completed).toBeTruthy();
+
+  await page.getByRole('button', { name: /Museum/ }).click();
+  await expect.poll(async () => (await snap(page)).screen).toBe('museum');
+  await expect(page.locator('.museum:not(.studio-screen) .art-card').first()).toContainText(/Restored|Mastered/);
+  // A second painting is now waiting.
+  await expect(page.locator('.museum:not(.studio-screen) .ac-badge.b-available').first()).toBeVisible();
+});
+
+test('progress, colour choice and the half-mixed jar survive a refresh', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.getByRole('button', { name: /Begin Restoration/ }).click();
+  await expect.poll(async () => (await snap(page)).screen).toBe('restore');
+  await restoreCurrent(page);
+  // Choose another colour and leave a half-mixed jar.
+  const todo = page.locator('.pchip[data-state="todo"]').first();
+  await todo.click();
+  const s = await snap(page);
+  const p = s.recipe!.findIndex((u) => u > 0);
+  await pourUnit(page, p);
+  const jarBefore = (await snap(page)).tubes.at(-1)!.comp;
+  const groupBefore = (await snap(page)).group;
+  await page.waitForTimeout(800);
+  await page.reload();
+  await page.waitForFunction(() => !!(window as any).__THREE_GAME_TEST_HOOKS__);
+  await expect(page.locator('#loading')).toBeHidden({ timeout: 15000 });
+  await page.getByRole('button', { name: /Continue Restoration/ }).click();
+  await expect.poll(async () => (await snap(page)).screen).toBe('restore');
+  const after = await snap(page);
+  expect(after.art).toBe(s.art);
+  expect(after.group).toBe(groupBefore);
+  expect(after.tubes.at(-1)!.comp).toEqual(jarBefore);
+  expect(Object.keys(after.progress!.groups).length).toBe(1);
+  await expect(page.locator('.pchip[data-state="done"]')).toHaveCount(1);
+});
+
+test('tapping the painting selects the colour group under the finger', async ({ page }) => {
+  await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('active-play'));
+  const box = (await page.locator('.art-canvas').boundingBox())!;
+  const seen = new Set<number>();
+  for (const [fx, fy] of [[0.15, 0.2], [0.5, 0.5], [0.85, 0.15], [0.3, 0.85], [0.7, 0.7]]) {
+    await tapAt(page, box.x + box.width * fx, box.y + box.height * fy);
+    await page.waitForTimeout(150);
+    seen.add((await snap(page)).group!);
+  }
+  expect(seen.size).toBeGreaterThan(1);
+});
+
+test('museum shows every hall, locked works explain themselves, restored works can be viewed', async ({ page }) => {
+  await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('studio'));
+  await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.app.go('museum'));
+  await expect(page.locator('.museum:not(.studio-screen) .hall')).toHaveCount(8);
+  await expect(page.locator('.museum:not(.studio-screen) .art-card')).toHaveCount(53);
+  await page.locator('.museum:not(.studio-screen) .art-card.st-locked').first().click();
+  await expect(page.locator('.modal-card')).toContainText(/Restore|unlock/i);
+  await page.keyboard.press('Escape');
+  await page.locator('.museum:not(.studio-screen) .art-card.st-restored, .museum:not(.studio-screen) .art-card.st-mastered').first().click();
+  await expect(page.locator('.modal-card .info-card')).toBeVisible();
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await expect(page.locator('.viewer.open img')).toBeVisible();
+});
+
+test('Creative Studio: recolour a group, save a version, export a PNG', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('studio-work'));
+  const s = await snap(page);
+  expect(s.mode).toBe('studio');
+  await page.locator('.pchip').nth(1).click();
+  await pourUnit(page, s.pigments[2]);
+  await page.locator('.lab-actions .btn.primary').click();
+  await expect(page.locator('.pchip').nth(1)).toHaveAttribute('data-state', 'done');
+  await page.getByRole('button', { name: /Save version/ }).click();
+  await page.locator('.modal-card .text-input').fill('Evening sky');
+  await page.locator('.modal-card').getByRole('button', { name: 'Save' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Export PNG/ }).click()]);
+  expect(download.suggestedFilename()).toMatch(/\.png$/);
+  await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.app.go('studio'));
+  await expect(page.locator('.creation')).toContainText('Evening sky');
+});
+
+test('every restoration screen state renders without overlap', async ({ page }) => {
+  for (const state of ['tutorial', 'active-play', 'portrait-work']) {
+    await page.evaluate(async (st) => (window as any).__THREE_GAME_TEST_HOOKS__.setState(st), state);
+    const art = (await page.locator('.art-panel').boundingBox())!;
+    const top = (await page.locator('.lab-top').boundingBox())!;
+    const act = (await page.locator('.lab-actions').boundingBox())!;
+    const vw = page.viewportSize()!;
+    // Painting panel and lab never overlap; controls stay on screen.
+    if (vw.width > vw.height) expect(art.x + art.width).toBeLessThanOrEqual(top.x + 1);
+    else expect(art.y + art.height).toBeLessThanOrEqual(top.y + 1);
+    expect(act.y + act.height).toBeLessThanOrEqual(vw.height + 1);
+    expect(top.y + top.height).toBeLessThan(act.y);
+    const s = await snap(page);
     for (const t of s.tubes) {
-      expect(t.rect.topX).toBeGreaterThan(0);
-      expect(t.rect.topX).toBeLessThan(vp.width);
-      expect(t.rect.topY).toBeGreaterThan(0);
-      expect(t.rect.bottomY).toBeLessThan(vp.height);
+      expect(t.rect.y).toBeGreaterThanOrEqual(top.y + top.height - 2);
+      expect(t.rect.y + t.rect.h).toBeLessThanOrEqual(act.y + 2);
     }
-    const dims = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, w: innerWidth }));
-    expect(dims.sw).toBeLessThanOrEqual(dims.w);
   }
-});
-
-test('drag a tube onto another to pour one unit (and drop elsewhere to cancel)', async ({ page }) => {
-  test.skip(!!test.info().project.use.hasTouch, 'mouse drag covered on desktop; touch uses the same pointer path');
-  await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.playCampaign(1));
-  await expect.poll(async () => (await snap(page)).screen).toBe('game');
-  await page.waitForTimeout(200);
-  const s0 = await snap(page);
-  const m = s0.solution[0];
-  const a = s0.tubes[m.from].rect, b = s0.tubes[m.to].rect;
-  // Cancelled drag: released over empty space, nothing is poured.
-  await page.mouse.move(a.topX, (a.topY + a.bottomY) / 2);
-  await page.mouse.down();
-  await page.mouse.move(a.topX + 40, a.topY - 80, { steps: 6 });
-  await page.mouse.up();
-  await waitIdle(page);
-  expect((await snap(page)).moves).toBe(0);
-  // Real drag onto the destination pours.
-  await page.mouse.move(a.topX, (a.topY + a.bottomY) / 2);
-  await page.mouse.down();
-  await page.mouse.move(b.topX, (b.topY + b.bottomY) / 2, { steps: 8 });
-  await page.mouse.up();
-  await expect.poll(async () => (await snap(page)).moves).toBeGreaterThanOrEqual(1);
-  await waitIdle(page);
-  expect(pigmentTotals(await snap(page))).toEqual(pigmentTotals(s0));
-});
-
-test('Color the World: matching a colour paints the illustration and saves progress', async ({ page }) => {
-  await page.getByRole('button', { name: /Color the World/ }).click();
-  await page.getByRole('button', { name: /Evening Sea/ }).click();
-  await expect.poll(async () => (await snap(page)).mode).toBe('world');
-  await expect(page.locator('.world-stage svg')).toBeVisible();
-  const s0 = await snap(page);
-  for (const m of s0.solution) {
-    await waitIdle(page);
-    await tapTube(page, m.from);
-    await expect.poll(async () => (await snap(page)).selected).toBe(m.from);
-    await tapTube(page, m.to);
-    await expect.poll(async () => (await snap(page)).selected).toBeNull();
-  }
-  await expect.poll(() => page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.save.data.world.progress['evening-sea']), { timeout: 8000 }).toBe(1);
-  // The next colour starts automatically.
-  await expect.poll(async () => (await snap(page)).level, { timeout: 8000 }).toBe('w-evening-sea-1');
-  await expect(page.locator('.art-palette .pc.done')).toHaveCount(1);
-});
-
-test('Creative Lab: mix, save a colour with HEX/RGB, and mix it again', async ({ page }) => {
-  await page.getByRole('button', { name: /Creative Lab/ }).click();
-  await expect.poll(async () => (await snap(page)).mode).toBe('lab');
-  for (const [a, b] of [[1, 5], [2, 5]]) {
-    await waitIdle(page);
-    await tapTube(page, a);
-    await expect.poll(async () => (await snap(page)).selected).toBe(a);
-    await tapTube(page, b);
-    await expect.poll(async () => (await snap(page)).selected).toBeNull();
-  }
-  await waitIdle(page);
-  await expect(page.locator('.lab-panel')).toContainText(/#[0-9A-F]{6} · RGB \d+, \d+, \d+/);
-  await page.locator('.lab-panel').getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('textbox', { name: 'Colour name' }).fill('Test green');
-  await page.getByRole('button', { name: 'Save colour' }).click();
-  await page.getByRole('button', { name: 'Palettes' }).click();
-  await expect(page.locator('.palette-row')).toContainText('Test green');
-  await page.getByRole('button', { name: /Mix Test green again/ }).click();
-  await expect.poll(async () => (await snap(page)).tubes[6].comp.reduce((x, y) => x + y, 0)).toBeGreaterThan(0);
 });

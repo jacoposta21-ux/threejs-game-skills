@@ -1,17 +1,23 @@
 # Pigment mixing
 
-Perfect Hue mixes paint the way paint behaves, not the way light behaves. Red + yellow
-gives orange, yellow + blue gives green, red + blue gives a muted violet, and adding a third
-primary pulls a mix toward brown. Averaging RGB values would turn yellow + blue into grey,
+Perfect Hue mixes paint the way paint behaves, not the way light behaves. Yellow + red
+gives orange, yellow + blue gives green, crimson + blue gives violet, white tints and black
+shades. Averaging RGB values would turn yellow + blue into grey,
 so the game never averages colours.
 
 ## What a tube stores
 
-A tube stores **how much of each base pigment it contains**, never a colour:
+A tube stores **how much of each pigment it contains**, never a colour:
 
 ```
-composition = [red, yellow, blue, white, black]   // integer micro-units
+composition = [titaniumWhite, ivoryBlack, cadmiumYellow, vermilion, ultramarine,
+               yellowOchre, burntSienna, crimson, prussianBlue, rawUmber, viridian,
+               ceruleanBlue, emeraldGreen, violet]          // integer micro-units
 ```
+
+The fourteen pigments are named after familiar artists' paints, but their reflectance
+curves are hand-built approximations chosen to behave plausibly in mixtures; they are not
+measured data and make no claim about historical pigment chemistry.
 
 * One visible unit is `UNIT = 720 720` micro-units (divisible by every n ≤ 16, so splitting
   a unit between up to 16 tubes or into thirds, fifths, sevenths… never needs rounding).
@@ -59,24 +65,22 @@ release is commercial, so the game ships its own Kubelka–Munk model instead. T
 (`mixPigments(fractions) → { rgb, lab }`) is small enough that a licensed Mixbox could be
 swapped in without touching gameplay.
 
-## Accuracy and stars
+## Accuracy
 
 `src/colors/ColorAccuracy.ts`
 
 * Distance is CIEDE2000 (`deltaE2000`) between the target's Lab (computed from its exact
-  recipe, not from a rounded hex value) and the tube's Lab.
-* Accuracy is a smooth falloff: `100·e^(−ΔE/100)` up to ΔE 10, then a steeper tail. ΔE 1
-  (barely visible) ≈ 99 %.
-* Stars: ≥ 95 % ★, ≥ 98 % ★★, ≥ 99.9 % ★★★. A level's score is its **weakest** target.
-* A target only counts when it holds exactly the required volume **and** reaches the
-  level's minimum accuracy (95 %, raised to 97–98 % in the precision chapters).
+  recipe, not from a rounded hex value) and the jar's Lab. Only proportions matter, not
+  the amount in the jar.
+* Match % is a smooth falloff: `100·e^(−ΔE/100)` up to ΔE 10, then a steeper tail:
+  ΔE 1 ≈ 99 % (*Excellent*), ΔE 5 ≈ 95 % (*Great*), ΔE 10 ≈ 90 % (minimum to restore; the
+  first works need 90 %, later ones 91–92 %).
 
-## Colour collection
+## Reachable targets
 
-`src/colors/ColorCollection.ts`, `ColorNaming.ts`
-
-Every new mixture is compared with the collection; anything closer than ΔE₀₀ 7 to an
-existing entry is the same colour, so the collection clusters perceptually instead of
-filling with near-duplicates. New entries get a name from an LCh hue/lightness/chroma table
-("Dusty Azure", "Dark Sienna"), one of nine categories (primary, secondary, warm, cool,
-pastel, earth tones, neutral, dark, rare combinations), the recipe as fractions, hex, date and source mode.
+A painting's colours are first measured (median colour of each segmented group). The
+fitter (`tools/artworks/fit.ts`) then searches integer recipes of at most 12 parts using
+only that painting's pigment kit and stores the closest one as the playable target, with
+the recipe kept as proof that it can be mixed. Unit tests replay every recipe with real
+pours. The finished painting always shows the artist's original pixels, so an approximated
+target never changes the final image.

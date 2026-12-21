@@ -198,6 +198,12 @@ export class SceneManager {
     for (const t of this.tubes) t.reducedMotion = on;
   }
 
+  /** Show or hide the shelf and its tubes (the background wall stays). */
+  setPropsVisible(v: boolean): void {
+    this.tubeRoot.visible = v;
+    this.shelves.visible = v;
+  }
+
   setInsets(i: Insets): void {
     this.insets = i;
     if (this.tubes.length) this.layout();
@@ -415,7 +421,9 @@ export class SceneManager {
     let best = -1, bestD = Infinity;
     for (let i = 0; i < this.tubes.length; i++) {
       const r = this.tubeScreenRect(i);
-      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+      // Generous touch target: slender tubes on phones still get a finger-sized hit area.
+      const px = Math.max(10, (48 - r.w) / 2), py = 18;
+      if (x >= r.x - px && x <= r.x + r.w + px && y >= r.y - py && y <= r.y + r.h + py) {
         const d = Math.abs(x - (r.x + r.w / 2));
         if (d < bestD) {
           bestD = d;

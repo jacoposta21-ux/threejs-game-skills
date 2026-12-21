@@ -1,51 +1,38 @@
 import * as THREE from 'three';
 import { GameState, type TargetStatus } from './GameState';
-import { UndoManager } from './UndoManager';
-import { compTotal, compFromUnits, emptyComp, UNIT, type Composition } from './Liquid';
-import type { LevelDef, Move } from '../levels/LevelTypes';
+import { compTotal, emptyComp, UNIT, type Composition } from './Liquid';
+import type { LevelDef } from '../levels/LevelTypes';
 import type { SceneManager } from '../rendering/SceneManager';
 import type { AudioManager } from '../services/AudioManager';
 import type { InputTarget } from './InputManager';
 import { mixCached } from '../colors/PigmentMixer';
 import type { RGB } from '../colors/ColorMath';
 import type { PourBeat } from '../rendering/PouringAnimation';
-import { solutionStateKeys, solutionPrefix, beamSolve } from '../levels/LevelSolver';
-import { PIGMENT_COUNT, PIGMENTS } from '../colors/Pigments';
-import { nameColor } from '../colors/ColorNaming';
 
-export type Mode = 'campaign' | 'endless' | 'daily' | 'lab' | 'world';
-
-export interface LevelResult {
-  stars: number;
-  accuracy: number;
-  moves: number;
-}
+/** restore: one target colour per session; studio: free mixing; menu: decorative still life. */
+export type Mode = 'restore' | 'studio' | 'menu';
 
 export interface ControllerHooks {
   onStateChanged(): void;
   onTargetMatched(index: number, stars: number): void;
-  onLevelComplete(result: LevelResult): void;
   onPoured(destComp: Composition, dest: number): void;
-  onHint(text: string, kind: 'move' | 'undo' | 'restart' | 'none'): void;
   onInvalid(reason: string): void;
   onSelection(i: number | null): void;
   onBack(): void;
-  onExtraRequested(): void;
   onFirstPour(): void;
 }
 
 const _spark = new THREE.Color();
 
-/** Modes whose source tubes are bottomless dispensers (no scarcity, snapshot undo). */
-export const isDispenserMode = (m: Mode): boolean => m === 'lab' || m === 'world';
+/** Every source tube is a bottomless pigment dispenser (no scarcity, snapshot undo). */
+const isDispenserMode = (_m: Mode): boolean => true;
 
 
 /** Orchestrates one play session: rules (GameState), undo, input intents, visuals and audio. */
 export class GameController implements InputTarget {
-  mode: Mode = 'campaign';
+  mode: Mode = 'menu';
   level!: LevelDef;
   state!: GameState;
-  undo = new UndoManager();
   private snapUndo: number[][][] = [];
   private dispensers = new Map<number, number[]>();
   private dragging = false;
@@ -60,13 +47,10 @@ export class GameController implements InputTarget {
   private holding = false;
   holdEnabled = true;
   moves = 0;
-  extraTubes = 0;
   complete = false;
   private matched = new Set<number>();
-  private solutionKeys = new Map<string, number>();
   active = false;
   private hoverIdx = -1;
-  private hinted: Move | null = null;
   private firstPourDone = false;
 
   constructor(private scene: SceneManager, private audio: AudioManager, private hooks: ControllerHooks) {
@@ -78,7 +62,6 @@ export class GameController implements InputTarget {
     this.mode = mode;
     this.level = level;
     this.state = new GameState(level);
-    this.undo.clear();
     this.snapUndo = [];
     this.dispensers.clear();
     if (isDispenserMode(mode)) level.tubes.forEach((t, i) => t.role === 'source' && this.dispensers.set(i, t.contents.slice()));
@@ -87,12 +70,9 @@ export class GameController implements InputTarget {
     this.selected = null;
     this.holding = false;
     this.moves = 0;
-    this.extraTubes = 0;
     this.complete = false;
     this.matched.clear();
-    this.hinted = null;
     this.firstPourDone = false;
-    this.solutionKeys = isDispenserMode(mode) ? new Map() : solutionStateKeys(new GameState(level), level.solution);
     this.scene.buildTubes(this.state.tubes.map((t) => ({ capacity: t.capacity, isTarget: t.role === 'target' })));
     this.state.tubes.forEach((t, i) => {
       if (t.role === 'target' && t.target !== undefined) this.scene.tubes[i].setTargetColor(mixCached(level.targets[t.target].composition).rgb);
@@ -100,17 +80,6 @@ export class GameController implements InputTarget {
     this.syncVisuals();
     this.active = true;
     this.hooks.onStateChanged();
-  }
-
-  static labLevel(): LevelDef {
-    const tubes = [];
-    for (let p = 0; p < PIGMENT_COUNT; p++) {
-      const u = new Array(PIGMENT_COUNT).fill(0);
-      u[p] = 12;
-      tubes.push({ role: 'source' as const, capacity: 12, contents: compFromUnits(u) });
-    }
-    for (let i = 0; i < 4; i++) tubes.push({ role: 'mix' as const, capacity: 12, contents: emptyComp() });
-    return { id: 'lab', seed: 0, index: 0, tier: 0, title: 'Creative Lab', tubes, targets: [], minAccuracy: 0, solution: [], difficulty: 0, pigments: [0, 1, 2, 3, 4] };
   }
 
   restart(): void {
@@ -309,9 +278,7 @@ export class GameController implements InputTarget {
 
   key(action: 'undo' | 'restart' | 'hint' | 'back' | 'extra'): void {
     if (action === 'undo') this.undoMove();
-    else if (action === 'restart') this.restart();
-    else if (action === 'hint') this.hint();
-    else if (action === 'extra') this.hooks.onExtraRequested();
+    else if (action === 'restart') this.clearJar();
     else if (action === 'back') {
       if (this.selected !== null) this.select(null);
       else this.hooks.onBack();
@@ -356,7 +323,8 @@ export class GameController implements InputTarget {
       // Dispensers never run dry.
       const full = this.dispensers.get(from);
       if (full) this.state.tubes[from].comp = full.slice();
-    } else this.undo.push(rec);
+    }
+    void rec;
     this.moves++;
     const dst = this.state.tubes[to];
     const after = mixCached(dst.comp).rgb;
@@ -378,7 +346,6 @@ export class GameController implements InputTarget {
     this.hooks.onSelection(null);
     const destHadLiquid = compTotal(this.state.tubes[to].comp) > 0;
     const first = this.applyOne(from, to);
-    this.clearHint();
     if (!this.firstPourDone) {
       this.firstPourDone = true;
       this.hooks.onFirstPour();
@@ -405,14 +372,13 @@ export class GameController implements InputTarget {
         this.audio.setDown();
         this.refreshMatched(true);
         this.hooks.onStateChanged();
-        this.checkComplete();
       },
     });
     this.hooks.onStateChanged();
   }
 
   private refreshMatched(announce: boolean): void {
-    if (this.mode === 'lab') return;
+    if (this.mode !== 'restore') return;
     for (const s of this.state.targetStatus()) {
       const v = this.scene.tubes[s.tube];
       if (!v) continue;
@@ -429,17 +395,9 @@ export class GameController implements InputTarget {
     }
   }
 
-  private checkComplete(): void {
-    if (this.mode === 'lab' || this.complete) return;
-    if (!this.state.isComplete()) return;
-    this.complete = true;
-    const r = this.state.result();
-    this.hooks.onLevelComplete({ stars: r.stars, accuracy: r.accuracy, moves: this.moves });
-  }
-
   // ------------------------------------------------------------ undo / hint / extra
   undoMove(): boolean {
-    if (!this.active || this.complete) return false;
+    if (!this.active) return false;
     const wasBusy = this.scene.pour.busy;
     if (wasBusy) {
       this.scene.pour.cancel();
@@ -452,7 +410,7 @@ export class GameController implements InputTarget {
         snap.forEach((c, i) => (this.state.tubes[i].comp = c.slice()));
         ok = true;
       }
-    } else ok = !!this.undo.undo(this.state);
+    }
     if (ok) this.moves = Math.max(0, this.moves - 1);
     this.select(null);
     this.syncVisuals();
@@ -463,83 +421,15 @@ export class GameController implements InputTarget {
   }
 
   canUndo(): boolean {
-    return isDispenserMode(this.mode) ? this.snapUndo.length > 0 : this.undo.canUndo();
+    return this.snapUndo.length > 0;
   }
 
-  /** Suggests a useful next move. Returns false when no hint could be given. */
-  hint(): boolean {
-    if (!this.active || this.complete || isDispenserMode(this.mode) || this.scene.pour.busy) return false;
-    const extra = this.extraTubes;
-    // 1) On the recorded solution path: the exact next move is guaranteed correct.
-    const k = solutionPrefix(this.state, this.solutionKeys, extra);
-    if (k !== null && k < this.level.solution.length) return this.showHint(this.level.solution[k]);
-    // 2) Off-path: bounded search from the current state.
-    const res = beamSolve(this.state, { timeMs: 350 });
-    if (res && res.moves.length) return this.showHint(res.moves[0]);
-    // 3) Can undoing get us back onto the solution path?
-    const probe = this.state.clone();
-    const recs = [...this.undo.records()];
-    for (let n = 1; n <= recs.length; n++) {
-      probe.undoPour(recs[recs.length - n]);
-      if (solutionPrefix(probe, this.solutionKeys, extra) !== null) {
-        this.hooks.onHint(n === 1 ? 'Undo your last pour to get back on track.' : `Undo ${n} pours to get back on track.`, 'undo');
-        return true;
-      }
-    }
-    this.hooks.onHint('This mixture can\'t reach the target any more. Try restarting.', 'restart');
-    return true;
+  /** Empty every non-dispenser vessel (Reset). Undoable. */
+  clearJar(): void {
+    for (let i = 0; i < this.state.tubes.length; i++) if (!this.dispensers.has(i) && compTotal(this.state.tubes[i].comp) > 0) return this.labEmpty(i);
   }
 
-  private showHint(m: Move): boolean {
-    this.hinted = m;
-    this.scene.tubes[m.from].hintT = 2.2;
-    this.scene.tubes[m.to].hintT = 2.2;
-    const fromX = this.scene.tubes[m.from].home.x, toX = this.scene.tubes[m.to].home.x;
-    const arrow = toX >= fromX ? '→' : '←';
-    this.hooks.onHint(`Pour ${this.describeTube(m.from)} ${arrow} into ${this.describeTube(m.to, true)}. (glowing)`, 'move');
-    return true;
-  }
-
-  /** Friendly tube description for hints (no reliance on numbers or colour alone). */
-  private describeTube(i: number, dest = false): string {
-    const t = this.state.tubes[i];
-    if (t.role === 'target') {
-      const tg = this.level.targets[t.target ?? 0];
-      return this.level.targets.length > 1 ? `the ${tg.name} flask` : 'the target flask';
-    }
-    if (compTotal(t.comp) === 0) return dest ? 'an empty mixing tube' : 'the empty tube';
-    const pure = t.comp.filter((v) => v > 0).length === 1;
-    const name = nameColor(mixCached(t.comp).lab);
-    if (pure) {
-      const p = t.comp.findIndex((v) => v > 0);
-      return `${PIGMENTS[p].symbol} ${PIGMENTS[p].name}`;
-    }
-    return `the ${name} mix`;
-  }
-
-  private clearHint(): void {
-    if (!this.hinted) return;
-    for (const i of [this.hinted.from, this.hinted.to]) if (this.scene.tubes[i]) this.scene.tubes[i].hintT = 0;
-    this.hinted = null;
-  }
-
-  get hintMove(): Move | null {
-    return this.hinted;
-  }
-
-  addExtraTube(): boolean {
-    if (!this.active || this.complete || this.extraTubes >= 1 || this.scene.pour.busy) return false;
-    this.select(null);
-    this.state.addExtraTube(12);
-    this.extraTubes++;
-    this.scene.addTube({ capacity: 12, isTarget: false });
-    this.syncVisuals();
-    this.audio.glassTap(1, 1.1);
-    this.hooks.onStateChanged();
-    return true;
-  }
-
-  /** Lab: empty a beaker (no failure state, just a reset of that vessel). */
+  /** Empty one vessel (no failure state, just a reset of that vessel). */
   labEmpty(i: number): void {
     if (!isDispenserMode(this.mode) || this.dispensers.has(i) || this.scene.pour.busy) return;
     if (compTotal(this.state.tubes[i].comp) <= 0) return;

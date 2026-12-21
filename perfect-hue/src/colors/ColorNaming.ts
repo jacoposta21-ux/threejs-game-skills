@@ -8,7 +8,7 @@ const HUES: [number, string][] = [
 ];
 
 const EARTH: [number, string][] = [
-  [30, 'Rust'], [50, 'Sienna'], [70, 'Umber'], [90, 'Ochre'], [110, 'Olive'], [150, 'Moss'], [220, 'Slate'], [300, 'Plum'], [360, 'Mauve'],
+  [30, 'Rust'], [50, 'Sienna'], [70, 'Umber'], [90, 'Ochre'], [110, 'Olive'], [150, 'Moss'], [200, 'Sage'], [235, 'Slate'], [295, 'Slate Blue'], [330, 'Plum'], [360, 'Mauve'],
 ];
 
 function hueName(h: number, table: [number, string][]): string {

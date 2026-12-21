@@ -1,23 +1,37 @@
 import { BANDS, WAVELENGTHS, ksFromR } from './Spectral';
 
-/** Stable pigment ids. Order is part of the save format — append only. */
+/**
+ * Stable pigment ids. Order is part of the save format and of the artwork
+ * manifest recipes — append only.
+ */
 export const enum P {
-  Red = 0,
-  Yellow = 1,
-  Blue = 2,
-  White = 3,
-  Black = 4,
+  TitaniumWhite = 0,
+  IvoryBlack = 1,
+  CadmiumYellow = 2,
+  Vermilion = 3,
+  Ultramarine = 4,
+  YellowOchre = 5,
+  BurntSienna = 6,
+  Crimson = 7,
+  PrussianBlue = 8,
+  RawUmber = 9,
+  Viridian = 10,
+  CeruleanBlue = 11,
+  EmeraldGreen = 12,
+  Violet = 13,
 }
-export const PIGMENT_COUNT = 5;
+export const PIGMENT_COUNT = 14;
 
 export interface PigmentDef {
   id: number;
   key: string;
   name: string;
-  /** Accessibility symbol drawn on labels. */
+  /** Short text label shown on the dispenser (never colour-only). */
   symbol: string;
   /** Tinting strength: how strongly a unit of this pigment pulls a mixture. */
   strength: number;
+  /** One-line, non-historical description of how it behaves in this game. */
+  note: string;
   reflectance: Float64Array;
   ks: Float64Array;
 }
@@ -31,26 +45,45 @@ function curve(fn: (l: number) => number): Float64Array {
   return r;
 }
 
-function make(id: number, key: string, name: string, symbol: string, strength: number, fn: (l: number) => number): PigmentDef {
+function make(id: number, key: string, name: string, symbol: string, strength: number, note: string, fn: (l: number) => number): PigmentDef {
   const reflectance = curve(fn);
   const ks = new Float64Array(BANDS);
   for (let i = 0; i < BANDS; i++) ks[i] = ksFromR(reflectance[i]);
-  return { id, key, name, symbol, strength, reflectance, ks };
+  return { id, key, name, symbol, strength, note, reflectance, ks };
 }
 
 /**
- * Hand-tuned reflectance spectra for an idealised artist palette. Shapes follow
- * real pigments loosely: a warm crimson-scarlet red with a faint violet lobe
- * (so red + blue reaches purple), a cadmium-like yellow, a phthalo-ish blue
- * that still reflects some green (so blue + yellow reaches green), titanium
- * white, and a near-neutral black with high tinting strength.
+ * Idealised reflectance spectra for a classic oil palette. The curves are
+ * hand-tuned approximations of each pigment family's look (not measured data):
+ * what matters for play is that every pigment behaves consistently under the
+ * single-constant Kubelka–Munk mixer — blue + yellow gives green, white lifts
+ * and cools, black and umber darken, earths desaturate.
  */
 export const PIGMENTS: readonly PigmentDef[] = [
-  make(P.Red, 'red', 'Red', '●', 0.4, (l) => 0.03 + 0.92 * sig((l - 600) / 9) + 0.3 * gauss(l, 400, 20)),
-  make(P.Yellow, 'yellow', 'Yellow', '▲', 1.0, (l) => 0.04 + 0.9 * sig((l - 498) / 11)),
-  make(P.Blue, 'blue', 'Blue', '■', 0.36, (l) => 0.03 + 0.7 * gauss(l, 448, 42) + 0.1 * gauss(l, 515, 24) + 0.06 * sig((l - 660) / 12)),
-  make(P.White, 'white', 'White', '○', 2.6, () => 0.93),
-  make(P.Black, 'black', 'Black', '◆', 0.13, () => 0.035),
+  make(P.TitaniumWhite, 'titanium-white', 'Titanium White', 'TW', 2.4, 'Opaque white. Lightens everything it touches.', (l) => 0.9 - 0.06 * gauss(l, 400, 18)),
+  make(P.IvoryBlack, 'ivory-black', 'Ivory Black', 'IB', 0.2, 'Deep, slightly warm black. A little goes a long way.', (l) => 0.006 + 0.004 * sig((l - 600) / 40)),
+  make(P.CadmiumYellow, 'cadmium-yellow', 'Cadmium Yellow', 'CY', 1.0, 'Bright, warm yellow.', (l) => 0.05 + 0.88 * sig((l - 503) / 10)),
+  make(P.Vermilion, 'vermilion', 'Vermilion', 'Vm', 0.6, 'Warm orange-red.', (l) => 0.05 + 0.86 * sig((l - 590) / 8)),
+  make(P.Ultramarine, 'ultramarine', 'Ultramarine Blue', 'UB', 0.32, 'Deep blue leaning violet.', (l) => 0.035 + 0.6 * gauss(l, 452, 30) + 0.07 * gauss(l, 510, 22) + 0.16 * sig((l - 672) / 12)),
+  make(P.YellowOchre, 'yellow-ochre', 'Yellow Ochre', 'YO', 0.8, 'Soft earth yellow. Muted and warm.', (l) => 0.07 + 0.2 * sig((l - 500) / 18) + 0.36 * sig((l - 570) / 18)),
+  make(P.BurntSienna, 'burnt-sienna', 'Burnt Sienna', 'BS', 0.5, 'Reddish earth brown.', (l) => 0.05 + 0.04 * sig((l - 520) / 25) + 0.42 * sig((l - 605) / 18)),
+  make(P.Crimson, 'crimson', 'Crimson', 'Cr', 0.34, 'Cool, deep red leaning towards rose.', (l) => 0.04 + 0.72 * sig((l - 612) / 11) + 0.2 * gauss(l, 410, 24)),
+  make(P.PrussianBlue, 'prussian-blue', 'Prussian Blue', 'PB', 0.2, 'Very strong, dark greenish blue.', (l) => 0.02 + 0.13 * gauss(l, 468, 36) + 0.03 * gauss(l, 530, 28)),
+  make(P.RawUmber, 'raw-umber', 'Raw Umber', 'RU', 0.42, 'Cool, dark earth brown.', (l) => 0.05 + 0.06 * sig((l - 520) / 30) + 0.1 * sig((l - 600) / 30)),
+  make(P.Viridian, 'viridian', 'Viridian', 'Vi', 0.42, 'Cool, transparent blue-green.', (l) => 0.04 + 0.44 * gauss(l, 505, 34)),
+  make(P.CeruleanBlue, 'cerulean-blue', 'Cerulean Blue', 'CB', 0.9, 'Light, opaque sky blue.', (l) => 0.07 + 0.5 * gauss(l, 462, 45) + 0.05 * gauss(l, 530, 30) + 0.05 * sig((l - 650) / 20)),
+  make(P.EmeraldGreen, 'emerald-green', 'Emerald Green', 'EG', 0.7, 'Bright, clean green.', (l) => 0.05 + 0.62 * gauss(l, 522, 36)),
+  make(P.Violet, 'violet', 'Violet', 'Vt', 0.4, 'Muted purple between red and blue.', (l) => 0.045 + 0.42 * gauss(l, 425, 32) + 0.3 * sig((l - 648) / 14)),
 ];
 
 export const PIGMENT_KEYS = PIGMENTS.map((p) => p.key);
+
+/**
+ * Order in which pigments become available across the museum campaign. The
+ * first artwork starts with the four basics; each later stage adds one.
+ */
+export const PIGMENT_UNLOCK_ORDER: readonly number[] = [
+  P.TitaniumWhite, P.IvoryBlack, P.CadmiumYellow, P.Ultramarine,
+  P.Vermilion, P.YellowOchre, P.BurntSienna, P.Crimson, P.PrussianBlue,
+  P.RawUmber, P.Viridian, P.CeruleanBlue, P.EmeraldGreen, P.Violet,
+];

@@ -1,37 +1,48 @@
 import * as THREE from 'three';
 import { SceneManager, type Quality } from './rendering/SceneManager';
-import { GameController, type Mode, type LevelResult } from './core/GameController';
+import { GameController, type Mode } from './core/GameController';
 import { InputManager } from './core/InputManager';
 import { AudioManager } from './services/AudioManager';
-import { SaveManager, type Settings, type ColorEntry } from './services/SaveManager';
+import { SaveManager, type Settings, type Creation } from './services/SaveManager';
 import { CrazyGamesService } from './services/CrazyGamesService';
-import { Progression } from './services/Progression';
-import { themeById, GLASS_ITEMS, SHAPE_ITEMS, SUPPORT_ITEMS, MIXING_ITEMS, DEFAULT_COSMETICS, type CosmeticSlot, type Palette } from './services/Cosmetics';
-import { ColorCollection } from './colors/ColorCollection';
+import type { Palette } from './services/Cosmetics';
+import { compTotal, UNIT } from './core/Liquid';
 import { mixCached } from './colors/PigmentMixer';
 import { rgbToHex } from './colors/ColorMath';
-import { getCampaignLevel, chapterFor, CAMPAIGN_LENGTH } from './levels/Campaign';
-import { endlessLevel, dailyLevel, todayKey } from './levels/ProceduralModes';
-import type { LevelDef } from './levels/LevelTypes';
-import { GameplayUI } from './ui/GameplayUI';
+import { PIGMENTS, PIGMENT_COUNT } from './colors/Pigments';
+import { formatAccuracy } from './colors/ColorAccuracy';
+import type { ArtworkDef } from './art/ArtworkTypes';
+import { ARTWORKS, artworkById, mixingLevel, recipeUnits } from './art/ArtworkDB';
+import { loadArtwork, prefetchArtwork, type ArtworkAssets } from './art/ArtworkAssets';
+import { exportPng } from './art/ArtworkRenderer';
+import {
+  artStatus, averageAccuracy, completedCount, isComplete, nextArtwork, restoredGroups, restoredPercent, unlockedPigments,
+  type ArtProgress,
+} from './art/Progression';
+import { RestoreScreen, type ChipState } from './ui/RestoreScreen';
 import { MainMenu } from './ui/MainMenu';
-import { LevelSelect } from './ui/LevelSelect';
-import { ModesScreen } from './ui/ModesScreen';
-import { CollectionScreen } from './ui/CollectionScreen';
-import { CustomizeScreen } from './ui/CustomizeScreen';
-import { CreativeLab } from './ui/CreativeLab';
+import { MuseumScreen, infoCard } from './ui/MuseumScreen';
+import { StudioScreen } from './ui/StudioScreen';
 import { Toasts } from './ui/Toasts';
 import { Modal } from './ui/Modal';
 import { openSettings } from './ui/Settings';
-import { showVictory } from './ui/VictoryScreen';
-import { WorldStage, GalleryScreen } from './ui/World';
-import { h, svg, ICONS } from './ui/dom';
-import { fractions, compTotal, type Composition } from './core/Liquid';
-import { nameColor, categorize } from './colors/ColorNaming';
-import { ARTWORKS, artworkById, type Artwork } from './world/Illustrations';
-import { worldLevel } from './world/WorldLevels';
+import { h } from './ui/dom';
 
-type Screen = 'menu' | 'levels' | 'game' | 'modes' | 'collection' | 'customize' | 'world';
+type Screen = 'menu' | 'museum' | 'studio' | 'restore';
+
+const ATELIER: { light: Palette; dark: Palette } = {
+  light: { wall: '#F1EBE0', wallLow: '#E4DACA', surface: '#FBF8F2', surface2: '#EEE6D9', ink: '#2B2520', inkSoft: '#6F665B', line: '#DCD1C0', accent: '#46563F', accentInk: '#FBF8F2', shadow: '#5A4A38' },
+  dark: { wall: '#24211E', wallLow: '#1A1816', surface: '#2E2A26', surface2: '#38332E', ink: '#F0EAE0', inkSoft: '#B2A99C', line: '#45403A', accent: '#B9C7AE', accentInk: '#1F241C', shadow: '#000000' },
+};
+
+/** Tutorial steps on the first painting (short, inside the gameplay). */
+const COACH = [
+  { text: 'Choose a colour to restore: tap a swatch below the painting, or tap the painting itself.', anchor: 'palette' as const },
+  { text: 'Pour a pigment: drag a tube onto the mixing jar, or tap the tube and then the jar. Hold to keep pouring.', anchor: 'lab' as const },
+  { text: 'Compare YOUR MIX with the TARGET COLOR. Add another pigment to shift it, or Undo a pour to correct it.', anchor: 'score' as const },
+  { text: 'Close enough! Press Restore to let the canvas absorb the colour.', anchor: 'apply' as const },
+  { text: 'Every colour you restore brings back the original brushwork. Restore them all to finish the painting.', anchor: 'palette' as const },
+];
 
 /** Application shell: owns services, screens and the flow between them. */
 export class App {
@@ -40,95 +51,87 @@ export class App {
   readonly audio = new AudioManager();
   readonly scene: SceneManager;
   readonly ctrl: GameController;
-  readonly progress: Progression;
-  readonly collection: ColorCollection;
   private input: InputManager;
   private ui = document.getElementById('ui')!;
-  private hud: GameplayUI;
   private menu: MainMenu;
-  private levels: LevelSelect;
-  private modes: ModesScreen;
-  private coll: CollectionScreen;
-  private custom: CustomizeScreen;
-  private lab: CreativeLab;
-  private stage: WorldStage;
-  private gallery: GalleryScreen;
+  private museum: MuseumScreen;
+  private studio: StudioScreen;
+  readonly restore: RestoreScreen;
   private toasts: Toasts;
   private screen: Screen = 'menu';
-  private campaignIndex = 1;
-  private levelsSinceAd = 0;
-  private art: Artwork | null = null;
   private darkQuery = matchMedia('(prefers-color-scheme: dark)');
+  private adPlaying = false;
+  private paintingsSinceAd = 0;
+  private lastAdAt = 0;
+
+  // Current workspace
+  art: ArtworkDef | null = null;
+  private assets: ArtworkAssets | null = null;
+  group: number | null = null;
+  private mode: 'restore' | 'studio' = 'restore';
+  private tints: Record<string, string> = {};
+  private creation: Creation | null = null;
+  private coachStep = -1;
+  private loadToken = 0;
+  private saveJarTimer: number | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.save = new SaveManager(this.cg);
-    this.progress = new Progression(this.save);
-    this.collection = new ColorCollection(this.save.data.collection);
     this.scene = new SceneManager(canvas);
     this.ctrl = new GameController(this.scene, this.audio, {
-      onStateChanged: () => {
-        this.hud.refresh();
-        if (this.ctrl.mode === 'lab') this.lab.refresh();
+      onStateChanged: () => this.onMixChanged(),
+      onTargetMatched: () => this.audio.discovery(),
+      onPoured: () => {
+        this.save.data.stats.pours++;
+        if (this.coachStep === 1) this.setCoach(2);
       },
-      onTargetMatched: (i) => this.hud.pulseTarget(i),
-      onLevelComplete: (r) => (this.ctrl.mode === 'world' ? this.worldStepComplete() : this.levelComplete(r)),
-      onPoured: (comp, dest) => this.onPoured(comp, dest),
-      onHint: (text, kind) => this.hud.showTip(text, kind === 'move' ? 3500 : 5000),
-      onInvalid: (reason) => this.hud.showTip(reason, 1600),
-      onSelection: (i) => {
-        if (i !== null && this.ctrl.mode === 'lab') this.lab.setFocus(i);
-      },
-      onBack: () => this.toMenu(),
-      onExtraRequested: () => this.requestExtra(),
-      onFirstPour: () => {
-        this.hud.tutorial = null;
-        if (this.ctrl.level.tip) setTimeout(() => this.hud.hideTip(), 2200);
-      },
+      onInvalid: (reason) => this.toasts.show(reason, undefined, 1600),
+      onSelection: () => undefined,
+      onBack: () => this.go('museum'),
+      onFirstPour: () => undefined,
     });
     this.scene.pour.onDrip = () => this.audio.drip();
     this.input = new InputManager(canvas, this.scene);
     this.input.target = this.ctrl;
 
-    this.hud = new GameplayUI(this.ui, this.ctrl, this.scene, {
-      menu: () => this.toMenu(),
-      restart: () => {
-        this.ctrl.restart();
-        this.afterLevelBuilt();
-      },
-      settings: () => this.openSettings(),
+    this.restore = new RestoreScreen(this.ui, this.scene, this.ctrl, {
+      back: () => this.leaveWorkspace(),
+      info: () => this.showInfo(),
+      select: (g) => this.selectGroup(g),
       undo: () => this.ctrl.undoMove(),
-      hint: () => this.requestHint(),
-      extra: () => this.requestExtra(),
+      reset: () => this.ctrl.clearJar(),
+      apply: () => (this.mode === 'studio' ? this.applyTint() : this.restoreGroup()),
+      togglePreview: (on) => {
+        this.save.data.settings.livePreview = on;
+        this.save.save();
+        this.updatePreview();
+      },
+      revertGroup: () => this.revertTint(),
+      saveCreation: () => this.saveCreation(),
+      exportPng: () => this.exportCreation(),
+      museum: () => this.afterPainting('museum'),
+      next: () => this.afterPainting('next'),
     });
-    this.hud.settings = this.save.data.settings;
-    this.lab = new CreativeLab(this.ui, this.ctrl, {
-      save: (i, name) => this.labSave(i, name),
-      saved: () => this.collection.all.filter((e) => e.saved),
-      palettes: () => this.save.data.palettes,
-      persist: () => this.save.save(),
-      mixAgain: (e) => this.mixAgain(e),
-    });
-    this.stage = new WorldStage(this.ui);
-    this.hud.beforeInsets = (top, bottom) => {
-      if (this.ctrl.mode === 'world' && this.screen === 'game') this.stage.layout(top, bottom);
-    };
     this.menu = new MainMenu(this.ui, {
-      play: () => this.playCampaign(Math.min(CAMPAIGN_LENGTH, this.save.data.campaign.unlocked)),
-      world: () => this.go('world', 'all'),
-      lab: () => this.startLab(),
-      daily: () => this.go('modes', 'daily'),
-      levels: () => this.go('levels'),
-      endless: () => this.go('modes', 'endless'),
-      collection: () => this.go('collection'),
-      gallery: () => this.go('world', 'done'),
-      customize: () => this.go('customize'),
+      play: () => this.continueRestoration(),
+      museum: () => this.go('museum'),
+      studio: () => this.go('studio'),
       settings: () => this.openSettings(),
     });
-    this.levels = new LevelSelect(this.ui, (i) => this.playCampaign(i), () => this.go('menu'));
-    this.modes = new ModesScreen(this.ui, { playDaily: () => this.playDaily(), playEndless: (fresh) => this.playEndless(fresh), back: () => this.go('menu') });
-    this.coll = new CollectionScreen(this.ui, () => this.go('menu'), () => this.save.save(), (e) => this.mixAgain(e));
-    this.custom = new CustomizeScreen(this.ui, () => this.go('menu'), (slot, id) => this.selectCosmetic(slot, id));
-    this.gallery = new GalleryScreen(this.ui, { back: () => this.go('menu'), paint: (id, restart) => this.startWorld(id, restart) });
+    this.museum = new MuseumScreen(this.ui, {
+      back: () => this.go('menu'),
+      restore: (a) => this.openArtwork(a, 'restore'),
+      studio: (a) => this.openArtwork(a, 'studio'),
+    });
+    this.studio = new StudioScreen(this.ui, {
+      back: () => this.go('menu'),
+      open: (a, c) => this.openArtwork(a, 'studio', c),
+      remove: (c) => {
+        this.save.data.creations = this.save.data.creations.filter((x) => x !== c);
+        this.save.save();
+        this.studio.open(this.save.data.restoration, this.save.data.creations);
+      },
+    });
     this.toasts = new Toasts(this.ui);
 
     // Every UI button press unlocks audio (autoplay policy) and clicks softly.
@@ -137,17 +140,23 @@ export class App {
       if ((e.target as HTMLElement).closest('button')) this.audio.uiClick();
     });
     window.addEventListener('pointerdown', () => this.audio.unlock(), { passive: true });
-    window.addEventListener('keydown', () => this.audio.unlock());
+    window.addEventListener('keydown', (e) => this.onKey(e));
     document.addEventListener('visibilitychange', () => {
       this.audio.setMute('hidden', document.hidden);
       this.scene.paused = document.hidden || this.adPlaying;
-      if (document.hidden) this.save.save(true);
+      if (document.hidden) {
+        this.flushJar();
+        this.save.save(true);
+      } else this.restore.renderer.invalidate();
     });
-    const relayout = () => requestAnimationFrame(() => (this.screen === 'game' ? this.hud.applyInsets() : this.screen === 'menu' && this.fitMenuScene()));
+    const relayout = () => requestAnimationFrame(() => this.layout());
     window.addEventListener('resize', relayout);
     window.addEventListener('orientationchange', () => setTimeout(relayout, 250));
-    window.addEventListener('pagehide', () => this.save.save(true));
-    this.darkQuery.addEventListener?.('change', () => this.save.data.settings.appearance === 'auto' && this.applyCosmetics());
+    window.addEventListener('pagehide', () => {
+      this.flushJar();
+      this.save.save(true);
+    });
+    this.darkQuery.addEventListener?.('change', () => this.save.data.settings.appearance === 'auto' && this.applyLook());
     this.cg.onMuteChange = (m) => this.audio.setMute('platform', m);
     this.cg.adHooks = {
       onStart: () => {
@@ -166,435 +175,455 @@ export class App {
 
     const tick = () => {
       requestAnimationFrame(tick);
-      if (this.screen === 'game' && !document.hidden) this.hud.updatePositions();
+      if (this.screen === 'restore' && !document.hidden) this.restore.updateTags();
     };
     tick();
 
     this.applySettings();
-    this.applyCosmetics();
+    this.applyLook();
     this.go('menu');
   }
-
-  private adPlaying = false;
 
   /** Called once the page is ready: initialise the SDK in the background. */
   async initPlatform(): Promise<void> {
     await this.cg.init();
     if (this.cg.active) {
       this.save.reloadFromCloud();
-      this.collection.all.splice(0, this.collection.all.length, ...this.save.data.collection);
-      this.save.data.collection = this.collection.all;
       this.applySettings();
-      this.applyCosmetics();
+      this.applyLook();
       if (this.screen === 'menu') this.refreshMenu();
     }
   }
 
   // ------------------------------------------------------------ navigation
-  private go(screen: Screen, arg?: string): void {
-    if (screen !== 'game') {
+  private go(screen: Screen): void {
+    this.scene.setPropsVisible(true);
+    if (this.screen === 'restore' && screen !== 'restore') {
+      this.flushJar();
       this.cg.gameplayStop();
-      if (this.screen === 'game') this.ctrl.stop();
+      this.ctrl.stop();
+      this.restore.clearTags();
+      this.restore.coachText(null);
     }
     this.screen = screen;
     this.menu.show(screen === 'menu');
-    this.hud.show(screen === 'game');
-    this.lab.show(screen === 'game' && this.ctrl.mode === 'lab');
-    this.stage.show(screen === 'game' && this.ctrl.mode === 'world');
-    this.levels.close();
-    this.modes.close();
-    this.coll.close();
-    this.custom.close();
-    this.gallery.close();
+    this.restore.show(screen === 'restore');
+    if (screen === 'museum') this.museum.open(this.save.data.restoration, this.art?.id);
+    else this.museum.close();
+    if (screen === 'studio') this.studio.open(this.save.data.restoration, this.save.data.creations);
+    else this.studio.close();
     if (screen === 'menu') {
       this.refreshMenu();
       this.showMenuScene();
-    } else if (screen === 'levels') this.levels.open(this.save.data.campaign.unlocked, this.save.data.campaign.levels);
-    else if (screen === 'modes') arg === 'daily' ? this.modes.openDaily(this.save.data) : this.modes.openEndless(this.save.data);
-    else if (screen === 'collection') this.coll.open(this.collection.all);
-    else if (screen === 'customize') {
-      this.custom.dark = document.body.classList.contains('dark');
-      this.custom.open(this.progress.stars, { ...this.save.data.cosmetics.selected });
-    } else if (screen === 'world') this.gallery.open(this.save.data.world, arg === 'done' ? 'done' : 'all');
+    }
     document.body.dataset.screen = screen;
-  }
-
-  private toMenu(): void {
     this.save.save();
-    this.go('menu');
   }
 
   private refreshMenu(): void {
-    const d = this.save.data;
+    const all = this.save.data.restoration;
+    const next = nextArtwork(ARTWORKS, all, this.save.data.lastArt);
+    const done = completedCount(ARTWORKS, all);
     this.menu.update({
-      level: Math.min(CAMPAIGN_LENGTH, d.campaign.unlocked),
-      campaignDone: d.campaign.unlocked > CAMPAIGN_LENGTH,
-      stars: this.progress.stars,
-      colors: this.collection.all.length,
-      dailyDone: !!d.daily.results[todayKey()],
-      dailyStreak: d.daily.streak,
-      worldDone: ARTWORKS.filter((a) => d.world.completed[a.id]).length,
-      worldTotal: ARTWORKS.length,
+      next,
+      nextStatus: next ? artStatus(next, ARTWORKS, all) : 'available',
+      nextPercent: next ? restoredPercent(next, all[next.id]) : 0,
+      restored: done,
+      total: ARTWORKS.length,
+      studioOpen: done > 0,
     });
+    if (next) prefetchArtwork(next);
   }
 
-  /** A small still-life shelf behind the title: a few tubes mid-recipe, softly swirling. */
+  /** A still life of pigment jars on the shelf beside the menu. */
   private showMenuScene(): void {
-    const demo = getCampaignLevel(Math.min(CAMPAIGN_LENGTH, Math.max(6, Math.min(40, this.save.data.campaign.unlocked))));
-    this.ctrl.start(demo, 'campaign');
-    const steps = Math.min(demo.solution.length, Math.ceil(demo.solution.length * 0.6));
-    for (let k = 0; k < steps; k++) this.ctrl.state.pour(demo.solution[k].from, demo.solution[k].to);
+    const pigs = [0, 2, 3, 4, 1];
+    const lvl = mixingLevel(null, null, pigs);
+    this.ctrl.start(lvl, 'menu');
+    const jar = this.ctrl.state.tubes.length - 1;
+    for (const p of [4, 4, 2, 0, 0]) this.ctrl.state.pour(pigs.indexOf(p), jar);
     this.ctrl.syncVisuals();
     this.ctrl.active = false;
     this.fitMenuScene();
   }
 
-  /** Put the decorative shelf in the space the menu column leaves free. */
   private fitMenuScene(): void {
     const r = this.menu.col.getBoundingClientRect();
     const W = window.innerWidth, H = window.innerHeight;
-    if (W / H > 1.15) this.scene.setInsets({ top: H * 0.2, bottom: H * 0.16, left: r.right + W * 0.05, right: W * 0.06 });
-    else this.scene.setInsets({ top: Math.min(H * 0.84, r.bottom + 8), bottom: 8, left: 24, right: 24 });
-  }
-
-  // ------------------------------------------------------------ starting levels
-  private startLevel(level: LevelDef, mode: Mode, title: string, chapter: string): void {
-    this.go('game');
-    this.ctrl.start(level, mode);
-    this.lab.show(mode === 'lab');
-    this.stage.show(mode === 'world');
-    this.hud.bottomExtra = mode === 'lab' ? this.lab.root : null;
-    this.hud.sideExtra = mode === 'world' ? this.stage.root : null;
-    document.body.dataset.mode = mode;
-    this.hud.setup(title, chapter, mode !== 'lab' && mode !== 'world');
-    // Level 1 is the tutorial: a gesture guide shows the first pour.
-    const tutorial = mode === 'campaign' && level.index <= 2 && level.solution.length > 0;
-    this.hud.tutorial = tutorial ? { from: level.solution[0].from, to: level.solution[0].to } : null;
-    this.afterLevelBuilt();
-    if (level.tip) this.hud.showTip(level.tip, tutorial ? 9000 : 6500);
-    else this.hud.hideTip();
-    this.cg.gameplayStart();
-  }
-
-  private afterLevelBuilt(): void {
-    this.updateAssistButtons();
-    requestAnimationFrame(() => this.hud.applyInsets());
-  }
-
-  playCampaign(i: number): void {
-    this.campaignIndex = Math.max(1, Math.min(CAMPAIGN_LENGTH, i));
-    const lvl = getCampaignLevel(this.campaignIndex);
-    const ch = chapterFor(this.campaignIndex);
-    this.startLevel(lvl, 'campaign', `Level ${this.campaignIndex}`, `${ch.id} · ${ch.name}`);
-  }
-
-  private playDaily(): void {
-    const key = todayKey();
-    this.startLevel(dailyLevel(key), 'daily', 'Daily Challenge', key);
-  }
-
-  private playEndless(fresh: boolean): void {
-    if (fresh) this.progress.newEndlessRun();
-    const e = this.save.data.endless;
-    const lvl = endlessLevel(e.runSeed, e.step, this.save.data.campaign.unlocked);
-    this.startLevel(lvl, 'endless', `Endless · ${e.step + 1}`, `Run ${e.streak} · best ${e.bestStreak}`);
-  }
-
-  private startLab(): void {
-    this.startLevel(GameController.labLevel(), 'lab', 'Creative Lab', 'No goals · no limits');
-    this.lab.setFocus(5);
-  }
-
-  /** Re-create a saved recipe in an empty lab beaker (exact proportions). */
-  private mixAgain(e: ColorEntry): void {
-    if (this.screen !== 'game' || this.ctrl.mode !== 'lab') this.startLab();
-    const tubes = this.ctrl.state.tubes;
-    let target = tubes.findIndex((t, i) => !this.ctrl.isDispenser(i) && compTotal(t.comp) === 0);
-    if (target < 0) target = this.lab.focused;
-    // Smallest whole-unit batch that reproduces the ratio, scaled up to fill the beaker.
-    let n = 12;
-    for (let k = 1; k <= 12; k++) {
-      if (e.recipe.every((f) => Math.abs(f * k - Math.round(f * k)) < 0.02)) {
-        n = k * Math.floor(12 / k);
-        break;
-      }
+    if (W / H > 1.15) {
+      const e = this.menu.easel.getBoundingClientRect();
+      const top = e.height > 0 ? Math.min(H * 0.8, e.bottom + 10) : H * 0.62;
+      this.scene.setInsets({ top, bottom: H * 0.03, left: Math.max(r.right + W * 0.04, e.left), right: Math.max(W * 0.04, W - e.right) });
     }
-    if (this.ctrl.fillFromRecipe(target, e.recipe, n)) {
-      this.lab.setFocus(target);
-      this.toasts.show(`Mixed ${e.customName ?? e.name}`, e.hex);
-    }
-  }
-
-  // ------------------------------------------------------------ Color the World
-  private startWorld(id: string, restart: boolean): void {
-    const art = artworkById(id);
-    if (!art) return;
-    const w = this.save.data.world;
-    if (restart || (w.progress[id] ?? 0) >= art.colors.length) w.progress[id] = 0;
-    this.art = art;
-    const k = w.progress[id] ?? 0;
-    this.stage.setArtwork(art, k);
-    this.startLevel(worldLevel(art, k), 'world', art.name, `Colour ${k + 1} of ${art.colors.length}`);
-    this.save.save();
-  }
-
-  /** One colour of the illustration matched: paint its regions, then continue. */
-  private async worldStepComplete(): Promise<void> {
-    const art = this.art;
-    if (!art) return;
-    const w = this.save.data.world;
-    const k = w.progress[art.id] ?? 0;
-    w.progress[art.id] = k + 1;
-    this.save.data.stats.levelsCompleted++;
-    this.cg.gameplayStop();
-    const target = this.ctrl.state.tubes.findIndex((t) => t.role === 'target');
-    if (target >= 0) {
-      const entry = this.collection.discover(this.ctrl.state.tubes[target].comp, 'world');
-      if (entry) setTimeout(() => this.toasts.show(`New colour: ${entry.name}`, entry.hex), 900);
-    }
-    this.audio.paint();
-    await this.stage.fill(k, this.save.data.settings.reducedMotion);
-    if (this.art !== art || this.screen !== 'game') return;
-    const done = k + 1 >= art.colors.length;
-    if (!done) {
-      this.stage.setProgress(k + 1);
-      this.save.save();
-      setTimeout(() => {
-        if (this.art === art && this.screen === 'game') this.startLevel(worldLevel(art, k + 1), 'world', art.name, `Colour ${k + 2} of ${art.colors.length}`);
-      }, this.save.data.settings.reducedMotion ? 200 : 450);
+    else {
+      // Portrait: the jars only appear when there is real room under the menu.
+      const room = H - r.bottom;
+      this.scene.setPropsVisible(room > 130);
+      if (room > 130) this.scene.setInsets({ top: r.bottom + 12, bottom: 8, left: 24, right: 24 });
       return;
     }
-    w.completed[art.id] = w.completed[art.id] ?? new Date().toISOString();
-    w.progress[art.id] = 0;
-    this.save.save();
-    this.stage.setProgress(art.colors.length);
-    this.audio.levelComplete(3);
-    this.cg.happytime();
-    const idx = ARTWORKS.indexOf(art);
-    const next = ARTWORKS[idx + 1];
-    const m = new Modal(this.ui, '', 'victory', false);
-    m.root.classList.add('sheet');
-    m.card.append(
-      h('div', { class: 'vhead' }, h('div', {}, h('h3', {}, art.name), h('small', {}, 'Illustration complete · added to your gallery'))),
-      h('div', { class: 'modal-actions' },
-        h('button', { class: 'icon-btn', 'aria-label': 'Menu', title: 'Menu', onClick: () => { m.close(); this.toMenu(); } }, svg(ICONS.home)),
-        h('button', { class: 'btn', onClick: () => { m.close(); this.go('world', 'done'); } }, svg(ICONS.palette), 'Gallery'),
-        next ? h('button', { class: 'btn primary grow', onClick: () => { m.close(); this.startWorld(next.id, false); } }, 'Next illustration', svg(ICONS.next)) : null,
-      ),
-    );
-    m.onClose = () => setTimeout(() => m.destroy(), 300);
-    setTimeout(() => m.open(), 500);
+    this.scene.setPropsVisible(true);
   }
 
-  // ------------------------------------------------------------ gameplay events
-  private onPoured(comp: Composition, dest: number): void {
-    this.save.data.stats.pours++;
-    if (this.ctrl.mode === 'lab') this.lab.setFocus(dest);
-    if (this.ctrl.mode === 'world') return; // world colours are collected when matched
-    const entry = this.collection.discover(comp, this.ctrl.mode);
-    if (entry) {
-      // Announce after the pour lands so it doesn't distract mid-stream.
-      setTimeout(() => {
-        this.toasts.show(`New colour: ${entry.name}`, entry.hex);
-        this.audio.discovery();
-      }, 600);
-      this.save.save();
-    }
+  private layout(): void {
+    if (this.screen === 'restore') this.restore.layout();
+    else if (this.screen === 'menu') this.fitMenuScene();
   }
 
-  private levelComplete(r: LevelResult): void {
-    const mode = this.ctrl.mode;
-    const starsBefore = this.progress.stars;
-    let best = r.stars;
-    let hasNext = true;
-    let nextLabel = 'Next level';
-    let hintEarned = false;
-    if (mode === 'campaign') {
-      const rec = this.progress.recordCampaign(this.campaignIndex, r.stars, r.accuracy);
-      hintEarned = rec.first;
-      best = this.save.data.campaign.levels[this.campaignIndex].stars;
-      hasNext = this.campaignIndex < CAMPAIGN_LENGTH;
-      if (this.campaignIndex === 1) this.save.data.stats.tutorialSeen = true;
-    } else if (mode === 'daily') {
-      this.progress.recordDaily(r.stars, r.accuracy, r.moves);
-      best = this.save.data.daily.results[todayKey()].stars;
-      hasNext = false;
-    } else if (mode === 'endless') {
-      this.progress.recordEndless();
-      nextLabel = 'Next puzzle';
+  private continueRestoration(): void {
+    const next = nextArtwork(ARTWORKS, this.save.data.restoration, this.save.data.lastArt);
+    if (next) this.openArtwork(next, 'restore');
+    else this.go('museum');
+  }
+
+  // ------------------------------------------------------------ workspace
+  private progressFor(a: ArtworkDef): ArtProgress {
+    const all = this.save.data.restoration;
+    let p = all[a.id];
+    if (!p) {
+      p = { groups: {}, jars: {}, current: this.easiestGroup(a, {}), started: new Date().toISOString() };
+      all[a.id] = p;
     }
-    const unlocks = this.progress.newlyUnlocked(starsBefore, this.progress.stars);
-    this.cg.gameplayStop();
-    if (r.stars === 3) this.cg.happytime();
-    this.levelsSinceAd++;
-    // A few soft flakes in the target colours rise from the flasks.
-    const colors = this.ctrl.level.targets.map((t) => new THREE.Color(t.hex));
-    const center = new THREE.Vector3();
-    this.ctrl.state.tubes.forEach((t, i) => t.role === 'target' && center.add(this.scene.worldTop(i)));
-    center.divideScalar(Math.max(1, this.ctrl.level.targets.length));
-    if (!this.save.data.settings.reducedMotion) this.scene.particles.burst(center, colors, 46);
-    this.audio.levelComplete(r.stars);
-    const info = {
-      title: this.ctrl.level.title,
-      stars: r.stars,
-      accuracy: r.accuracy,
-      moves: r.moves,
-      bestStars: best,
-      targets: this.ctrl.targets().map((s) => ({ hex: this.ctrl.level.targets[s.index].hex, mixHex: rgbToHex(mixCached(this.ctrl.state.tubes[s.tube].comp).rgb) })),
-      nextLabel,
-      hasNext,
-      newUnlock: unlocks.length ? unlocks.slice(0, 2).join(', ') + (unlocks.length > 2 ? '…' : '') : undefined,
-      hintEarned,
+    return p;
+  }
+
+  /** The tutorial and new paintings start on the simplest recipe. */
+  private easiestGroup(a: ArtworkDef, done: Record<string, number>): number {
+    let best = 0, bestK = Infinity;
+    a.groups.forEach((g, i) => {
+      if (done[i] !== undefined) return;
+      const parts = Object.keys(g.recipe).length;
+      const k = parts * 10 - g.area * 20;
+      if (k < bestK) {
+        bestK = k;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  async openArtwork(a: ArtworkDef, mode: 'restore' | 'studio', creation: Creation | null = null): Promise<void> {
+    const token = ++this.loadToken;
+    this.mode = mode;
+    this.art = a;
+    this.creation = creation;
+    this.tints = creation ? { ...creation.tints } : {};
+    if (mode === 'restore') this.save.data.lastArt = a.id;
+    this.toasts.show(`Opening ${a.title}…`, undefined, 1400);
+    let assets: ArtworkAssets;
+    try {
+      assets = await loadArtwork(a);
+    } catch {
+      if (token === this.loadToken) this.toasts.show('This painting could not be loaded. Check your connection and try again.', undefined, 3600);
+      return;
+    }
+    if (token !== this.loadToken) return;
+    this.assets = assets;
+    this.go('restore');
+    this.restore.previewOn = this.save.data.settings.livePreview;
+    this.restore.setArtwork(a, mode);
+    const p = mode === 'restore' ? this.progressFor(a) : null;
+    this.restore.renderer.setArtwork(a, assets, (g) => (mode === 'studio' ? true : p!.groups[g] !== undefined));
+    if (mode === 'studio') for (const [g, hex] of Object.entries(this.tints)) this.restore.renderer.setTint(+g, hexToRgb3(hex));
+    const start = mode === 'restore' ? (p!.groups[p!.current] === undefined || isComplete(a, p!) ? p!.current : this.easiestGroup(a, p!.groups)) : 0;
+    this.group = null;
+    this.selectGroup(Math.min(a.groups.length - 1, start), true);
+    this.cg.gameplayStart();
+    requestAnimationFrame(() => this.restore.layout());
+    // The first painting teaches by doing.
+    if (mode === 'restore' && a.order === 0 && !this.save.data.stats.tutorialSeen && restoredGroups(a, p!) === 0) this.setCoach(Object.keys(p!.jars).length ? 1 : 0);
+    else this.setCoach(-1);
+    if (mode === 'restore' && a.newPigment !== undefined && restoredGroups(a, p!) === 0) {
+      const pg = PIGMENTS[a.newPigment];
+      setTimeout(() => this.toasts.show(`New pigment: ${pg.name}. ${pg.note}`, rgbToHex(mixCached(recipeUnitsOf(a.newPigment!)).rgb), 4200), 900);
+    }
+    const next = ARTWORKS[a.order + 1];
+    if (next) setTimeout(() => prefetchArtwork(next), 4000);
+  }
+
+  private pigmentsForMode(): number[] {
+    if (!this.art) return [];
+    if (this.mode === 'restore') return this.art.pigments;
+    return unlockedPigments(ARTWORKS, this.save.data.restoration);
+  }
+
+  /** Switch the colour being worked on; each colour keeps its own unfinished mix. */
+  selectGroup(g: number, force = false): void {
+    if (!this.art || this.restore.inFinale) return;
+    if (g === this.group && !force) return;
+    this.flushJar();
+    this.group = g;
+    const p = this.mode === 'restore' ? this.progressFor(this.art) : null;
+    if (p) p.current = g;
+    const jar = p?.jars[g];
+    this.restore.setSelected(g);
+    this.ctrl.start(mixingLevel(this.mode === 'restore' ? this.art : null, this.mode === 'restore' ? g : null, this.pigmentsForMode(), jar), this.mode as Mode);
+    if (this.coachStep === 0) this.setCoach(1);
+    this.refreshWorkspace();
+    requestAnimationFrame(() => this.restore.layout());
+    this.audio.select();
+  }
+
+  private chipData(): { states: ChipState[]; scores: (number | undefined)[]; colors?: string[] } {
+    const a = this.art!;
+    if (this.mode === 'studio') {
+      return { states: a.groups.map((_g, i) => (this.tints[i] ? 'done' : 'todo')), scores: [], colors: a.groups.map((g, i) => this.tints[i] ?? g.original) };
+    }
+    const p = this.progressFor(a);
+    return {
+      states: a.groups.map((_g, i) => (p.groups[i] !== undefined ? 'done' : p.jars[i] ? 'working' : 'todo')),
+      scores: a.groups.map((_g, i) => p.groups[i]),
     };
-    setTimeout(() => {
-      showVictory(this.ui, info, {
-        next: () => this.next(),
-        replay: () => {
-          this.ctrl.restart();
-          this.afterLevelBuilt();
-          this.cg.gameplayStart();
-        },
-        menu: () => this.toMenu(),
-      }, (i) => this.audio.star(i));
-    }, this.save.data.settings.reducedMotion ? 150 : 700);
   }
 
-  /** Continue to the next puzzle; a midgame ad may play at this natural break (never mid-pour). */
-  private async next(): Promise<void> {
-    if (this.cg.active && this.levelsSinceAd >= 3 && (this.ctrl.mode !== 'campaign' || this.campaignIndex > 6)) {
-      this.levelsSinceAd = 0;
+  private refreshWorkspace(): void {
+    if (!this.art) return;
+    const c = this.chipData();
+    this.restore.setChips(c.states, c.scores, c.colors);
+    if (this.mode === 'restore') {
+      const p = this.progressFor(this.art);
+      this.restore.setPercent(restoredPercent(this.art, p), restoredGroups(this.art, p), this.art.groups.length);
+    } else this.restore.setPercent(100, this.art.groups.length, this.art.groups.length);
+    this.onMixChanged();
+  }
+
+  private onMixChanged(): void {
+    if (this.screen !== 'restore' || !this.art || this.group === null || this.ctrl.mode === 'menu') return;
+    const m = RestoreScreen.jarMatch(this.ctrl, this.mode === 'restore' ? this.art : null, this.mode === 'restore' ? this.group : null);
+    const busy = this.ctrl.busy;
+    const canApply = !busy && m.mix !== null && (this.mode === 'studio' || m.accuracy >= this.art.pass - 1e-9);
+    this.restore.setMatch(m, this.art.pass, canApply, this.ctrl.canUndo());
+    this.updatePreview();
+    // Remember the unfinished mix (saved lazily).
+    if (this.mode === 'restore') {
+      const p = this.progressFor(this.art);
+      const jar = this.ctrl.state.tubes[this.ctrl.state.tubes.length - 1].comp;
+      const units = jar.map((v) => Math.round(v / UNIT));
+      const had = !!p.jars[this.group];
+      if (units.some((u) => u > 0)) p.jars[this.group] = units;
+      else delete p.jars[this.group];
+      if (had !== !!p.jars[this.group]) {
+        const c = this.chipData();
+        this.restore.setChips(c.states, c.scores);
+      }
+      if (this.saveJarTimer === null) this.saveJarTimer = window.setTimeout(() => this.flushJar(), 1500);
+      if (this.coachStep === 2 && canApply) this.setCoach(3);
+    }
+  }
+
+  private flushJar(): void {
+    if (this.saveJarTimer !== null) clearTimeout(this.saveJarTimer);
+    this.saveJarTimer = null;
+    this.save.save();
+  }
+
+  private updatePreview(): void {
+    if (!this.art || this.group === null) return;
+    const on = this.mode === 'restore' && this.save.data.settings.livePreview && !this.restore.inFinale;
+    const jar = this.ctrl.state.tubes[this.ctrl.state.tubes.length - 1].comp;
+    const has = compTotal(jar) > 0;
+    this.restore.renderer.setPreview(on && has ? this.group : null, on && has ? mixCached(jar).rgb : null);
+  }
+
+  /** Restore: the matched mix is absorbed by the canvas and the original colours return. */
+  private async restoreGroup(): Promise<void> {
+    if (!this.art || this.group === null || this.ctrl.busy) return;
+    const a = this.art;
+    const g = this.group;
+    const m = RestoreScreen.jarMatch(this.ctrl, a, g);
+    if (!m.mix || m.accuracy < a.pass - 1e-9) return;
+    const p = this.progressFor(a);
+    const first = p.groups[g] === undefined;
+    const improved = !first && m.accuracy > (p.groups[g] ?? 0) + 1e-9;
+    p.groups[g] = Math.max(p.groups[g] ?? 0, m.accuracy);
+    delete p.jars[g];
+    if (first) this.save.data.stats.colorsRestored++;
+    const complete = isComplete(a, p);
+    if (complete && !p.completed) p.completed = new Date().toISOString();
+    this.save.save();
+    // Jar confirmation: a soft sparkle, then the jar empties into the canvas.
+    const jarIdx = this.ctrl.state.tubes.length - 1;
+    this.scene.particles.sparkle(this.scene.worldTop(jarIdx), new THREE.Color(m.mix[0], m.mix[1], m.mix[2]), 26);
+    this.scene.tubes[jarIdx]?.splash(0.5);
+    this.audio.paint();
+    if (this.coachStep === 3) this.setCoach(4);
+    if (!first) this.toasts.show(improved ? `Improved to ${formatAccuracy(p.groups[g])}` : `Best stays ${formatAccuracy(p.groups[g])}`, a.groups[g].target, 1800);
+    const anim = this.restore.renderer.restore(g);
+    if (complete && first) {
+      this.ctrl.active = false;
+      this.restore.setMatch(m, a.pass, false, false);
+      await anim;
+      this.finishPainting();
+      return;
+    }
+    // Next colour: the next unrestored group (players may still pick any other).
+    const next = this.nextOpenGroup(g);
+    this.selectGroup(next ?? g, true);
+  }
+
+  private nextOpenGroup(from: number): number | null {
+    if (!this.art) return null;
+    const p = this.progressFor(this.art);
+    const n = this.art.groups.length;
+    for (let k = 1; k <= n; k++) {
+      const i = (from + k) % n;
+      if (p.groups[i] === undefined) return i;
+    }
+    return null;
+  }
+
+  private async finishPainting(): Promise<void> {
+    const a = this.art!;
+    const p = this.progressFor(a);
+    this.setCoach(-1);
+    this.save.data.stats.tutorialSeen = true;
+    this.save.save(true);
+    this.cg.gameplayStop();
+    this.cg.happytime();
+    this.audio.levelComplete(3);
+    this.paintingsSinceAd++;
+    const next = nextArtwork(ARTWORKS, this.save.data.restoration, '');
+    await this.restore.playFinale(a, averageAccuracy(a, p), !!next);
+  }
+
+  /** After a finished painting: a natural break where a midgame ad may play. */
+  private async afterPainting(where: 'museum' | 'next'): Promise<void> {
+    const now = Date.now();
+    if (this.cg.active && this.paintingsSinceAd >= 1 && now - this.lastAdAt > 180000) {
+      this.paintingsSinceAd = 0;
+      this.lastAdAt = now;
       await this.cg.midgame();
     }
-    if (this.ctrl.mode === 'campaign') this.playCampaign(this.campaignIndex + 1);
-    else if (this.ctrl.mode === 'endless') this.playEndless(false);
-    else this.go('menu');
+    if (where === 'museum') this.go('museum');
+    else this.continueRestoration();
   }
 
-  // ------------------------------------------------------------ assists
-  private updateAssistButtons(): void {
-    this.hud.setHints(this.save.data.hints, this.cg.adsAvailable);
-    const canExtra = this.ctrl.extraTubes < 1 && this.ctrl.mode !== 'lab' && this.ctrl.mode !== 'world';
-    this.hud.setExtra(canExtra, canExtra ? (this.save.data.hints > 0 ? '1' : this.cg.adsAvailable ? 'AD' : '1') : '✓', this.save.data.hints <= 0 && this.cg.adsAvailable);
+  private leaveWorkspace(): void {
+    this.go(this.mode === 'studio' ? 'studio' : 'museum');
   }
 
-  private async requestHint(): Promise<void> {
-    if (this.ctrl.busy || this.ctrl.complete) return;
-    if (this.save.data.hints <= 0) {
-      this.offerReward('Out of hints', 'Finish new levels to earn hints, or watch a short ad for 3 hints now.', () => {
-        this.progress.addHints(3);
-        this.save.save();
-        this.updateAssistButtons();
-      });
-      return;
-    }
-    if (this.ctrl.hint()) {
-      // Only charge when a concrete pour was suggested.
-      if (this.ctrl.hintMove) this.progress.useHint();
-      this.updateAssistButtons();
-    }
-  }
-
-  private requestExtra(): void {
-    if (this.ctrl.extraTubes >= 1 || this.ctrl.mode === 'lab' || this.ctrl.mode === 'world' || this.ctrl.complete) return;
-    if (this.save.data.hints > 0) {
-      if (this.ctrl.addExtraTube()) {
-        this.progress.useHint();
-        this.hud.showTip('Extra mixing tube added (1 hint).', 2500);
-        this.updateAssistButtons();
-        requestAnimationFrame(() => this.hud.applyInsets());
-      }
-      return;
-    }
-    this.offerReward('Extra mixing tube', 'Use a hint (earned by finishing levels) or watch a short ad.', () => {
-      this.ctrl.addExtraTube();
-      this.updateAssistButtons();
-      requestAnimationFrame(() => this.hud.applyInsets());
-    });
-  }
-
-  /** Rewarded-ad offer with a non-ad alternative message. Never shown mid-pour. */
-  private offerReward(title: string, text: string, grant: () => void): void {
-    const m = new Modal(this.ui, title);
-    const can = this.cg.adsAvailable;
-    m.card.append(
-      h('p', { class: 'modal-text' }, can ? text : 'Finish new levels to earn hints. Each first clear gives +1.'),
-      h('div', { class: 'modal-actions' },
-        h('button', { class: 'btn', onClick: () => m.close() }, 'Not now'),
-        can ? h('button', { class: 'btn primary', onClick: async () => {
-          m.close();
-          this.cg.gameplayStop();
-          const ok = await this.cg.rewarded();
-          if (this.screen === 'game') this.cg.gameplayStart();
-          if (ok) {
-            grant();
-            this.toasts.show('Reward received');
-          } else this.toasts.show('No ad available right now.');
-        } }, svg(ICONS.ad), 'Watch ad') : null,
-      ),
-    );
+  private showInfo(): void {
+    if (!this.art) return;
+    const m = new Modal(this.ui, this.art.title, 'art-detail');
+    m.card.append(h('div', { class: 'detail-sub' }, `${this.art.artist} · ${this.art.year}`), h('div', { class: 'scrollable' }, infoCard(this.art)));
     m.onClose = () => setTimeout(() => m.destroy(), 300);
     m.open();
   }
 
-  // ------------------------------------------------------------ lab
-  private labSave(i: number, name: string): void {
-    const comp = this.ctrl.state.tubes[i].comp;
-    if (compTotal(comp) <= 0) return;
-    const mix = mixCached(comp);
-    const f = fractions(comp);
-    const now = new Date();
-    this.collection.all.push({
-      id: `lab-${now.getTime().toString(36)}`,
-      hex: rgbToHex(mix.rgb),
-      name: nameColor(mix.lab),
-      customName: name || undefined,
-      category: categorize(mix.lab, f.filter((x) => x > 0.001).length, false),
-      recipe: f.map((x) => Math.round(x * 1000) / 1000),
-      date: now.toISOString(),
-      lab: [mix.lab[0], mix.lab[1], mix.lab[2]],
-      favorite: true,
-      saved: true,
-      source: 'lab',
-    });
-    this.save.save();
-    this.toasts.show(`Saved ${name || nameColor(mix.lab)}`, rgbToHex(mix.rgb));
-    this.audio.discovery();
+  private setCoach(step: number): void {
+    this.coachStep = step;
+    const c = COACH[step];
+    this.restore.coachText(c ? c.text : null, c ? c.anchor : null);
+    if (step === 4) setTimeout(() => this.coachStep === 4 && this.setCoach(-1), 6000);
   }
 
-  // ------------------------------------------------------------ settings & cosmetics
+  // ------------------------------------------------------------ Creative Studio
+  private applyTint(): void {
+    if (!this.art || this.group === null) return;
+    const jar = this.ctrl.state.tubes[this.ctrl.state.tubes.length - 1].comp;
+    if (compTotal(jar) <= 0) return;
+    const rgb = mixCached(jar).rgb;
+    this.tints[this.group] = rgbToHex(rgb);
+    this.restore.renderer.setTint(this.group, rgb);
+    this.restore.renderer.setSelected(null);
+    setTimeout(() => this.group !== null && this.restore.renderer.setSelected(this.group), 900);
+    this.audio.paint();
+    this.refreshWorkspace();
+  }
+
+  private revertTint(): void {
+    if (!this.art || this.group === null || !this.tints[this.group]) return;
+    delete this.tints[this.group];
+    this.restore.renderer.setTint(this.group, null);
+    this.refreshWorkspace();
+  }
+
+  private saveCreation(): void {
+    if (!this.art) return;
+    if (!Object.keys(this.tints).length) {
+      this.toasts.show('Apply at least one colour first.');
+      return;
+    }
+    const m = new Modal(this.ui, 'Save version');
+    const input = h('input', { class: 'text-input', type: 'text', maxlength: '40', value: this.creation?.name ?? `${this.art.title} — my version`, 'aria-label': 'Version name' }) as HTMLInputElement;
+    const ok = () => {
+      const name = input.value.trim() || 'Untitled';
+      if (this.creation) {
+        this.creation.name = name;
+        this.creation.tints = { ...this.tints };
+        this.creation.date = new Date().toISOString();
+      } else {
+        this.creation = { id: `c-${Date.now().toString(36)}`, art: this.art!.id, name, tints: { ...this.tints }, date: new Date().toISOString() };
+        this.save.data.creations.push(this.creation);
+      }
+      this.save.save();
+      m.close();
+      this.toasts.show(`Saved “${name}”`);
+    };
+    input.addEventListener('keydown', (e) => e.key === 'Enter' && ok());
+    m.card.append(input, h('div', { class: 'modal-actions' }, h('button', { class: 'btn', onClick: () => m.close() }, 'Cancel'), h('button', { class: 'btn primary', onClick: ok }, 'Save')));
+    m.onClose = () => setTimeout(() => m.destroy(), 300);
+    m.open();
+    requestAnimationFrame(() => input.select());
+  }
+
+  private async exportCreation(): Promise<void> {
+    if (!this.art || !this.assets) return;
+    try {
+      const blob = await exportPng(this.art, this.assets, this.tints);
+      const url = URL.createObjectURL(blob);
+      const link = h('a', { href: url, download: `${this.art.id}-${this.creation?.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'my-version'}.png` }) as HTMLAnchorElement;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      this.toasts.show('PNG exported');
+    } catch {
+      this.toasts.show('Export is not available in this browser.');
+    }
+  }
+
+  // ------------------------------------------------------------ keyboard
+  private onKey(e: KeyboardEvent): void {
+    this.audio.unlock();
+    if (this.screen !== 'restore' || !this.art || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+    if (document.querySelector('.modal.open')) return;
+    const n = this.art.groups.length;
+    if (e.key === ']' || e.key === '.') this.selectGroup(((this.group ?? -1) + 1) % n);
+    else if (e.key === '[' || e.key === ',') this.selectGroup(((this.group ?? 0) - 1 + n) % n);
+    else if ((e.key === 'Enter' && !(e.target as HTMLElement)?.closest('button')) || e.key === 'Enter' && e.shiftKey) this.mode === 'studio' ? this.applyTint() : this.restoreGroup();
+  }
+
+  // ------------------------------------------------------------ settings & look
   private openSettings(): void {
-    const wasGame = this.screen === 'game';
-    if (wasGame) this.cg.gameplayStop();
     openSettings(this.ui, {
       get: () => this.save.data.settings,
       change: (patch) => {
         Object.assign(this.save.data.settings, patch);
         this.applySettings();
-        if ('appearance' in patch) this.applyCosmetics();
+        if ('appearance' in patch) this.applyLook();
         this.save.save();
-        if (this.screen === 'game') this.hud.refresh();
       },
       resetProgress: () => {
         this.save.reset();
-        this.collection.all.length = 0;
-        this.save.data.collection = this.collection.all;
         this.applySettings();
-        this.applyCosmetics();
+        this.applyLook();
         this.go('menu');
         this.toasts.show('Progress reset');
       },
-    }, () => {
-      if (wasGame && this.screen === 'game') this.cg.gameplayStart();
     });
   }
 
   private applySettings(): void {
     const s: Settings = this.save.data.settings;
-    this.hud.settings = s;
     this.audio.setVolumes(s.sfx, s.music);
     document.body.classList.toggle('hc', s.highContrast);
     document.body.classList.toggle('rm', s.reducedMotion);
     this.scene.setReducedMotion(s.reducedMotion);
+    this.restore.renderer.reducedMotion = s.reducedMotion;
+    this.restore.hintsOn = s.colorHints;
+    this.restore.showNumbers = s.showNumbers;
+    this.restore.previewOn = s.livePreview;
     this.ctrl.holdEnabled = s.holdToPour;
     let q: Quality = 'high';
     if (s.quality === 'auto') {
@@ -602,6 +631,11 @@ export class App {
       q = mobile ? 'medium' : 'high';
     } else q = s.quality;
     this.scene.setQuality(q);
+    this.restore.renderer.maxPixelRatio = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
+    if (this.screen === 'restore') {
+      this.restore.layout();
+      this.onMixChanged();
+    }
   }
 
   private get isDark(): boolean {
@@ -609,136 +643,155 @@ export class App {
     return a === 'dark' || (a === 'auto' && this.darkQuery.matches);
   }
 
-  private applyCosmetics(): void {
-    const sel = this.save.data.cosmetics.selected;
-    // Fall back to free items if a selection is no longer unlocked (e.g. after a reset).
-    for (const slot of Object.keys(DEFAULT_COSMETICS) as CosmeticSlot[]) {
-      if (!sel[slot] || !this.progress.isUnlocked(slot, sel[slot])) sel[slot] = DEFAULT_COSMETICS[slot];
-    }
-    const theme = themeById(sel.theme);
+  private applyLook(): void {
     const dark = this.isDark;
-    const pal: Palette = dark ? theme.dark : theme.light;
+    const pal = dark ? ATELIER.dark : ATELIER.light;
     this.scene.setTheme(pal, dark);
     document.body.classList.toggle('dark', dark);
     const root = document.documentElement.style;
     const vars: [string, string][] = [['--wall', pal.wall], ['--wall-low', pal.wallLow], ['--surface', pal.surface], ['--surface-2', pal.surface2], ['--ink', pal.ink], ['--ink-soft', pal.inkSoft], ['--line', pal.line], ['--accent', pal.accent], ['--accent-ink', pal.accentInk]];
     for (const [k, v] of vars) root.setProperty(k, v);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', pal.wall);
-    const glass = GLASS_ITEMS.find((g) => g.id === sel.glass) ?? GLASS_ITEMS[0];
-    this.scene.setGlass(glass.frost, glass.smoke, glass.tintMix > 0);
-    const sup = SUPPORT_ITEMS.find((s) => s.id === sel.support) ?? SUPPORT_ITEMS[0];
-    this.scene.setSupport(sup.kind, sup.top, sup.front, sup.grain);
-    const mixing = MIXING_ITEMS.find((m) => m.id === sel.mixing) ?? MIXING_ITEMS[0];
-    this.scene.setMixing(mixing.style, mixing.speed);
-    this.scene.setShape(SHAPE_ITEMS.find((s) => s.id === sel.shape)?.shape ?? 'classic');
-    this.audio.setMusicTheme(sel.ambient === 'theme' ? theme.music : sel.ambient);
-  }
-
-  private selectCosmetic(slot: CosmeticSlot, id: string): void {
-    if (!this.progress.isUnlocked(slot, id)) return;
-    this.save.data.cosmetics.selected[slot] = id;
-    this.save.save();
-    this.applyCosmetics();
-    if (slot === 'shape') this.showMenuScene();
+    this.scene.setGlass(0.08, 0, false);
+    this.scene.setSupport('oak', dark ? '#6B5844' : '#CDB08A', dark ? '#4F4132' : '#AE8F68', 1);
+    this.scene.setMixing(1, 1);
+    this.scene.setShape('classic');
+    this.audio.setMusicTheme('calm');
   }
 
   // ------------------------------------------------------------ test hooks
   installTestHooks(): void {
     const w = window as unknown as Record<string, unknown>;
-    let paused = false;
+    const settle = (ms = 80) => new Promise((r) => setTimeout(r, ms));
+    /** Pour the recorded recipe (or a fraction of it) straight into the jar. */
+    const pourRecipe = (fraction = 1) => {
+      if (!this.art || this.group === null) return;
+      const units = recipeUnits(this.art.groups[this.group].recipe);
+      const pigs = this.pigmentsForMode();
+      const jar = this.ctrl.state.tubes.length - 1;
+      units.forEach((u, pg) => {
+        const n = Math.round(u * fraction);
+        for (let k = 0; k < n; k++) {
+          const idx = pigs.indexOf(pg);
+          if (idx < 0) continue;
+          this.ctrl.state.pour(idx, jar);
+          this.ctrl.state.tubes[idx].comp = this.ctrl.state.tubes[idx].comp.map((_v, i) => (i === pg ? 12 * UNIT : 0));
+        }
+      });
+      this.ctrl.syncVisuals();
+      this.onMixChanged();
+    };
     w.__THREE_GAME_TEST_HOOKS__ = {
       seed: (_n: number) => true,
       setPausedForScreenshot: (p: boolean) => {
-        paused = p;
         this.scene.paused = p;
+        this.restore.renderer.paused = p;
+        if (!p) this.restore.renderer.invalidate();
         return true;
       },
       setState: async (name: string) => {
         this.scene.paused = false;
+        this.restore.renderer.paused = false;
         document.querySelectorAll('.modal.open').forEach((m) => m.classList.remove('open'));
-        const settle = () => new Promise((r) => setTimeout(r, 60));
-        const pourAll = async (n: number) => {
-          const lvl = this.ctrl.level;
-          for (let k = 0; k < n && k < lvl.solution.length; k++) {
-            const m = lvl.solution[k];
-            this.ctrl.state.pour(m.from, m.to);
-            this.ctrl.moves++;
-          }
-          this.ctrl.syncVisuals();
-          this.hud.refresh();
-          await settle();
+        const open = async (id: string, mode: 'restore' | 'studio' = 'restore') => {
+          await this.openArtwork(artworkById(id)!, mode);
+          await settle(200);
         };
-        if (name === 'menu') {
-          this.go('menu');
-        } else if (name === 'active-play') {
-          this.playCampaign(14);
-          await pourAll(Math.ceil(getCampaignLevel(14).solution.length / 2));
-        } else if (name === 'multi-target') {
-          this.playCampaign(88);
-          await pourAll(Math.ceil(getCampaignLevel(88).solution.length * 0.6));
-        } else if (name === 'mastery') {
-          this.playCampaign(262);
-          await pourAll(Math.ceil(getCampaignLevel(262).solution.length * 0.5));
-        } else if (name === 'pouring') {
-          this.playCampaign(14);
-          const lvl = getCampaignLevel(14);
-          await pourAll(2);
-          const m = lvl.solution[2];
-          this.ctrl.tubeDown(m.from);
-          this.ctrl.tubeDown(m.to);
-          await new Promise((r) => setTimeout(r, 420));
-        } else if (name === 'victory') {
-          this.playCampaign(5);
-          const lvl = getCampaignLevel(5);
-          for (const m of lvl.solution.slice(0, -1)) this.ctrl.state.pour(m.from, m.to);
-          this.ctrl.syncVisuals();
-          const last = lvl.solution[lvl.solution.length - 1];
-          this.ctrl.tubeDown(last.from);
-          this.ctrl.tubeDown(last.to);
-          this.ctrl.release();
-          await new Promise((r) => setTimeout(r, 2300));
-        } else if (name === 'daily') this.go('modes', 'daily');
-        else if (name === 'endless') this.go('modes', 'endless');
-        else if (name === 'levels') this.go('levels');
-        else if (name === 'collection') this.go('collection');
-        else if (name === 'customize') this.go('customize');
-        else if (name === 'gallery') this.go('world', 'all');
-        else if (name === 'world') {
-          const art = ARTWORKS[5];
-          this.save.data.world.progress[art.id] = 2;
-          this.startWorld(art.id, false);
-          const m = this.ctrl.level.solution;
-          for (let k = 0; k < Math.max(1, m.length - 2); k++) this.ctrl.state.pour(m[k].from, m[k].to);
-          this.ctrl.syncVisuals();
-          this.hud.refresh();
+        const restoreSome = (id: string, n: number) => {
+          const a = artworkById(id)!;
+          const p = this.progressFor(a);
+          for (let g = 0; g < n && g < a.groups.length; g++) p.groups[g] = 97 + (g % 3);
+        };
+        if (name === 'menu') this.go('menu');
+        else if (name === 'museum') {
+          for (const a of ARTWORKS.slice(0, 3)) restoreSome(a.id, 99);
+          restoreSome(ARTWORKS[3].id, 2);
+          this.go('museum');
         } else if (name === 'tutorial') {
-          this.playCampaign(1);
-        }
-        else if (name === 'lab') {
-          this.startLab();
-          for (const [a, b] of [[1, 5], [1, 5], [2, 5], [0, 6], [3, 6], [3, 6], [2, 7], [4, 7], [3, 7]]) this.ctrl.state.pour(a, b);
-          this.ctrl.syncVisuals();
-          this.hud.refresh();
-          this.lab.setFocus(6);
+          delete this.save.data.restoration[ARTWORKS[0].id];
+          this.save.data.stats.tutorialSeen = false;
+          await open(ARTWORKS[0].id);
+        } else if (name === 'active-play' || name === 'restore') {
+          const a = artworkById('starry-night')!;
+          delete this.save.data.restoration[a.id];
+          restoreSome(a.id, 3);
+          this.progressFor(a).current = 3;
+          await open(a.id);
+          pourRecipe(0.6);
+          await settle(200);
+        } else if (name === 'portrait-work') {
+          const a = artworkById('pearl-earring')!;
+          delete this.save.data.restoration[a.id];
+          restoreSome(a.id, 4);
+          this.progressFor(a).current = 5;
+          await open(a.id);
+          pourRecipe(1);
+          await settle(200);
+        } else if (name === 'restoring') {
+          const a = artworkById('the-kiss')!;
+          delete this.save.data.restoration[a.id];
+          restoreSome(a.id, 2);
+          this.progressFor(a).current = 3;
+          await open(a.id);
+          pourRecipe(1);
+          void this.restoreGroup();
+          await settle(900);
+        } else if (name === 'finale') {
+          const a = artworkById('great-wave')!;
+          delete this.save.data.restoration[a.id];
+          restoreSome(a.id, a.groups.length - 1);
+          this.progressFor(a).current = a.groups.length - 1;
+          await open(a.id);
+          pourRecipe(1);
+          await this.restoreGroup();
+          // Wait for the closing card (after the before/after sweep).
+          for (let t = 0; t < 80 && !document.querySelector('.finale-card.on'); t++) await settle(100);
+          await settle(400);
+        } else if (name === 'studio') {
+          for (const a of ARTWORKS.slice(0, 3)) restoreSome(a.id, 99);
+          this.go('studio');
+        } else if (name === 'studio-work') {
+          restoreSome('starry-night', 99);
+          await open('starry-night', 'studio');
+          for (const [g, hex] of [[2, '#C8553D'], [4, '#E9C46A']] as const) {
+            this.tints[g] = hex;
+            this.restore.renderer.setTint(g, hexToRgb3(hex));
+          }
+          this.refreshWorkspace();
+          await settle(200);
         } else throw new Error(`Unknown state ${name}`);
         await settle();
-        void paused;
         return { state: name };
       },
-      /** Read-only snapshot for e2e tests: rules state plus tube hit boxes in CSS px. */
+      /** Difference between the painting on screen and the untouched original. */
+      artDiff: () => this.restore.renderer.diffFromOriginal(),
+      /** Read-only snapshot for e2e tests. */
       snapshot: () => ({
         screen: this.screen,
-        mode: this.ctrl.mode,
-        level: this.ctrl.level?.id ?? null,
-        moves: this.ctrl.moves,
-        complete: this.ctrl.complete,
+        art: this.art?.id ?? null,
+        mode: this.mode,
+        group: this.group,
         busy: this.ctrl.busy,
         selected: this.ctrl.selected,
-        tubes: this.screen === 'game' ? this.ctrl.state.tubes.map((t, i) => ({ comp: t.comp.slice(), capacity: t.capacity, rect: this.scene.tubeScreenRect(i) })) : [],
-        solution: this.ctrl.level?.solution ?? [],
-        unlocked: this.save.data.campaign.unlocked,
+        finale: this.restore.inFinale,
+        tubes: this.screen === 'restore' ? this.ctrl.state.tubes.map((t, i) => ({ comp: t.comp.slice(), capacity: t.capacity, rect: this.scene.tubeScreenRect(i) })) : [],
+        pigments: this.pigmentsForMode(),
+        recipe: this.art && this.group !== null ? recipeUnits(this.art.groups[this.group].recipe) : null,
+        progress: this.art ? this.save.data.restoration[this.art.id] ?? null : null,
+        match: this.screen === 'restore' && this.art ? RestoreScreen.jarMatch(this.ctrl, this.mode === 'restore' ? this.art : null, this.group).accuracy : 0,
+        pass: this.art?.pass ?? 0,
       }),
       app: this,
     };
   }
+}
+
+function hexToRgb3(hex: string): [number, number, number] {
+  return [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
+}
+
+function recipeUnitsOf(p: number): number[] {
+  const u = new Array(PIGMENT_COUNT).fill(0);
+  u[p] = 1;
+  return u;
 }

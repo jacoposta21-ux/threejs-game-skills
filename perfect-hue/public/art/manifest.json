@@ -1,0 +1,1118 @@
+{
+ "generated": "tools/artworks/manifest.py",
+ "artworks": [
+  {
+   "id": "fine-wind",
+   "order": 1,
+   "title": "Fine Wind, Clear Morning",
+   "artist": "Katsushika Hokusai",
+   "year": "c. 1830–1832",
+   "collection": "Series Thirty-six Views of Mount Fuji (many impressions exist)",
+   "source": "Wikimedia Commons",
+   "file": "Red_Fuji_southern_wind_clear_morning.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Red_Fuji_southern_wind_clear_morning.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/fine-wind/image.webp",
+    "art/fine-wind/thumb.webp",
+    "art/fine-wind/labels.png"
+   ]
+  },
+  {
+   "id": "great-wave",
+   "order": 2,
+   "title": "The Great Wave off Kanagawa",
+   "artist": "Katsushika Hokusai",
+   "year": "c. 1830–1832",
+   "collection": "The Metropolitan Museum of Art, New York (this impression)",
+   "source": "Wikimedia Commons",
+   "file": "Tsunami_by_hokusai_19th_century.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/great-wave/image.webp",
+    "art/great-wave/thumb.webp",
+    "art/great-wave/labels.png"
+   ]
+  },
+  {
+   "id": "wheatfield-crows",
+   "order": 3,
+   "title": "Wheatfield with Crows",
+   "artist": "Vincent van Gogh",
+   "year": "1890",
+   "collection": "Van Gogh Museum, Amsterdam",
+   "source": "Wikimedia Commons",
+   "file": "Vincent_van_Gogh_(1853-1890)_-_Wheat_Field_with_Crows_(1890).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_(1853-1890)_-_Wheat_Field_with_Crows_(1890).jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/wheatfield-crows/image.webp",
+    "art/wheatfield-crows/thumb.webp",
+    "art/wheatfield-crows/labels.png"
+   ]
+  },
+  {
+   "id": "lightning-fuji",
+   "order": 4,
+   "title": "Rainstorm Beneath the Summit",
+   "artist": "Katsushika Hokusai",
+   "year": "c. 1830–1832",
+   "collection": "Series Thirty-six Views of Mount Fuji (many impressions exist)",
+   "source": "Wikimedia Commons",
+   "file": "Lightnings_below_the_summit.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Lightnings_below_the_summit.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/lightning-fuji/image.webp",
+    "art/lightning-fuji/thumb.webp",
+    "art/lightning-fuji/labels.png"
+   ]
+  },
+  {
+   "id": "sunflowers",
+   "order": 5,
+   "title": "Sunflowers",
+   "artist": "Vincent van Gogh",
+   "year": "1888",
+   "collection": "The National Gallery, London",
+   "source": "Wikimedia Commons",
+   "file": "Vincent_Willem_van_Gogh_127.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_127.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/sunflowers/image.webp",
+    "art/sunflowers/thumb.webp",
+    "art/sunflowers/labels.png"
+   ]
+  },
+  {
+   "id": "almond-blossom",
+   "order": 6,
+   "title": "Almond Blossom",
+   "artist": "Vincent van Gogh",
+   "year": "1890",
+   "collection": "Van Gogh Museum, Amsterdam",
+   "source": "Wikimedia Commons",
+   "file": "Vincent_van_Gogh_-_Almond_blossom_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Almond_blossom_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/almond-blossom/image.webp",
+    "art/almond-blossom/thumb.webp",
+    "art/almond-blossom/labels.png"
+   ]
+  },
+  {
+   "id": "impression-sunrise",
+   "order": 7,
+   "title": "Impression, Sunrise",
+   "artist": "Claude Monet",
+   "year": "1872",
+   "collection": "Musée Marmottan Monet, Paris",
+   "source": "Wikimedia Commons",
+   "file": "Monet_-_Impression,_Sunrise.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-old"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/impression-sunrise/image.webp",
+    "art/impression-sunrise/thumb.webp",
+    "art/impression-sunrise/labels.png"
+   ]
+  },
+  {
+   "id": "haystacks",
+   "order": 8,
+   "title": "Haystacks, End of Summer",
+   "artist": "Claude Monet",
+   "year": "1891",
+   "collection": "Musée d'Orsay, Paris",
+   "source": "Wikimedia Commons",
+   "file": "Claude_Monet_-_Haystacks,_end_of_Summer_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Haystacks,_end_of_Summer_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/haystacks/image.webp",
+    "art/haystacks/thumb.webp",
+    "art/haystacks/labels.png"
+   ]
+  },
+  {
+   "id": "starry-night",
+   "order": 9,
+   "title": "The Starry Night",
+   "artist": "Vincent van Gogh",
+   "year": "1889",
+   "collection": "The Museum of Modern Art, New York",
+   "source": "Wikimedia Commons",
+   "file": "Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/starry-night/image.webp",
+    "art/starry-night/thumb.webp",
+    "art/starry-night/labels.png"
+   ]
+  },
+  {
+   "id": "the-scream",
+   "order": 10,
+   "title": "The Scream",
+   "artist": "Edvard Munch",
+   "year": "1893",
+   "collection": "National Museum of Norway, Oslo",
+   "source": "Wikimedia Commons",
+   "file": "Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/the-scream/image.webp",
+    "art/the-scream/thumb.webp",
+    "art/the-scream/labels.png"
+   ]
+  },
+  {
+   "id": "the-kiss",
+   "order": 11,
+   "title": "The Kiss",
+   "artist": "Gustav Klimt",
+   "year": "1907–1908",
+   "collection": "Österreichische Galerie Belvedere, Vienna",
+   "source": "Wikimedia Commons",
+   "file": "The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/the-kiss/image.webp",
+    "art/the-kiss/thumb.webp",
+    "art/the-kiss/labels.png"
+   ]
+  },
+  {
+   "id": "potato-eaters",
+   "order": 12,
+   "title": "The Potato Eaters",
+   "artist": "Vincent van Gogh",
+   "year": "1885",
+   "collection": "Van Gogh Museum, Amsterdam",
+   "source": "Wikimedia Commons",
+   "file": "Van-willem-vincent-gogh-die-kartoffelesser-03850.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Van-willem-vincent-gogh-die-kartoffelesser-03850.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/potato-eaters/image.webp",
+    "art/potato-eaters/thumb.webp",
+    "art/potato-eaters/labels.png"
+   ]
+  },
+  {
+   "id": "wanderer",
+   "order": 13,
+   "title": "Wanderer above the Sea of Fog",
+   "artist": "Caspar David Friedrich",
+   "year": "c. 1818",
+   "collection": "Hamburger Kunsthalle, Hamburg",
+   "source": "Wikimedia Commons",
+   "file": "Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/wanderer/image.webp",
+    "art/wanderer/thumb.webp",
+    "art/wanderer/labels.png"
+   ]
+  },
+  {
+   "id": "night-watch",
+   "order": 14,
+   "title": "The Night Watch",
+   "artist": "Rembrandt van Rijn",
+   "year": "1642",
+   "collection": "Rijksmuseum, Amsterdam",
+   "source": "Wikimedia Commons",
+   "file": "The_Night_Watch_-_HD.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:The_Night_Watch_-_HD.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/night-watch/image.webp",
+    "art/night-watch/thumb.webp",
+    "art/night-watch/labels.png"
+   ]
+  },
+  {
+   "id": "cafe-terrace",
+   "order": 15,
+   "title": "Café Terrace at Night",
+   "artist": "Vincent van Gogh",
+   "year": "1888",
+   "collection": "Kröller-Müller Museum, Otterlo",
+   "source": "Wikimedia Commons",
+   "file": "Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/cafe-terrace/image.webp",
+    "art/cafe-terrace/thumb.webp",
+    "art/cafe-terrace/labels.png"
+   ]
+  },
+  {
+   "id": "poppy-field",
+   "order": 16,
+   "title": "Poppies",
+   "artist": "Claude Monet",
+   "year": "1873",
+   "collection": "Musée d'Orsay, Paris",
+   "source": "Wikimedia Commons",
+   "file": "Claude_Monet_-_Poppy_Field_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Poppy_Field_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/poppy-field/image.webp",
+    "art/poppy-field/thumb.webp",
+    "art/poppy-field/labels.png"
+   ]
+  },
+  {
+   "id": "fighting-temeraire",
+   "order": 17,
+   "title": "The Fighting Temeraire",
+   "artist": "J. M. W. Turner",
+   "year": "1839",
+   "collection": "The National Gallery, London",
+   "source": "Wikimedia Commons",
+   "file": "The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/fighting-temeraire/image.webp",
+    "art/fighting-temeraire/thumb.webp",
+    "art/fighting-temeraire/labels.png"
+   ]
+  },
+  {
+   "id": "creation-of-adam",
+   "order": 18,
+   "title": "The Creation of Adam",
+   "artist": "Michelangelo",
+   "year": "c. 1508–1512",
+   "collection": "Sistine Chapel, Vatican City",
+   "source": "Wikimedia Commons",
+   "file": "Michelangelo_-_Creation_of_Adam_(cropped).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Michelangelo_-_Creation_of_Adam_(cropped).jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/creation-of-adam/image.webp",
+    "art/creation-of-adam/thumb.webp",
+    "art/creation-of-adam/labels.png"
+   ]
+  },
+  {
+   "id": "woman-parasol",
+   "order": 19,
+   "title": "Woman with a Parasol – Madame Monet and Her Son",
+   "artist": "Claude Monet",
+   "year": "1875",
+   "collection": "National Gallery of Art, Washington",
+   "source": "Wikimedia Commons",
+   "file": "Claude_Monet_-_Woman_with_a_Parasol_-_Madame_Monet_and_Her_Son_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Woman_with_a_Parasol_-_Madame_Monet_and_Her_Son_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/woman-parasol/image.webp",
+    "art/woman-parasol/thumb.webp",
+    "art/woman-parasol/labels.png"
+   ]
+  },
+  {
+   "id": "water-lilies",
+   "order": 20,
+   "title": "Water Lilies",
+   "artist": "Claude Monet",
+   "year": "1906",
+   "collection": "Art Institute of Chicago",
+   "source": "Wikimedia Commons",
+   "file": "Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/water-lilies/image.webp",
+    "art/water-lilies/thumb.webp",
+    "art/water-lilies/labels.png"
+   ]
+  },
+  {
+   "id": "irises",
+   "order": 21,
+   "title": "Irises",
+   "artist": "Vincent van Gogh",
+   "year": "1889",
+   "collection": "J. Paul Getty Museum, Los Angeles",
+   "source": "Wikimedia Commons",
+   "file": "Irises-Vincent_van_Gogh.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Irises-Vincent_van_Gogh.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/irises/image.webp",
+    "art/irises/thumb.webp",
+    "art/irises/labels.png"
+   ]
+  },
+  {
+   "id": "pearl-earring",
+   "order": 22,
+   "title": "Girl with a Pearl Earring",
+   "artist": "Johannes Vermeer",
+   "year": "c. 1665",
+   "collection": "Mauritshuis, The Hague",
+   "source": "Wikimedia Commons",
+   "file": "1665_Girl_with_a_Pearl_Earring.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:1665_Girl_with_a_Pearl_Earring.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/pearl-earring/image.webp",
+    "art/pearl-earring/thumb.webp",
+    "art/pearl-earring/labels.png"
+   ]
+  },
+  {
+   "id": "view-of-delft",
+   "order": 23,
+   "title": "View of Delft",
+   "artist": "Johannes Vermeer",
+   "year": "c. 1660–1661",
+   "collection": "Mauritshuis, The Hague",
+   "source": "Wikimedia Commons",
+   "file": "Vermeer-view-of-delft.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Vermeer-view-of-delft.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/view-of-delft/image.webp",
+    "art/view-of-delft/thumb.webp",
+    "art/view-of-delft/labels.png"
+   ]
+  },
+  {
+   "id": "mona-lisa",
+   "order": 24,
+   "title": "Mona Lisa",
+   "artist": "Leonardo da Vinci",
+   "year": "c. 1503–1519",
+   "collection": "Musée du Louvre, Paris",
+   "source": "Wikimedia Commons",
+   "file": "Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/mona-lisa/image.webp",
+    "art/mona-lisa/thumb.webp",
+    "art/mona-lisa/labels.png"
+   ]
+  },
+  {
+   "id": "night-cafe",
+   "order": 25,
+   "title": "The Night Café",
+   "artist": "Vincent van Gogh",
+   "year": "1888",
+   "collection": "Yale University Art Gallery, New Haven",
+   "source": "Wikimedia Commons",
+   "file": "Van_Gogh_-_The_Night_Café_(1888).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_The_Night_Café_(1888).jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/night-cafe/image.webp",
+    "art/night-cafe/thumb.webp",
+    "art/night-cafe/labels.png"
+   ]
+  },
+  {
+   "id": "bedroom",
+   "order": 26,
+   "title": "The Bedroom",
+   "artist": "Vincent van Gogh",
+   "year": "1888",
+   "collection": "Van Gogh Museum, Amsterdam",
+   "source": "Wikimedia Commons",
+   "file": "Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/bedroom/image.webp",
+    "art/bedroom/thumb.webp",
+    "art/bedroom/labels.png"
+   ]
+  },
+  {
+   "id": "sleeping-gypsy",
+   "order": 27,
+   "title": "The Sleeping Gypsy",
+   "artist": "Henri Rousseau",
+   "year": "1897",
+   "collection": "The Museum of Modern Art, New York",
+   "source": "Wikimedia Commons",
+   "file": "La_Bohémienne_endormie.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:La_Bohémienne_endormie.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/sleeping-gypsy/image.webp",
+    "art/sleeping-gypsy/thumb.webp",
+    "art/sleeping-gypsy/labels.png"
+   ]
+  },
+  {
+   "id": "american-gothic",
+   "order": 28,
+   "title": "American Gothic",
+   "artist": "Grant Wood",
+   "year": "1930",
+   "collection": "Art Institute of Chicago",
+   "source": "Wikimedia Commons",
+   "file": "Grant_Wood_-_American_Gothic_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Grant_Wood_-_American_Gothic_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/american-gothic/image.webp",
+    "art/american-gothic/thumb.webp",
+    "art/american-gothic/labels.png"
+   ]
+  },
+  {
+   "id": "adele",
+   "order": 29,
+   "title": "Portrait of Adele Bloch-Bauer I",
+   "artist": "Gustav Klimt",
+   "year": "1907",
+   "collection": "Neue Galerie, New York",
+   "source": "Wikimedia Commons",
+   "file": "Gustav_Klimt_046.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Gustav_Klimt_046.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/adele/image.webp",
+    "art/adele/thumb.webp",
+    "art/adele/labels.png"
+   ]
+  },
+  {
+   "id": "the-dream",
+   "order": 30,
+   "title": "The Dream",
+   "artist": "Henri Rousseau",
+   "year": "1910",
+   "collection": "The Museum of Modern Art, New York",
+   "source": "Wikimedia Commons",
+   "file": "Henri_Rousseau_-_Le_Rêve_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Henri_Rousseau_-_Le_Rêve_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/the-dream/image.webp",
+    "art/the-dream/thumb.webp",
+    "art/the-dream/labels.png"
+   ]
+  },
+  {
+   "id": "van-gogh-self-portrait",
+   "order": 31,
+   "title": "Self-Portrait",
+   "artist": "Vincent van Gogh",
+   "year": "1887",
+   "collection": "Art Institute of Chicago",
+   "source": "Wikimedia Commons",
+   "file": "Vincent_van_Gogh_-_Self-Portrait_-_Google_Art_Project_(454045).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Self-Portrait_-_Google_Art_Project_(454045).jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/van-gogh-self-portrait/image.webp",
+    "art/van-gogh-self-portrait/thumb.webp",
+    "art/van-gogh-self-portrait/labels.png"
+   ]
+  },
+  {
+   "id": "milkmaid",
+   "order": 32,
+   "title": "The Milkmaid",
+   "artist": "Johannes Vermeer",
+   "year": "c. 1660",
+   "collection": "Rijksmuseum, Amsterdam",
+   "source": "Wikimedia Commons",
+   "file": "Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/milkmaid/image.webp",
+    "art/milkmaid/thumb.webp",
+    "art/milkmaid/labels.png"
+   ]
+  },
+  {
+   "id": "girl-red-hat",
+   "order": 33,
+   "title": "Girl with a Red Hat",
+   "artist": "Johannes Vermeer",
+   "year": "c. 1665–1667",
+   "collection": "National Gallery of Art, Washington",
+   "source": "Wikimedia Commons",
+   "file": "Vermeer_-_Girl_with_a_Red_Hat.JPG",
+   "url": "https://commons.wikimedia.org/wiki/File:Vermeer_-_Girl_with_a_Red_Hat.JPG",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/girl-red-hat/image.webp",
+    "art/girl-red-hat/thumb.webp",
+    "art/girl-red-hat/labels.png"
+   ]
+  },
+  {
+   "id": "lady-ermine",
+   "order": 34,
+   "title": "Lady with an Ermine",
+   "artist": "Leonardo da Vinci",
+   "year": "c. 1489–1491",
+   "collection": "National Museum, Kraków",
+   "source": "Wikimedia Commons",
+   "file": "Lady_with_an_Ermine_-_Leonardo_da_Vinci_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Lady_with_an_Ermine_-_Leonardo_da_Vinci_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/lady-ermine/image.webp",
+    "art/lady-ermine/thumb.webp",
+    "art/lady-ermine/labels.png"
+   ]
+  },
+  {
+   "id": "the-swing",
+   "order": 35,
+   "title": "The Swing",
+   "artist": "Jean-Honoré Fragonard",
+   "year": "1767",
+   "collection": "The Wallace Collection, London",
+   "source": "Wikimedia Commons",
+   "file": "Fragonard,_The_Swing.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Fragonard,_The_Swing.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/the-swing/image.webp",
+    "art/the-swing/thumb.webp",
+    "art/the-swing/labels.png"
+   ]
+  },
+  {
+   "id": "birth-of-venus",
+   "order": 36,
+   "title": "The Birth of Venus",
+   "artist": "Sandro Botticelli",
+   "year": "c. 1484–1486",
+   "collection": "Galleria degli Uffizi, Florence",
+   "source": "Wikimedia Commons",
+   "file": "Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/birth-of-venus/image.webp",
+    "art/birth-of-venus/thumb.webp",
+    "art/birth-of-venus/labels.png"
+   ]
+  },
+  {
+   "id": "las-meninas",
+   "order": 37,
+   "title": "Las Meninas",
+   "artist": "Diego Velázquez",
+   "year": "1656",
+   "collection": "Museo del Prado, Madrid",
+   "source": "Wikimedia Commons",
+   "file": "Las_Meninas,_by_Diego_Velázquez,_from_Prado_in_Google_Earth.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Las_Meninas,_by_Diego_Velázquez,_from_Prado_in_Google_Earth.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/las-meninas/image.webp",
+    "art/las-meninas/thumb.webp",
+    "art/las-meninas/labels.png"
+   ]
+  },
+  {
+   "id": "arnolfini",
+   "order": 38,
+   "title": "The Arnolfini Portrait",
+   "artist": "Jan van Eyck",
+   "year": "1434",
+   "collection": "The National Gallery, London",
+   "source": "Wikimedia Commons",
+   "file": "Van_Eyck_-_Arnolfini_Portrait.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Van_Eyck_-_Arnolfini_Portrait.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/arnolfini/image.webp",
+    "art/arnolfini/thumb.webp",
+    "art/arnolfini/labels.png"
+   ]
+  },
+  {
+   "id": "hunters-snow",
+   "order": 39,
+   "title": "The Hunters in the Snow",
+   "artist": "Pieter Bruegel the Elder",
+   "year": "1565",
+   "collection": "Kunsthistorisches Museum, Vienna",
+   "source": "Wikimedia Commons",
+   "file": "Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_(Winter)_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_(Winter)_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/hunters-snow/image.webp",
+    "art/hunters-snow/thumb.webp",
+    "art/hunters-snow/labels.png"
+   ]
+  },
+  {
+   "id": "paris-rainy-day",
+   "order": 40,
+   "title": "Paris Street; Rainy Day",
+   "artist": "Gustave Caillebotte",
+   "year": "1877",
+   "collection": "Art Institute of Chicago",
+   "source": "Wikimedia Commons",
+   "file": "Gustave_Caillebotte_-_Paris_Street;_Rainy_Day_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Gustave_Caillebotte_-_Paris_Street;_Rainy_Day_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/paris-rainy-day/image.webp",
+    "art/paris-rainy-day/thumb.webp",
+    "art/paris-rainy-day/labels.png"
+   ]
+  },
+  {
+   "id": "luncheon-grass",
+   "order": 41,
+   "title": "Luncheon on the Grass",
+   "artist": "Édouard Manet",
+   "year": "1863",
+   "collection": "Musée d'Orsay, Paris",
+   "source": "Wikimedia Commons",
+   "file": "Edouard_Manet_-_Luncheon_on_the_Grass_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Edouard_Manet_-_Luncheon_on_the_Grass_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/luncheon-grass/image.webp",
+    "art/luncheon-grass/thumb.webp",
+    "art/luncheon-grass/labels.png"
+   ]
+  },
+  {
+   "id": "last-supper",
+   "order": 42,
+   "title": "The Last Supper",
+   "artist": "Leonardo da Vinci",
+   "year": "1495–1498",
+   "collection": "Santa Maria delle Grazie, Milan",
+   "source": "Wikimedia Commons",
+   "file": "Leonardo_da_Vinci_(1452-1519)_-_The_Last_Supper_(1495-1498).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_(1452-1519)_-_The_Last_Supper_(1495-1498).jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/last-supper/image.webp",
+    "art/last-supper/thumb.webp",
+    "art/last-supper/labels.png"
+   ]
+  },
+  {
+   "id": "blue-boy",
+   "order": 43,
+   "title": "The Blue Boy",
+   "artist": "Thomas Gainsborough",
+   "year": "c. 1770",
+   "collection": "The Huntington Library, San Marino",
+   "source": "Wikimedia Commons",
+   "file": "The_Blue_Boy.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:The_Blue_Boy.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/blue-boy/image.webp",
+    "art/blue-boy/thumb.webp",
+    "art/blue-boy/labels.png"
+   ]
+  },
+  {
+   "id": "art-of-painting",
+   "order": 44,
+   "title": "The Art of Painting",
+   "artist": "Johannes Vermeer",
+   "year": "c. 1666–1668",
+   "collection": "Kunsthistorisches Museum, Vienna",
+   "source": "Wikimedia Commons",
+   "file": "Jan_Vermeer_-_The_Art_of_Painting_-_Google_Art_Project.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Jan_Vermeer_-_The_Art_of_Painting_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/art-of-painting/image.webp",
+    "art/art-of-painting/thumb.webp",
+    "art/art-of-painting/labels.png"
+   ]
+  },
+  {
+   "id": "liberty",
+   "order": 45,
+   "title": "Liberty Leading the People",
+   "artist": "Eugène Delacroix",
+   "year": "1830",
+   "collection": "Musée du Louvre, Paris",
+   "source": "Wikimedia Commons",
+   "file": "Eugène_Delacroix_-_La_liberté_guidant_le_peuple.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Eugène_Delacroix_-_La_liberté_guidant_le_peuple.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/liberty/image.webp",
+    "art/liberty/thumb.webp",
+    "art/liberty/labels.png"
+   ]
+  },
+  {
+   "id": "raft-medusa",
+   "order": 46,
+   "title": "The Raft of the Medusa",
+   "artist": "Théodore Géricault",
+   "year": "1818–1819",
+   "collection": "Musée du Louvre, Paris",
+   "source": "Wikimedia Commons",
+   "file": "JEAN_LOUIS_THÉODORE_GÉRICAULT_-_La_Balsa_de_la_Medusa_(Museo_del_Louvre,_1818-19).jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:JEAN_LOUIS_THÉODORE_GÉRICAULT_-_La_Balsa_de_la_Medusa_(Museo_del_Louvre,_1818-19).jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/raft-medusa/image.webp",
+    "art/raft-medusa/thumb.webp",
+    "art/raft-medusa/labels.png"
+   ]
+  },
+  {
+   "id": "tower-of-babel",
+   "order": 47,
+   "title": "The Tower of Babel",
+   "artist": "Pieter Bruegel the Elder",
+   "year": "1563",
+   "collection": "Kunsthistorisches Museum, Vienna",
+   "source": "Wikimedia Commons",
+   "file": "Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_(Vienna)_-_Google_Art_Project_-_edited.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_(Vienna)_-_Google_Art_Project_-_edited.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/tower-of-babel/image.webp",
+    "art/tower-of-babel/thumb.webp",
+    "art/tower-of-babel/labels.png"
+   ]
+  },
+  {
+   "id": "bar-folies",
+   "order": 48,
+   "title": "A Bar at the Folies-Bergère",
+   "artist": "Édouard Manet",
+   "year": "1882",
+   "collection": "The Courtauld Gallery, London",
+   "source": "Wikimedia Commons",
+   "file": "Edouard_Manet,_A_Bar_at_the_Folies-Bergère.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Edouard_Manet,_A_Bar_at_the_Folies-Bergère.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/bar-folies/image.webp",
+    "art/bar-folies/thumb.webp",
+    "art/bar-folies/labels.png"
+   ]
+  },
+  {
+   "id": "primavera",
+   "order": 49,
+   "title": "Primavera",
+   "artist": "Sandro Botticelli",
+   "year": "c. 1480",
+   "collection": "Galleria degli Uffizi, Florence",
+   "source": "Wikimedia Commons",
+   "file": "Botticelli-primavera.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Botticelli-primavera.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/primavera/image.webp",
+    "art/primavera/thumb.webp",
+    "art/primavera/labels.png"
+   ]
+  },
+  {
+   "id": "earthly-delights",
+   "order": 50,
+   "title": "The Garden of Earthly Delights",
+   "artist": "Hieronymus Bosch",
+   "year": "c. 1490–1510",
+   "collection": "Museo del Prado, Madrid",
+   "source": "Wikimedia Commons",
+   "file": "The_Garden_of_earthly_delights.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:The_Garden_of_earthly_delights.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/earthly-delights/image.webp",
+    "art/earthly-delights/thumb.webp",
+    "art/earthly-delights/labels.png"
+   ]
+  },
+  {
+   "id": "grande-jatte",
+   "order": 51,
+   "title": "A Sunday on La Grande Jatte",
+   "artist": "Georges Seurat",
+   "year": "1884–1886",
+   "collection": "Art Institute of Chicago",
+   "source": "Wikimedia Commons",
+   "file": "A_Sunday_on_La_Grande_Jatte,_Georges_Seurat,_1884.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:A_Sunday_on_La_Grande_Jatte,_Georges_Seurat,_1884.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/grande-jatte/image.webp",
+    "art/grande-jatte/thumb.webp",
+    "art/grande-jatte/labels.png"
+   ]
+  },
+  {
+   "id": "school-of-athens",
+   "order": 52,
+   "title": "The School of Athens",
+   "artist": "Raphael",
+   "year": "1509–1511",
+   "collection": "Apostolic Palace (Stanza della Segnatura), Vatican City",
+   "source": "Wikimedia Commons",
+   "file": "\"The_School_of_Athens\"_by_Raffaello_Sanzio_da_Urbino.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:\"The_School_of_Athens\"_by_Raffaello_Sanzio_da_Urbino.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-Art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/school-of-athens/image.webp",
+    "art/school-of-athens/thumb.webp",
+    "art/school-of-athens/labels.png"
+   ]
+  },
+  {
+   "id": "moulin-galette",
+   "order": 53,
+   "title": "Bal du moulin de la Galette",
+   "artist": "Pierre-Auguste Renoir",
+   "year": "1876",
+   "collection": "Musée d'Orsay, Paris",
+   "source": "Wikimedia Commons",
+   "file": "Pierre-Auguste_Renoir,_Le_Moulin_de_la_Galette.jpg",
+   "url": "https://commons.wikimedia.org/wiki/File:Pierre-Auguste_Renoir,_Le_Moulin_de_la_Galette.jpg",
+   "license": "Public domain",
+   "licenseTemplates": [
+    "PD-art"
+   ],
+   "note": "Faithful photographic reproduction of a two-dimensional public-domain work.",
+   "files": [
+    "art/moulin-galette/image.webp",
+    "art/moulin-galette/thumb.webp",
+    "art/moulin-galette/labels.png"
+   ]
+  }
+ ]
+}
