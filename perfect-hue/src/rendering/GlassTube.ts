@@ -7,12 +7,23 @@ import type { RGB } from '../colors/ColorMath';
 export interface GlassStyle {
   tint: THREE.Color;
   frost: number;
-  iridescence: number;
+  smoke: number;
+  wall: THREE.Color;
+  wallLow: THREE.Color;
+  dark: number;
+  ink: THREE.Color; // marks, rim and selection outline
+  shadow: THREE.Color;
+  mixStyle: number;
+  mixSpeed: number;
 }
 
 const BUBBLES = 18;
 const _up = new THREE.Vector3();
 const _cam = new THREE.Vector3();
+const _vel = new THREE.Vector3();
+const _acc = new THREE.Vector3();
+const _hint = new THREE.Color(0.18, 0.55, 0.45);
+const _match = new THREE.Color();
 
 function linearColor(rgb: RGB): THREE.Color {
   return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
@@ -59,6 +70,12 @@ export class TubeView {
   private selectedT = 0;
   private matchedT = 0;
   hintT = 0;
+  /** Set while another tube is selected and this one can receive a pour. */
+  valid = false;
+  private validT = 0;
+  private ink = new THREE.Color();
+  private shadowBase = 0.34;
+  private mixRate = 1;
   reducedMotion = false;
   detail = 1;
 
@@ -69,16 +86,20 @@ export class TubeView {
     s.markHeights.slice(0, 16).forEach((h, i) => (marks[i] = h));
     const glassUniforms = (back: number) => ({
       uTint: { value: style.tint.clone() },
-      uOpacity: { value: back ? 0.1 : 0.14 },
+      uOpacity: { value: back ? 0.08 : 0.12 },
       uBack: { value: back },
       uMarks: { value: marks },
       uMarkCount: { value: Math.min(16, s.markHeights.length) },
-      uMarkAlpha: { value: 0.75 },
+      uMarkAlpha: { value: 0.6 },
+      uMarkColor: { value: style.ink.clone() },
       uFrost: { value: style.frost },
-      uIridescence: { value: style.iridescence },
-      uGlow: { value: new THREE.Color(1, 1, 1) },
+      uSmoke: { value: style.smoke },
+      uGlow: { value: style.ink.clone() },
       uGlowAmt: { value: 0 },
       uTopY: { value: s.height },
+      uWall: { value: style.wall.clone() },
+      uWallLow: { value: style.wallLow.clone() },
+      uDark: { value: style.dark },
     });
     this.glassBack = new THREE.Mesh(
       s.inner,
@@ -108,10 +129,11 @@ export class TubeView {
           uRipple: { value: 0 },
           uDetail: { value: 1 },
           uEmpty: { value: 1 },
+          uStyle: { value: style.mixStyle },
         },
       }),
     );
-    this.rim = new THREE.Mesh(s.rim, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }));
+    this.rim = new THREE.Mesh(s.rim, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
     const haloGeo = s.outer;
     this.halo = new THREE.Mesh(
       haloGeo,
@@ -121,11 +143,10 @@ export class TubeView {
         uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uAmount: { value: 0 }, uTime: { value: 0 } },
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
         side: THREE.BackSide,
       }),
     );
-    this.halo.scale.set(1.18, 1.03, 1.18);
+    this.halo.scale.set(1.12, 1.02, 1.12);
     this.halo.position.y = -0.04;
 
     // Bubbles.
@@ -155,24 +176,24 @@ export class TubeView {
 
     this.shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, color: 0x000000, opacity: 0.55 }),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, color: style.shadow.clone(), opacity: 0.4 }),
     );
     this.shadow.rotation.x = -Math.PI / 2;
-    this.shadow.scale.set(s.spec.radius * 3.6, s.spec.radius * 2.0, 1);
+    this.shadow.scale.set(s.spec.radius * 4.2, s.spec.radius * 2.4, 1);
 
     this.group.add(this.glassBack, this.liquid, this.bubbles, this.glassFront, this.rim, this.halo);
 
     if (isTarget) {
-      // Target flasks wear a golden collar so their role reads instantly.
+      // Target flasks wear a painted band in the colour they ask for, like a swatch label.
       const collar = new THREE.Mesh(
-        new THREE.TorusGeometry(s.spec.radius + 0.012, 0.028, 8, 40),
-        new THREE.MeshBasicMaterial({ color: 0xffd36e, transparent: true, opacity: 0.95 }),
+        new THREE.CylinderGeometry(s.spec.radius + 0.006, s.spec.radius + 0.006, 0.075, 40, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
       );
-      collar.rotation.x = Math.PI / 2;
-      collar.position.y = s.height - 0.1;
+      collar.position.y = s.height - 0.13;
       this.collar = collar;
       this.group.add(collar);
     }
+    this.setStyle(style);
     this.setRenderOrder(0);
   }
 
@@ -189,10 +210,27 @@ export class TubeView {
 
   setStyle(style: GlassStyle): void {
     for (const m of [this.glassFront.material, this.glassBack.material]) {
-      m.uniforms.uTint.value.copy(style.tint);
-      m.uniforms.uFrost.value = style.frost;
-      m.uniforms.uIridescence.value = style.iridescence;
+      const u = m.uniforms;
+      u.uTint.value.copy(style.tint);
+      u.uFrost.value = style.frost;
+      u.uSmoke.value = style.smoke;
+      u.uWall.value.copy(style.wall);
+      u.uWallLow.value.copy(style.wallLow);
+      u.uDark.value = style.dark;
+      u.uMarkColor.value.copy(style.ink);
     }
+    this.ink.copy(style.ink);
+    this.rim.material.color.copy(style.dark ? new THREE.Color(1, 1, 1) : style.ink).lerp(style.wall, style.dark ? 0.3 : 0.55);
+    this.rim.material.opacity = style.dark ? 0.45 : 0.55;
+    (this.shadow.material as THREE.MeshBasicMaterial).color.copy(style.shadow);
+    this.shadowBase = style.dark ? 0.6 : 0.34;
+    this.liquid.material.uniforms.uStyle.value = style.mixStyle;
+    this.mixRate = style.mixSpeed;
+  }
+
+  /** Target flasks show the colour they ask for on their band. */
+  setTargetColor(rgb: RGB): void {
+    if (this.collar) (this.collar.material as THREE.MeshBasicMaterial).color.copy(linearColor(rgb)).convertLinearToSRGB();
   }
 
   setHome(x: number, y: number, z = 0): void {
@@ -222,7 +260,7 @@ export class TubeView {
     this.colorA.copy(current);
     this.colorB.copy(linearColor(rgb));
     this.mixT = 0;
-    this.mixSpeed = this.reducedMotion ? 3 : 1.05 / durationScale;
+    this.mixSpeed = this.reducedMotion ? 3 : (0.62 * this.mixRate) / durationScale;
     if (incoming) this.inflowColor.copy(linearColor(incoming));
   }
 
@@ -266,8 +304,8 @@ export class TubeView {
 
     // Wobble spring driven by acceleration and rotation of the tube.
     if (dt > 0) {
-      const vel = _cam.copy(this.group.position).sub(this.lastPos).divideScalar(dt);
-      const acc = vel.clone().sub(this.lastVel);
+      const vel = _vel.copy(this.group.position).sub(this.lastPos).divideScalar(dt);
+      const acc = _acc.copy(vel).sub(this.lastVel);
       const rotV = (this.group.rotation.z - this.lastRot) / dt;
       if (!this.reducedMotion) {
         this.wobV.x += -acc.x * 0.012 + rotV * 0.02;
@@ -306,8 +344,9 @@ export class TubeView {
     this.matchedT += (this.matched - this.matchedT) * Math.min(1, dt * 6);
     this.hintT = Math.max(0, this.hintT - dt * 0.35);
     const hintPulse = this.hintT > 0 ? (0.5 + 0.5 * Math.sin(time * 9)) * Math.min(1, this.hintT * 2) : 0;
-    const glowAmt = Math.max(this.selectedT * 0.9, this.matchedT * 1.1, hintPulse * 0.9, this.hover * 0.25);
-    const glowCol = this.matchedT > this.selectedT && this.matchedT > hintPulse ? new THREE.Color(1.0, 0.78, 0.3) : hintPulse > this.selectedT ? new THREE.Color(0.4, 1.0, 0.85) : new THREE.Color(0.75, 0.85, 1.0);
+    const glowAmt = Math.max(this.selectedT * 0.9, this.matchedT * 0.5, hintPulse * 0.9, this.hover * 0.3, this.validT * 0.35);
+    const glowCol = this.matchedT > this.selectedT && this.matchedT > hintPulse ? _match.copy(this.ink).lerp(_hint, 0.6) : hintPulse > this.selectedT ? _hint : this.ink;
+    this.validT += ((this.valid ? 1 : 0) - this.validT) * Math.min(1, dt * 10);
     const H = this.halo.material.uniforms;
     H.uAmount.value = glowAmt;
     H.uColor.value.copy(glowCol);
@@ -319,7 +358,8 @@ export class TubeView {
     // Shadow follows the tube when lifted.
     const lift = this.group.position.y - this.home.y;
     const sm = this.shadow.material as THREE.MeshBasicMaterial;
-    sm.opacity = 0.5 * Math.max(0.15, 1 - lift * 0.6);
+    sm.opacity = this.shadowBase * Math.max(0.15, 1 - lift * 0.55);
+    this.shadow.scale.x = this.shape.spec.radius * 4.2 * (1 + Math.min(0.6, Math.max(0, lift) * 0.4));
     this.shadow.position.x = this.group.position.x;
 
     this.updateBubbles(dt, d);

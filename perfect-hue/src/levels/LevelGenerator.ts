@@ -49,6 +49,8 @@ export interface GenerateOptions {
   id: string;
   title: string;
   maxAttempts?: number;
+  /** Difficulty rhythm inside a chapter. */
+  variant?: 'intro' | 'easy' | 'medium' | 'hard';
 }
 
 function partition(rng: Rng, total: number, parts: number): number[] {
@@ -77,8 +79,16 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
   const tier = opts.tier;
   let pigSet = rng.pick(tier.pigmentSets).slice();
   if (tier.id === 1 && opts.index > 0) pigSet = tier.pigmentSets[(opts.index - 1) % tier.pigmentSets.length].slice();
-  const nTargets = rng.int(tier.targets[0], tier.targets[1]);
-  const premixCount = Math.min(rng.int(tier.premix[0], tier.premix[1]), 2);
+  const variant = opts.variant ?? 'medium';
+  const easy = variant === 'intro' || variant === 'easy';
+  const nTargets = easy ? tier.targets[0] : variant === 'hard' ? tier.targets[1] : rng.int(tier.targets[0], tier.targets[1]);
+  const premixCount = Math.min(variant === 'intro' ? tier.premix[0] || (tier.requirePremix ? 1 : 0) : rng.int(tier.premix[0], tier.premix[1]), 2);
+  const vMid = Math.round((tier.targetVolume[0] + tier.targetVolume[1]) / 2);
+  const vRange: [number, number] = variant === 'intro' ? [tier.targetVolume[0], tier.targetVolume[0]] : easy ? [tier.targetVolume[0], vMid] : variant === 'hard' ? [vMid, tier.targetVolume[1]] : tier.targetVolume;
+  const mixScale = variant === 'intro' ? 0.25 : variant === 'easy' ? 0.6 : variant === 'hard' ? 1.35 : 1;
+  const chainChance = variant === 'intro' ? 0 : tier.chainChance * mixScale;
+  const mixChance = Math.min(0.95, tier.mixChance * mixScale);
+  const sharedChance = variant === 'intro' ? 0 : tier.sharedMixChance;
 
   const tubes: PlanTube[] = [];
   const pureIndex = new Map<number, number>();
@@ -133,9 +143,43 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
   let usedTintShade = false;
   let complexity = 0;
   let sharedLeft: number | null = null; // mix tube index with leftover for sharing
+  const isPremix = (i: Ingredient) => i.kind === 'premix';
 
-  for (let t = 0; t < nTargets; t++) {
-    let V = rng.int(tier.targetVolume[0], tier.targetVolume[1]);
+  if (tier.gradient) {
+    // One base mixture, stepped lighter (white) or darker (black) across the targets.
+    const chroma = pigSet.filter((p) => p !== P.White && p !== P.Black);
+    const shifters = pigSet.filter((p) => p === P.White || p === P.Black);
+    if (chroma.length < 2 || !shifters.length) return null;
+    const shifter = shifters.includes(P.White) && (shifters.length === 1 || rng.chance(0.7)) ? P.White : P.Black;
+    const a = rng.pick(chroma);
+    let b = rng.pick(chroma);
+    if (b === a) b = chroma[(chroma.indexOf(a) + 1) % chroma.length];
+    const vols = Array.from({ length: nTargets }, () => rng.int(vRange[0], vRange[1]));
+    // White: 0,1,2… units per step. Black is strong: 0,1,1 with less base in later flasks.
+    const shift = vols.map((_, t) => (shifter === P.Black ? Math.min(1, t) : t));
+    if (shifter === P.Black) for (let t = 2; t < nTargets; t++) vols[t] = Math.max(2, vols[t] - 1);
+    const baseNeed = vols.reduce((acc, v, t) => acc + v - shift[t], 0);
+    const m = newMix(Math.min(12, baseNeed));
+    if (m === null || baseNeed > tubes[m].capacity) return null;
+    const M = Math.min(tubes[m].capacity, baseNeed + rng.int(0, 1));
+    const parts = partition(rng, M, 2);
+    pour(pureIndex.get(a)!, m, parts[0]);
+    pour(pureIndex.get(b)!, m, parts[1]);
+    for (let t = 0; t < nTargets; t++) {
+      const V = vols[t];
+      const tIdx = tubes.length;
+      tubes.push({ role: 'target', capacity: V, planned: 0, level: 0, used: 0, target: t });
+      targetTubes.push(tIdx);
+      pour(m, tIdx, V - shift[t]);
+      if (shift[t]) pour(pureIndex.get(shifter)!, tIdx, shift[t]);
+      if (tubes[tIdx].level !== V || tubes[m].level < 0) return null;
+      complexity += 3;
+    }
+    usedTintShade = true;
+  }
+
+  for (let t = tier.gradient ? nTargets : 0; t < nTargets; t++) {
+    let V = rng.int(vRange[0], vRange[1]);
     if (tier.id === 1 && opts.index > 0 && opts.index <= 3) V = 2;
     const tIdx = tubes.length;
     tubes.push({ role: 'target', capacity: V, planned: 0, level: 0, used: 0, target: t });
@@ -144,6 +188,7 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
     let k = Math.min(rng.int(tier.pigmentsPerTarget[0], tier.pigmentsPerTarget[1]), ingredients.length, V);
     k = Math.max(2, k);
     let chosen = rng.shuffle(ingredients.slice()).slice(0, k);
+    if (tier.requirePremix && premixSlots.length && !chosen.some(isPremix)) chosen[0] = ingredients.find(isPremix)!;
     if (tier.requireTintShade && !usedTintShade && t === nTargets - 1) {
       const ts = ingredients.find((i) => i.kind === 'pure' && (i.pigment === P.White || i.pigment === P.Black));
       if (ts && !chosen.includes(ts)) chosen[chosen.length - 1] = ts;
@@ -152,7 +197,7 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
     if (chosen.some((i) => i.kind === 'pure' && (i.pigment === P.White || i.pigment === P.Black))) usedTintShade = true;
     const isBlack = (i: Ingredient) => i.kind === 'pure' && i.pigment === P.Black;
 
-    const shareable = sharedLeft !== null && tubes[sharedLeft].level >= 2 && rng.chance(tier.sharedMixChance);
+    const shareable = sharedLeft !== null && tubes[sharedLeft].level >= 2 && rng.chance(sharedChance);
     const roll = rng.next();
     if (shareable && sharedLeft !== null) {
       // Reuse an intermediate mixture prepared for an earlier target, then tweak it.
@@ -165,7 +210,7 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
       parts.forEach((c, i) => pour(ingTube(extra[i]), tIdx, c));
       complexity += 3;
       sharedLeft = tubes[m].level >= 2 ? m : null;
-    } else if (roll < tier.chainChance && k >= 3) {
+    } else if (roll < chainChance && k >= 3) {
       // Two-stage chain: base mixture → refined mixture → target.
       const m1 = newMix(6), m2 = newMix(V + 2);
       if (m1 === null || m2 === null) return null;
@@ -181,7 +226,7 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
       pour(m2, tIdx, V);
       complexity += 6;
       if (tubes[m1].level >= 2) sharedLeft = m1;
-    } else if (roll < tier.chainChance + tier.mixChance) {
+    } else if (roll < chainChance + mixChance) {
       // Intermediate mixture: proportions that cannot be poured directly at this volume.
       const extraLeft = tier.sharedMixChance > 0 && t < nTargets - 1 ? rng.int(2, 4) : 0;
       const finishing = k >= 3 && rng.chance(0.35) ? 1 : 0;
@@ -217,6 +262,30 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
     if (tubes[tIdx].level !== V) return null;
   }
   if (tier.requireTintShade && !usedTintShade) return null;
+  if (tier.requirePremix && premixSlots.some((sl) => tubes[sl].used === 0)) return null;
+
+  // Correction: part of the first target's recipe is already in its flask — an off-colour start.
+  const prefill = new Array(PIGMENT_COUNT).fill(0);
+  if (tier.correction) {
+    const ti = targetTubes[0];
+    const V = tubes[ti].capacity;
+    let budget = Math.min(V - 2, rng.int(2, 3));
+    const direct = steps.filter((st) => st.to === ti && tubes[st.from].role === 'source');
+    if (!direct.length || budget <= 0) return null;
+    // Take from the most generous ingredient first so the start is clearly off-balance.
+    for (const st of direct.sort((x, y) => y.count - x.count)) {
+      if (budget <= 0) break;
+      const take = Math.min(st.count, budget, st.count === 1 ? 1 : st.count - 1);
+      if (take <= 0) continue;
+      st.count -= take;
+      tubes[st.from].used -= take;
+      prefill[tubes[st.from].pigment!] += take;
+      budget -= take;
+    }
+    if (prefill.reduce((a, b) => a + b, 0) < 1) return null;
+    for (let i = steps.length - 1; i >= 0; i--) if (steps[i].count <= 0) steps.splice(i, 1);
+    complexity += 2;
+  }
 
   // Spare mixing room for early tiers when the plan needs none.
   if (mixTubes.length === 0 && tier.id >= 2 && tier.id <= 3) newMix(8);
@@ -249,7 +318,7 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
       }
       if (t.used === 0) continue;
       remap.set(i, tubeDefs.length);
-      tubeDefs.push({ role: 'source', capacity: total, contents: compFromUnits(units) });
+      tubeDefs.push({ role: 'source', capacity: total, contents: compFromUnits(units), mystery: tier.mystery || undefined });
     } else if (t.role === 'mix') {
       remap.set(i, tubeDefs.length);
       tubeDefs.push({ role: 'mix', capacity: t.capacity, contents: emptyComp() });
@@ -257,7 +326,8 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
   }
   for (const ti of targetTubes) {
     remap.set(ti, tubeDefs.length);
-    tubeDefs.push({ role: 'target', capacity: tubes[ti].capacity, contents: emptyComp(), target: tubes[ti].target });
+    const pre = tier.correction && ti === targetTubes[0] ? compFromUnits(prefill) : emptyComp();
+    tubeDefs.push({ role: 'target', capacity: tubes[ti].capacity, contents: pre, target: tubes[ti].target });
   }
   if (tubeDefs.length > 14) return null;
 
@@ -272,7 +342,7 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
   const placeholderTargets: TargetDef[] = targetTubes.map((ti) => ({ composition: emptyComp(), hex: '#000000', volume: tubes[ti].capacity, name: '' }));
   const draft: LevelDef = {
     id: opts.id, seed: opts.seed, index: opts.index, tier: tier.id, title: opts.title,
-    tubes: tubeDefs, targets: placeholderTargets, minAccuracy: tier.minAccuracy, solution, difficulty: 0, pigments: pigSet,
+    tubes: tubeDefs, targets: placeholderTargets, minAccuracy: tier.minAccuracy, solution, difficulty: 0, pigments: pigSet, kind: tier.kind,
   };
   const sim = new GameState(draft);
   for (const m of solution) {
@@ -302,9 +372,32 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
     for (let b = a + 1; b < labs.length; b++) {
       const d = deltaE2000(labs[a], labs[b]);
       if (d < Math.max(2.5, tier.targetSeparation)) return null;
-      if (tier.id === 8 && d > 22 && rng.chance(0.7)) return null; // precision: similar targets
     }
   if (opts.avoid) for (const lab of labs) for (const a of opts.avoid) if (deltaE2000(lab, a) < 5) return null;
+  if (tier.gradient) {
+    // Lightness must step monotonically and visibly through the targets.
+    const L = labs.map((l) => l[0]);
+    const dir = Math.sign(L[L.length - 1] - L[0]);
+    if (!dir) return null;
+    for (let i = 1; i < L.length; i++) if (Math.sign(L[i] - L[i - 1]) !== dir || Math.abs(L[i] - L[i - 1]) < 3 || deltaE2000(labs[i], labs[i - 1]) < 4) return null;
+  }
+  if (tier.palette) {
+    // A coherent palette: related hues, but a clear spread of lightness.
+    const ch = labs.map(labToLch).filter((x) => x[1] >= 10);
+    if (ch.length >= 2) {
+      const hs = ch.map((x) => x[2]).sort((a, b) => a - b);
+      let gap = 360 - hs[hs.length - 1] + hs[0];
+      for (let i = 1; i < hs.length; i++) gap = Math.max(gap, hs[i] - hs[i - 1]);
+      if (360 - gap > 150) return null;
+    }
+    const Ls = labs.map((l) => l[0]);
+    if (Math.max(...Ls) - Math.min(...Ls) < 12) return null;
+  }
+  if (tier.correction) {
+    // The starting flask must look clearly wrong, but be fixable by adding pigment.
+    const start = tubeDefs.find((t) => t.role === 'target' && compTotal(t.contents) > 0);
+    if (!start || deltaE2000(mixPigments(start.contents).lab, labs[0]) < 8) return null;
+  }
   if (tier.muted) {
     const mutedCount = labs.filter((l) => labToLch(l)[1] < 40).length;
     if (mutedCount < Math.ceil(labs.length / 2)) return null;

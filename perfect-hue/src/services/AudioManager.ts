@@ -6,14 +6,14 @@
  * hidden tabs and the CrazyGames `muteAudio` setting.
  */
 
-type MusicTheme = 'calm' | 'ocean' | 'star' | 'zen' | 'pulse';
+type MusicTheme = 'calm' | 'ocean' | 'star' | 'zen' | 'rain';
 
 const SCALES: Record<MusicTheme, { root: number; scale: number[]; wave: OscillatorType; tempo: number; pad: number }> = {
   calm: { root: 57, scale: [0, 2, 4, 7, 9, 12, 14], wave: 'sine', tempo: 2.6, pad: 0.05 },
   ocean: { root: 55, scale: [0, 3, 5, 7, 10, 12, 15], wave: 'triangle', tempo: 3.2, pad: 0.06 },
   star: { root: 62, scale: [0, 2, 7, 9, 11, 14, 16], wave: 'sine', tempo: 2.2, pad: 0.045 },
   zen: { root: 60, scale: [0, 2, 5, 7, 9, 12], wave: 'triangle', tempo: 3.6, pad: 0.04 },
-  pulse: { root: 52, scale: [0, 3, 7, 10, 12, 15, 19], wave: 'sawtooth', tempo: 1.8, pad: 0.035 },
+  rain: { root: 57, scale: [0, 2, 4, 7, 9, 12], wave: 'sine', tempo: 3.4, pad: 0.035 },
 };
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
@@ -157,13 +157,68 @@ export class AudioManager {
     }
   }
 
+  /** Picking a tube up: a light glass touch plus the soft scrape of the base leaving the shelf. */
   select(): void {
-    this.glassTap(0.8, rand(0.95, 1.05));
-    this.softClick(0.5);
+    this.glassTap(0.55, rand(0.95, 1.05));
+    this.lift();
   }
 
   deselect(): void {
-    this.glassTap(0.45, 0.85);
+    this.setDown();
+  }
+
+  lift(): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(rand(900, 1200), t);
+    f.frequency.exponentialRampToValueAtTime(rand(1800, 2300), t + 0.09);
+    f.Q.value = 1.4;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.07, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    src.connect(f).connect(g).connect(this.out(1, 0.15));
+    src.start(t, rand(0, 1.5));
+    src.stop(t + 0.13);
+  }
+
+  /** Glass base meeting the shelf: a muted knock with a faint ring. */
+  setDown(): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(rand(190, 230), t);
+    o.frequency.exponentialRampToValueAtTime(rand(120, 140), t + 0.08);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.12, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(g).connect(this.out(1, 0.12));
+    o.start(t);
+    o.stop(t + 0.14);
+    this.glassTap(0.25, rand(0.7, 0.8));
+  }
+
+  /** A single drip landing in liquid: short rising 'plip'. */
+  drip(): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    const f0 = rand(700, 1100);
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f0 * rand(2.2, 2.8), t + 0.035);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(rand(0.03, 0.05), t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(g).connect(this.out(1, 0.4));
+    o.start(t);
+    o.stop(t + 0.08);
   }
 
   softClick(level = 1): void {
@@ -298,24 +353,46 @@ export class AudioManager {
     });
   }
 
-  /** Target matched: warm two-note bell. Pitch climbs with accuracy (stars). */
+  /** A colour matched: one soft, warm bell pair (no fanfare). */
   targetComplete(stars: number): void {
     if (!this.ctx) return;
     const root = SCALES[this.theme].root + 12;
-    [0, 7, stars >= 2 ? 12 : 9, stars >= 3 ? 16 : 14].forEach((n, i) => this.bell(midi(root + n), 0.07, i * 0.08, 1.3));
+    this.bell(midi(root + 7), 0.045, 0, 1.6);
+    this.bell(midi(root + (stars >= 3 ? 14 : 12)), 0.035, 0.12, 1.8);
   }
 
+  /** Level finished: a quiet three-note chord that rings out. */
   levelComplete(stars: number): void {
     if (!this.ctx) return;
     const root = SCALES[this.theme].root + 12;
-    const arp = [0, 4, 7, 12, 16, 19, 24];
-    arp.forEach((n, i) => this.bell(midi(root + n), 0.06, 0.1 + i * 0.075, 1.8));
-    for (let s = 0; s < stars; s++) this.bell(midi(root + 24 + [0, 4, 7][s]), 0.05, 0.75 + s * 0.22, 1.2);
+    [0, 4, 7].forEach((n, i) => this.bell(midi(root + n), 0.04, 0.05 + i * 0.11, 2.4));
+    if (stars >= 3) this.bell(midi(root + 14), 0.025, 0.45, 2.2);
   }
 
   star(i: number): void {
     if (!this.ctx) return;
-    this.bell(midi(SCALES[this.theme].root + 24 + [0, 4, 7][i % 3]), 0.06, 0, 1.0);
+    this.bell(midi(SCALES[this.theme].root + 24 + [0, 4, 7][i % 3]), 0.025, 0, 0.9);
+  }
+
+  /** A region of an illustration fills with colour: a soft brushed swell. */
+  paint(): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(400, t);
+    f.frequency.linearRampToValueAtTime(1600, t + 0.5);
+    f.frequency.linearRampToValueAtTime(600, t + 1.0);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.09, t + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    src.connect(f).connect(g).connect(this.out(1, 0.4));
+    src.start(t, rand(0, 0.8));
+    src.stop(t + 1.15);
+    this.bell(midi(SCALES[this.theme].root + 19), 0.025, 0.4, 1.6);
   }
 
   discovery(): void {

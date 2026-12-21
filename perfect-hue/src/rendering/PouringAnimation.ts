@@ -3,6 +3,7 @@ import type { TubeView } from './GlassTube';
 import { pourTilt } from './TubeShape';
 import { streamVertex, streamFragment } from './shaders/stream';
 import type { RGB } from '../colors/ColorMath';
+import type { ParticleSystem } from './ParticleSystem';
 
 /**
  * Pour choreography: lift → glide over the destination while tipping → stream
@@ -39,6 +40,11 @@ export interface PourCallbacks {
   onFinished: () => void;
 }
 
+const _mouth = new THREE.Vector3();
+const _rot = new THREE.Vector3();
+const _lipD = new THREE.Vector3();
+const _zAxis = new THREE.Vector3(0, 0, 1);
+
 export class PouringAnimation {
   readonly stream: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private phase: Phase = 'idle';
@@ -60,7 +66,12 @@ export class PouringAnimation {
   private streamOn = false;
   private lip = new THREE.Vector3();
   speed = 1;
-  sparkle = 0;
+  particles: ParticleSystem | null = null;
+  /** Fired when a trailing drip lands (for the soft 'plip' sound). */
+  onDrip: (() => void) | null = null;
+  private flow = 0;
+  private dripColor = new THREE.Color();
+  private lipW = new THREE.Vector3();
 
   constructor() {
     const geo = new THREE.CylinderGeometry(1, 1, 1, 12, 16, true);
@@ -76,7 +87,7 @@ export class PouringAnimation {
           uWidth: { value: 0.045 },
           uHead: { value: 0 },
           uTail: { value: 0 },
-          uSparkle: { value: 0 },
+          uFlow: { value: 1 },
         },
       }),
     );
@@ -123,10 +134,10 @@ export class PouringAnimation {
     let tilt = pourTilt(src.shape, Math.max(0.5, units));
     tilt = THREE.MathUtils.clamp(tilt, (58 * Math.PI) / 180, (118 * Math.PI) / 180);
     const phi = -dir * tilt; // rotation.z
-    const mouth = new THREE.Vector3(dst.home.x, dst.home.y + dst.shape.height, dst.home.z);
-    const lipLocal = new THREE.Vector3(dir * src.shape.innerRadius, src.shape.height, 0);
-    const rotated = lipLocal.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), phi);
-    const desiredLip = new THREE.Vector3(mouth.x - dir * dst.shape.innerRadius * 0.35, mouth.y + 0.18, mouth.z + 0.12);
+    // Called every frame while pouring: scratch vectors only, no allocation.
+    const mouth = _mouth.set(dst.home.x, dst.home.y + dst.shape.height, dst.home.z);
+    const rotated = _rot.set(dir * src.shape.innerRadius, src.shape.height, 0).applyAxisAngle(_zAxis, phi);
+    const desiredLip = _lipD.set(mouth.x - dir * dst.shape.innerRadius * 0.35, mouth.y + 0.18, mouth.z + 0.12);
     this.poseBase.copy(desiredLip).sub(rotated);
     this.pose.copy(this.poseBase);
     this.poseTilt = phi;
@@ -148,7 +159,6 @@ export class PouringAnimation {
   update(dt: number, time: number): void {
     const u = this.stream.material.uniforms;
     u.uTime.value = time;
-    u.uSparkle.value = this.sparkle;
     if (this.phase === 'idle' || !this.src || !this.dst || !this.cb) return;
     const src = this.src, dst = this.dst;
     const D = this.durations();
@@ -186,6 +196,8 @@ export class PouringAnimation {
       src.group.position.lerp(this.pose, Math.min(1, dt * 10));
       src.group.rotation.z = THREE.MathUtils.lerp(src.group.rotation.z, this.poseTilt, Math.min(1, dt * 10));
       this.streamHead = Math.min(1, this.streamHead + dt / (0.07 * this.speed));
+      // The stream swells as the lip floods, then thins toward the end of each unit.
+      this.flow = THREE.MathUtils.lerp(this.flow, 0.7 + 0.45 * Math.sin(Math.min(1, k * 1.15) * Math.PI) + 0.08 * Math.sin(time * 17), Math.min(1, dt * 12));
       if (k >= 1) {
         this.cb.onBeatEnd?.();
         const next = this.cb.nextBeat();
@@ -198,12 +210,14 @@ export class PouringAnimation {
           this.t = 0;
           this.fromPos.copy(src.group.position);
           this.tiltFrom = src.group.rotation.z;
+          this.spawnDrips(src, dst);
         }
       }
     } else if (this.phase === 'return') {
       const k = Math.min(1, this.t / D.ret);
       const e = ease(k);
       this.streamTail = Math.min(1, this.streamTail + dt / (0.08 * this.speed));
+      this.flow = Math.max(0.35, this.flow - dt * 4);
       src.group.position.lerpVectors(this.fromPos, src.home, e);
       src.group.position.y += Math.sin(k * Math.PI) * 0.15;
       src.group.rotation.z = THREE.MathUtils.lerp(this.tiltFrom, 0, ease(Math.min(1, k * 1.3)));
@@ -230,12 +244,30 @@ export class PouringAnimation {
     this.impacted = false;
     dst.blendTo(b.destColorAfter, b.sourceColor, 1);
     this.stream.material.uniforms.uColor.value.setRGB(b.sourceColor[0], b.sourceColor[1], b.sourceColor[2], THREE.SRGBColorSpace);
+    this.dripColor.copy(this.stream.material.uniforms.uColor.value);
     if (!this.streamOn) {
+      this.flow = 0.5;
       this.streamOn = true;
       this.streamHead = 0;
       this.streamTail = 0;
       this.cb?.onStreamStart?.();
     }
+  }
+
+  /** Two last drips leave the lip as the tube rights itself. */
+  private spawnDrips(src: TubeView, dst: TubeView): void {
+    if (!this.particles || this.speed > 1.5) return;
+    const dir = dst.home.x >= src.home.x ? 1 : -1;
+    src.group.updateMatrixWorld();
+    const lip = this.lipW.set(dir * src.shape.innerRadius * 0.95, src.shape.height + 0.02, 0).applyMatrix4(src.group.matrixWorld);
+    lip.y -= 0.03;
+    const floor = dst.surfaceWorldY();
+    const land = () => {
+      dst.splash(0.12);
+      this.onDrip?.();
+    };
+    this.particles.drop(lip, floor, this.dripColor, 0.08, land, dst.index);
+    if (Math.random() < 0.6) this.particles.drop(lip, floor, this.dripColor, 0.3, land, dst.index);
   }
 
   private updateStream(src: TubeView, dst: TubeView): void {
@@ -246,7 +278,7 @@ export class PouringAnimation {
     // Lip in world space (down-hill side of the tipped tube).
     const dir = dst.home.x >= src.home.x ? 1 : -1;
     src.group.updateMatrixWorld();
-    const lip = new THREE.Vector3(dir * src.shape.innerRadius * 0.95, src.shape.height + 0.02, 0).applyMatrix4(src.group.matrixWorld);
+    const lip = this.lipW.set(dir * src.shape.innerRadius * 0.95, src.shape.height + 0.02, 0).applyMatrix4(src.group.matrixWorld);
     const bottom = Math.min(lip.y - 0.05, dst.surfaceWorldY());
     const len = Math.max(0.05, lip.y - bottom);
     this.stream.position.set(lip.x, lip.y, lip.z);
@@ -254,6 +286,7 @@ export class PouringAnimation {
     const u = this.stream.material.uniforms;
     u.uHead.value = this.streamHead;
     u.uTail.value = this.streamTail;
+    u.uFlow.value = this.flow;
     this.stream.visible = this.streamTail < 1;
   }
 }

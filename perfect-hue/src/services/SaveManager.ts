@@ -5,9 +5,10 @@
  * when available (cloud progress), with localStorage as the always-on fallback.
  */
 import type { CrazyGamesService } from './CrazyGamesService';
+import { DEFAULT_COSMETICS, LEGACY_COSMETIC_IDS } from './Cosmetics';
 
 export const SAVE_KEY = 'perfect-hue.save';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface LevelRecord {
   stars: number;
@@ -24,7 +25,9 @@ export interface ColorEntry {
   date: string; // ISO date
   lab: [number, number, number];
   favorite?: boolean;
-  source: 'campaign' | 'endless' | 'daily' | 'lab';
+  /** Deliberately saved from the Lab (named recipe, palette member). */
+  saved?: boolean;
+  source: 'campaign' | 'endless' | 'daily' | 'lab' | 'world';
 }
 
 export interface Settings {
@@ -36,6 +39,10 @@ export interface Settings {
   pigmentLabels: boolean;
   quality: 'auto' | 'low' | 'medium' | 'high';
   holdToPour: boolean;
+  /** Interface appearance. 'auto' follows the system preference. */
+  appearance: 'light' | 'dark' | 'auto';
+  /** Gentle textual mixing hints (too dark, too warm…) under the comparison swatches. */
+  colorHints: boolean;
 }
 
 export interface SaveData {
@@ -48,19 +55,25 @@ export interface SaveData {
   settings: Settings;
   hints: number;
   stats: { pours: number; levelsCompleted: number; tutorialSeen: boolean };
+  /** Color the World: regions filled per illustration, completion dates (gallery). */
+  world: { progress: Record<string, number>; completed: Record<string, string> };
+  /** Lab palettes: named lists of collection entry ids. */
+  palettes: { name: string; ids: string[] }[];
 }
 
 export function defaultSave(): SaveData {
   return {
     version: SAVE_VERSION,
     campaign: { unlocked: 1, levels: {} },
-    cosmetics: { selected: { theme: 'midnight', shape: 'classic', glass: 'clear', pour: 'smooth', particles: 'confetti', ambient: 'theme' } },
+    cosmetics: { selected: { ...DEFAULT_COSMETICS } },
     collection: [],
     daily: { results: {}, streak: 0, lastDate: '' },
     endless: { bestStreak: 0, solved: 0, runSeed: 1, step: 0, streak: 0 },
-    settings: { sfx: 0.8, music: 0.45, reducedMotion: false, highContrast: false, showNumbers: true, pigmentLabels: false, quality: 'auto', holdToPour: true },
+    settings: { sfx: 0.8, music: 0.45, reducedMotion: false, highContrast: false, showNumbers: true, pigmentLabels: false, quality: 'auto', holdToPour: true, appearance: 'light', colorHints: true },
     hints: 5,
     stats: { pours: 0, levelsCompleted: 0, tutorialSeen: false },
+    world: { progress: {}, completed: {} },
+    palettes: [],
   };
 }
 
@@ -88,7 +101,13 @@ export function sanitize(raw: unknown): SaveData {
     d.campaign.levels[k] = { stars: Math.floor(num(lv.stars, 0, 0, 3)), accuracy: num(lv.accuracy, 0, 0, 100) };
   }
   const sel = obj(obj(r.cosmetics).selected);
-  for (const key of Object.keys(d.cosmetics.selected)) d.cosmetics.selected[key] = str(sel[key], d.cosmetics.selected[key]);
+  for (const key of Object.keys(d.cosmetics.selected)) {
+    let v = str(sel[key], d.cosmetics.selected[key]);
+    // v2 → v3: the neon/space looks were retired; map them to the closest neutral studio items.
+    const legacy = LEGACY_COSMETIC_IDS[key];
+    if (legacy && legacy[v]) v = legacy[v];
+    d.cosmetics.selected[key] = v;
+  }
   if (Array.isArray(r.collection)) {
     for (const e of r.collection.slice(0, 600)) {
       const o = obj(e);
@@ -105,7 +124,8 @@ export function sanitize(raw: unknown): SaveData {
         date: str(o.date, new Date(0).toISOString()),
         lab,
         favorite: bool(o.favorite, false),
-        source: (['campaign', 'endless', 'daily', 'lab'].includes(o.source as string) ? o.source : 'campaign') as ColorEntry['source'],
+        saved: o.saved === true || undefined,
+        source: (['campaign', 'endless', 'daily', 'lab', 'world'].includes(o.source as string) ? o.source : 'campaign') as ColorEntry['source'],
       });
     }
   }
@@ -136,10 +156,22 @@ export function sanitize(raw: unknown): SaveData {
     pigmentLabels: bool(s.pigmentLabels, false),
     quality: q === 'low' || q === 'medium' || q === 'high' || q === 'auto' ? q : 'auto',
     holdToPour: bool(s.holdToPour, true),
+    appearance: s.appearance === 'dark' || s.appearance === 'auto' ? s.appearance : 'light',
+    colorHints: bool(s.colorHints, true),
   };
   d.hints = Math.floor(num(r.hints, d.hints, 0, 99));
   const st = obj(r.stats);
   d.stats = { pours: Math.floor(num(st.pours, 0, 0, 1e9)), levelsCompleted: Math.floor(num(st.levelsCompleted, 0, 0, 1e7)), tutorialSeen: bool(st.tutorialSeen, false) };
+  const w = obj(r.world);
+  for (const [k, v] of Object.entries(obj(w.progress))) if (/^[a-z0-9-]{1,40}$/.test(k)) d.world.progress[k] = Math.floor(num(v, 0, 0, 64));
+  for (const [k, v] of Object.entries(obj(w.completed))) if (/^[a-z0-9-]{1,40}$/.test(k) && typeof v === 'string') d.world.completed[k] = v.slice(0, 40);
+  if (Array.isArray(r.palettes)) {
+    for (const p of r.palettes.slice(0, 50)) {
+      const o = obj(p);
+      if (!Array.isArray(o.ids)) continue;
+      d.palettes.push({ name: str(o.name, 'Palette').slice(0, 40), ids: o.ids.filter((x): x is string => typeof x === 'string').slice(0, 24) });
+    }
+  }
   return d;
 }
 

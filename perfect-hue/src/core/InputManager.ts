@@ -3,6 +3,10 @@ import type { SceneManager } from '../rendering/SceneManager';
 export interface InputTarget {
   tubeDown(i: number): void;
   release(): void;
+  dragStart(i: number): boolean;
+  dragMove(clientX: number, clientY: number, over: number): void;
+  dragEnd(over: number): void;
+  readonly isDragging: boolean;
   hover(i: number): void;
   key(action: 'undo' | 'restart' | 'hint' | 'back' | 'extra'): void;
 }
@@ -16,6 +20,7 @@ export class InputManager {
   target: InputTarget | null = null;
   enabled = true;
   private heldKey: string | null = null;
+  private down: { id: number; x: number; y: number; idx: number } | null = null;
 
   constructor(private canvas: HTMLCanvasElement, private scene: SceneManager) {
     canvas.style.touchAction = 'none';
@@ -46,18 +51,39 @@ export class InputManager {
     } catch {
       /* ignore */
     }
+    this.down = { id: e.pointerId, x: e.clientX, y: e.clientY, idx: i };
     if (i >= 0) this.target.tubeDown(i);
     else this.target.tubeDown(-1);
   };
 
   private onMove = (e: PointerEvent) => {
-    if (!this.enabled || !this.target || e.pointerType !== 'mouse') return;
-    this.target.hover(this.scene.hitTest(e.clientX, e.clientY));
-    this.canvas.style.cursor = this.scene.hitTest(e.clientX, e.clientY) >= 0 ? 'pointer' : 'default';
+    if (!this.enabled || !this.target) return;
+    const t = this.target;
+    const d = this.down;
+    if (d && d.id === e.pointerId) {
+      // A press that travels far enough becomes a drag (carry the tube to a container).
+      if (!t.isDragging && d.idx >= 0 && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) {
+        if (!t.dragStart(d.idx)) d.idx = -1;
+      }
+      if (t.isDragging) t.dragMove(e.clientX, e.clientY, this.scene.hitTest(e.clientX, e.clientY));
+      return;
+    }
+    if (e.pointerType !== 'mouse') return;
+    const over = this.scene.hitTest(e.clientX, e.clientY);
+    t.hover(over);
+    this.canvas.style.cursor = over >= 0 ? 'pointer' : 'default';
   };
 
-  private onUp = () => {
-    this.target?.release();
+  private onUp = (e?: Event) => {
+    const t = this.target;
+    this.down = null;
+    if (!t) return;
+    if (t.isDragging) {
+      const pe = e as PointerEvent | undefined;
+      const over = pe && pe.type === 'pointerup' && typeof pe.clientX === 'number' ? this.scene.hitTest(pe.clientX, pe.clientY) : -1;
+      t.dragEnd(over);
+    }
+    t.release();
   };
 
   private onKey = (e: KeyboardEvent) => {

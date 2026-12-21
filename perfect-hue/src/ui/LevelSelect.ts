@@ -6,6 +6,7 @@ export class LevelSelect {
   readonly root: HTMLDivElement;
   private tabs = h('div', { class: 'chapter-tabs', role: 'tablist' });
   private grid = h('div', { class: 'level-grid' });
+  private note = h('div', { class: 'chapter-note' });
   private chapter = 1;
   private unlocked = 1;
   private records: Record<string, LevelRecord> = {};
@@ -14,6 +15,7 @@ export class LevelSelect {
     this.root = h('div', { class: 'screen dim' },
       h('div', { class: 'screen-header' }, h('button', { class: 'icon-btn', 'aria-label': 'Back', onClick: () => onBack() }, svg(ICONS.back)), h('h2', {}, 'Levels')),
       this.tabs,
+      this.note,
       h('div', { class: 'scrollable', style: 'width:100%;display:flex;justify-content:center;flex:1' }, this.grid),
     );
     parent.append(this.root);
@@ -37,11 +39,12 @@ export class LevelSelect {
       const locked = this.unlocked < c.range[0];
       let earned = 0;
       for (let i = c.range[0]; i <= c.range[1]; i++) earned += this.records[i]?.stars ?? 0;
-      const b = h('button', { role: 'tab', 'aria-pressed': String(c.id === this.chapter), onClick: () => { this.chapter = c.id; this.render(); } }, `${locked ? '🔒 ' : ''}${c.id}. ${c.name} · ${earned}★`);
+      const b = h('button', { role: 'tab', 'aria-pressed': String(c.id === this.chapter), onClick: () => { this.chapter = c.id; this.render(); } }, `${c.id} · ${c.name}${locked ? '' : ` · ${earned}★`}`);
       this.tabs.append(b);
     }
     this.grid.innerHTML = '';
     const ch = CHAPTERS.find((c) => c.id === this.chapter)!;
+    this.note.textContent = `Levels ${ch.range[0]}–${ch.range[1]} · ${ch.note}`;
     for (let i = ch.range[0]; i <= ch.range[1]; i++) {
       const locked = i > this.unlocked;
       const rec = this.records[i];

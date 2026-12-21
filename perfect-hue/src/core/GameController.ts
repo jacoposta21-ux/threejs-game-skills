@@ -13,7 +13,7 @@ import { solutionStateKeys, solutionPrefix, beamSolve } from '../levels/LevelSol
 import { PIGMENT_COUNT, PIGMENTS } from '../colors/Pigments';
 import { nameColor } from '../colors/ColorNaming';
 
-export type Mode = 'campaign' | 'endless' | 'daily' | 'lab';
+export type Mode = 'campaign' | 'endless' | 'daily' | 'lab' | 'world';
 
 export interface LevelResult {
   stars: number;
@@ -34,7 +34,11 @@ export interface ControllerHooks {
   onFirstPour(): void;
 }
 
-const LAB_PIGMENTS = 5;
+const _spark = new THREE.Color();
+
+/** Modes whose source tubes are bottomless dispensers (no scarcity, snapshot undo). */
+export const isDispenserMode = (m: Mode): boolean => m === 'lab' || m === 'world';
+
 
 /** Orchestrates one play session: rules (GameState), undo, input intents, visuals and audio. */
 export class GameController implements InputTarget {
@@ -42,7 +46,16 @@ export class GameController implements InputTarget {
   level!: LevelDef;
   state!: GameState;
   undo = new UndoManager();
-  private labUndo: number[][][] = [];
+  private snapUndo: number[][][] = [];
+  private dispensers = new Map<number, number[]>();
+  private dragging = false;
+  private dragIdx = -1;
+  private dragOver = -1;
+  private dragDwell = 0;
+  private pendingDeselect = false;
+  private dragPoint = new THREE.Vector3();
+  private dragOffset = new THREE.Vector3();
+  private hasDragPoint = false;
   selected: number | null = null;
   private holding = false;
   holdEnabled = true;
@@ -66,7 +79,11 @@ export class GameController implements InputTarget {
     this.level = level;
     this.state = new GameState(level);
     this.undo.clear();
-    this.labUndo = [];
+    this.snapUndo = [];
+    this.dispensers.clear();
+    if (isDispenserMode(mode)) level.tubes.forEach((t, i) => t.role === 'source' && this.dispensers.set(i, t.contents.slice()));
+    this.dragging = false;
+    this.pendingDeselect = false;
     this.selected = null;
     this.holding = false;
     this.moves = 0;
@@ -75,8 +92,11 @@ export class GameController implements InputTarget {
     this.matched.clear();
     this.hinted = null;
     this.firstPourDone = false;
-    this.solutionKeys = mode === 'lab' ? new Map() : solutionStateKeys(new GameState(level), level.solution);
+    this.solutionKeys = isDispenserMode(mode) ? new Map() : solutionStateKeys(new GameState(level), level.solution);
     this.scene.buildTubes(this.state.tubes.map((t) => ({ capacity: t.capacity, isTarget: t.role === 'target' })));
+    this.state.tubes.forEach((t, i) => {
+      if (t.role === 'target' && t.target !== undefined) this.scene.tubes[i].setTargetColor(mixCached(level.targets[t.target].composition).rgb);
+    });
     this.syncVisuals();
     this.active = true;
     this.hooks.onStateChanged();
@@ -84,7 +104,7 @@ export class GameController implements InputTarget {
 
   static labLevel(): LevelDef {
     const tubes = [];
-    for (let p = 0; p < LAB_PIGMENTS; p++) {
+    for (let p = 0; p < PIGMENT_COUNT; p++) {
       const u = new Array(PIGMENT_COUNT).fill(0);
       u[p] = 12;
       tubes.push({ role: 'source' as const, capacity: 12, contents: compFromUnits(u) });
@@ -165,25 +185,126 @@ export class GameController implements InputTarget {
       return;
     }
     if (this.selected === i) {
-      this.select(null);
-      this.audio.deselect();
+      // Deselect on release unless the press turns into a drag.
+      this.pendingDeselect = true;
       return;
     }
-    const from = this.selected;
-    const err = this.state.canPour(from, i);
+    this.tryPour(this.selected, i, this.holdEnabled);
+  }
+
+  private tryPour(from: number, to: number, hold: boolean): boolean {
+    const err = this.state.canPour(from, to);
     if (err === 'full') {
       this.audio.invalid();
-      this.hooks.onInvalid('That tube is full.');
-      this.shake(i);
-      return;
+      this.hooks.onInvalid('That container is full.');
+      this.shake(to);
+      return false;
     }
-    if (err) return;
-    this.holding = this.holdEnabled;
-    this.beginPour(from, i);
+    if (err) return false;
+    this.holding = hold;
+    this.beginPour(from, to);
+    return true;
   }
 
   release(): void {
     this.holding = false;
+    if (this.pendingDeselect) {
+      this.pendingDeselect = false;
+      if (this.selected !== null && !this.scene.pour.busy) {
+        this.select(null);
+        this.audio.deselect();
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ drag to pour
+  /** A press that moved: pick the tube up and carry it. Returns false if not draggable. */
+  dragStart(i: number): boolean {
+    if (!this.active || this.complete || this.scene.pour.busy || i < 0) return false;
+    if (this.selected !== i) {
+      if (compTotal(this.state.tubes[i].comp) < UNIT) return false;
+      this.select(i);
+    }
+    this.pendingDeselect = false;
+    this.dragging = true;
+    this.dragIdx = i;
+    this.dragOver = -1;
+    this.dragDwell = 0;
+    this.hasDragPoint = false;
+    return true;
+  }
+
+  dragMove(clientX: number, clientY: number, over: number): void {
+    if (!this.dragging) return;
+    const t = this.scene.tubes[this.dragIdx];
+    if (!t) return;
+    if (this.scene.screenToWorld(clientX, clientY, this.dragPoint)) {
+      if (!this.hasDragPoint) {
+        // Keep the grab point under the finger instead of snapping the tube's base to it.
+        this.dragOffset.copy(t.group.position).sub(this.dragPoint);
+        this.dragOffset.y = Math.max(this.dragOffset.y, -t.shape.height * 0.9);
+        this.hasDragPoint = true;
+      }
+    }
+    const valid = over >= 0 && over !== this.dragIdx && this.state.canPour(this.dragIdx, over) === null;
+    const next = valid ? over : -1;
+    if (next !== this.dragOver) {
+      this.hover(next);
+      this.dragOver = next;
+      this.dragDwell = 0;
+    }
+  }
+
+  /** Released while carrying: pour into the tube underneath, or put it back. */
+  dragEnd(over: number): void {
+    if (!this.dragging) return;
+    this.dragging = false;
+    this.hover(-1);
+    const from = this.dragIdx;
+    this.dragIdx = -1;
+    if (this.scene.pour.busy) {
+      this.holding = false;
+      return;
+    }
+    if (over >= 0 && over !== from && this.selected === from) {
+      if (this.tryPour(from, over, false)) return;
+    }
+    if (this.selected === from) {
+      this.select(null);
+      this.audio.setDown();
+    }
+  }
+
+  /** Bottomless source (Lab / Color the World). */
+  isDispenser(i: number): boolean {
+    return this.dispensers.has(i);
+  }
+
+  /** Refill a lab beaker from a saved recipe (fractions), apportioned exactly in micro-units. */
+  fillFromRecipe(i: number, recipe: number[], units: number): boolean {
+    if (!isDispenserMode(this.mode) || this.dispensers.has(i) || this.scene.pour.busy) return false;
+    const t = this.state.tubes[i];
+    if (!t) return false;
+    units = Math.min(units, t.capacity);
+    const total = units * UNIT;
+    const sum = recipe.reduce((a, b) => a + Math.max(0, b), 0);
+    if (sum <= 0) return false;
+    const raw = recipe.map((f) => (Math.max(0, f) / sum) * total);
+    const comp = raw.map(Math.floor);
+    let rest = total - comp.reduce((a, b) => a + b, 0);
+    const order = raw.map((v, k) => [v - Math.floor(v), k]).sort((a, b) => b[0] - a[0]);
+    for (let k = 0; rest > 0; k = (k + 1) % order.length, rest--) comp[order[k][1]]++;
+    this.snapUndo.push(this.state.serialize());
+    t.comp = comp;
+    this.syncVisuals();
+    this.scene.tubes[i].splash(0.6);
+    this.audio.bubbles(4);
+    this.hooks.onStateChanged();
+    return true;
+  }
+
+  get isDragging(): boolean {
+    return this.dragging;
   }
 
   key(action: 'undo' | 'restart' | 'hint' | 'back' | 'extra'): void {
@@ -204,7 +325,19 @@ export class GameController implements InputTarget {
       this.scene.tubes[i].selected = 1;
       this.audio.select();
     }
+    this.markValid();
     this.hooks.onSelection(i);
+  }
+
+  /** Quietly mark every container the selected tube can pour into. */
+  private markValid(): void {
+    const sel = this.selected;
+    this.scene.tubes.forEach((t, j) => (t.valid = sel !== null && j !== sel && this.state.canPour(sel, j) === null));
+  }
+
+  /** Whether tube j can currently receive from the selection (for UI cues). */
+  canReceive(j: number): boolean {
+    return this.selected !== null && j !== this.selected && !this.scene.pour.busy && this.state.canPour(this.selected, j) === null;
   }
 
   private shakeT = new Map<number, number>();
@@ -216,11 +349,13 @@ export class GameController implements InputTarget {
   // ------------------------------------------------------------ pouring
   private applyOne(from: number, to: number): PourBeat {
     const color = mixCached(this.state.tubes[from].comp).rgb;
-    if (this.mode === 'lab') this.labUndo.push(this.state.serialize());
+    const snapshot = isDispenserMode(this.mode);
+    if (snapshot) this.snapUndo.push(this.state.serialize());
     const rec = this.state.pour(from, to);
-    if (this.mode === 'lab') {
-      // Lab dispensers never run dry.
-      if (from < LAB_PIGMENTS) this.state.tubes[from].comp = compFromUnits(this.labUnits(from));
+    if (snapshot) {
+      // Dispensers never run dry.
+      const full = this.dispensers.get(from);
+      if (full) this.state.tubes[from].comp = full.slice();
     } else this.undo.push(rec);
     this.moves++;
     const dst = this.state.tubes[to];
@@ -234,16 +369,12 @@ export class GameController implements InputTarget {
     };
   }
 
-  private labUnits(p: number): number[] {
-    const u = new Array(PIGMENT_COUNT).fill(0);
-    u[p] = 12;
-    return u;
-  }
-
   private beginPour(from: number, to: number): void {
     const src = this.scene.tubes[from], dst = this.scene.tubes[to];
     src.selected = 0;
     this.selected = null;
+    this.pendingDeselect = false;
+    this.markValid();
     this.hooks.onSelection(null);
     const destHadLiquid = compTotal(this.state.tubes[to].comp) > 0;
     const first = this.applyOne(from, to);
@@ -271,7 +402,7 @@ export class GameController implements InputTarget {
       },
       onFinished: () => {
         this.audio.pourStop();
-        this.audio.glassTap(0.5, 0.9);
+        this.audio.setDown();
         this.refreshMatched(true);
         this.hooks.onStateChanged();
         this.checkComplete();
@@ -291,7 +422,7 @@ export class GameController implements InputTarget {
         if (announce) {
           this.audio.targetComplete(s.stars);
           const top = this.scene.worldTop(s.tube);
-          this.scene.particles.sparkle(top, new THREE.Color(1, 0.85, 0.45), 30);
+          this.scene.particles.sparkle(top, _spark.set(this.level.targets[s.index].hex), 22);
           this.hooks.onTargetMatched(s.index, s.stars);
         }
       } else if (!s.matched) this.matched.delete(s.index);
@@ -315,8 +446,8 @@ export class GameController implements InputTarget {
       this.audio.pourStop();
     }
     let ok = false;
-    if (this.mode === 'lab') {
-      const snap = this.labUndo.pop();
+    if (isDispenserMode(this.mode)) {
+      const snap = this.snapUndo.pop();
       if (snap) {
         snap.forEach((c, i) => (this.state.tubes[i].comp = c.slice()));
         ok = true;
@@ -332,12 +463,12 @@ export class GameController implements InputTarget {
   }
 
   canUndo(): boolean {
-    return this.mode === 'lab' ? this.labUndo.length > 0 : this.undo.canUndo();
+    return isDispenserMode(this.mode) ? this.snapUndo.length > 0 : this.undo.canUndo();
   }
 
   /** Suggests a useful next move. Returns false when no hint could be given. */
   hint(): boolean {
-    if (!this.active || this.complete || this.mode === 'lab' || this.scene.pour.busy) return false;
+    if (!this.active || this.complete || isDispenserMode(this.mode) || this.scene.pour.busy) return false;
     const extra = this.extraTubes;
     // 1) On the recorded solution path: the exact next move is guaranteed correct.
     const k = solutionPrefix(this.state, this.solutionKeys, extra);
@@ -410,8 +541,9 @@ export class GameController implements InputTarget {
 
   /** Lab: empty a beaker (no failure state, just a reset of that vessel). */
   labEmpty(i: number): void {
-    if (this.mode !== 'lab' || i < LAB_PIGMENTS || this.scene.pour.busy) return;
-    this.labUndo.push(this.state.serialize());
+    if (!isDispenserMode(this.mode) || this.dispensers.has(i) || this.scene.pour.busy) return;
+    if (compTotal(this.state.tubes[i].comp) <= 0) return;
+    this.snapUndo.push(this.state.serialize());
     this.state.tubes[i].comp = emptyComp();
     this.syncVisuals();
     this.audio.bubbles(3);
@@ -422,10 +554,32 @@ export class GameController implements InputTarget {
   private update(dt: number): void {
     if (!this.active) return;
     const pair = this.scene.pour.pouringPair;
+    if (this.dragging && this.dragOver >= 0 && this.holdEnabled) {
+      // Hovering a carried tube over a valid container starts a continuous pour.
+      this.dragDwell += dt;
+      if (this.dragDwell > 0.28 && this.selected === this.dragIdx) {
+        const over = this.dragOver;
+        const from = this.dragIdx;
+        this.dragging = false;
+        this.hover(-1);
+        this.tryPour(from, over, true);
+        return;
+      }
+    }
     this.scene.tubes.forEach((t, i) => {
       if (pair && pair[0] === i) return;
+      if (this.dragging && i === this.dragIdx && this.hasDragPoint) {
+        const k = Math.min(1, dt * 18);
+        t.group.position.x += (this.dragPoint.x + this.dragOffset.x - t.group.position.x) * k;
+        t.group.position.y += (Math.max(t.home.y, this.dragPoint.y + this.dragOffset.y) - t.group.position.y) * k;
+        // Lean slightly in the direction of travel for a sense of weight.
+        t.group.rotation.z += (THREE.MathUtils.clamp((t.home.x - t.group.position.x) * 0.08, -0.25, 0.25) - t.group.rotation.z) * k;
+        return;
+      }
+      if (t.group.rotation.z !== 0 && !(pair && pair[0] === i)) t.group.rotation.z *= Math.max(0, 1 - dt * 12);
       const lift = this.selected === i ? 0.32 : 0;
       const targetY = t.home.y + lift;
+      t.group.position.x += (t.home.x - t.group.position.x) * Math.min(1, dt * 14);
       t.group.position.y += (targetY - t.group.position.y) * Math.min(1, dt * 14);
       const sh = this.shakeT.get(i);
       if (sh !== undefined) {

@@ -5,8 +5,13 @@ to recreate target colours at the right volume. Red and yellow make orange, yell
 make green, white tints, black shades — mixed with a spectral paint model, not RGB
 averaging.
 
-Built with Three.js, Vite and TypeScript. All art, shaders, music and sound effects are
-procedural, so the game ships with no binary assets (about 190 KB gzipped).
+Built with Three.js, Vite and TypeScript. All art, shaders, illustrations, music and sound
+effects are procedural or drawn in code, so the game ships with no binary assets.
+
+**2.0** gives it a quiet studio look (ivory paper, matte shelves, clear glass, pigments as
+the only saturated colour), living liquids (pigment filaments that swirl and diffuse,
+ripples, drips, inertia), drag-to-pour, a TARGET | YOUR MIX comparison panel, a 12-chapter
+campaign, the Color the World mode with 22 illustrations, and a fuller Creative Lab.
 
 ## Run it
 
@@ -37,10 +42,14 @@ If Playwright's pinned browser is not installed, point it at any Chromium build:
 
 ## How to play
 
-* Tap a tube to pick it up, tap another to pour one unit. Hold the destination to keep
-  pouring.
-* Each target flask shows the colour and volume it needs. Fill it exactly; the accuracy
-  ring shows how close your mix is (CIEDE2000). 95 % ★, 98 % ★★, 99.9 % ★★★.
+* Drag a tube onto another to pour one unit, or tap one and then the other. Hold (or keep
+  a carried tube over the destination) to keep pouring; let go to stop at once. Valid
+  destinations show a small chevron while a tube is held.
+* The comparison panel shows TARGET and YOUR MIX side by side, the match to one decimal
+  (CIEDE2000), a precision bar with the required mark and, optionally, a hint such as
+  "Too dark" or "Not saturated enough" that never reveals the recipe. Fill the flask
+  exactly: 95 % ★, 98 % ★★, 99.9 % ★★★.
+* Level 1 is the tutorial: a gesture guide shows the first pour.
 * Undo is unlimited; restart is free; hints use tokens (earned by clearing levels).
 * Keyboard: `1`–`0`, `-`, `=` select tubes · `Z`/`Backspace` undo · `R` restart · `H` hint ·
   `E` extra tube · `Esc` back.
@@ -49,12 +58,13 @@ If Playwright's pinned browser is not installed, point it at any Chromium build:
 
 | Mode | |
 | ---- | --- |
-| Campaign | 300 levels in 9 chapters, from first colours to colour mastery |
-| Endless | generated puzzles that get harder as your streak grows |
-| Daily Challenge | one date-seeded puzzle for everyone, with a streak calendar |
-| Creative Lab | unlimited pigments, no goals; name and save colours, build palettes |
-| Collection | every colour you discover, grouped into 9 categories with recipe, hex and date |
-| Customize | 8 themes, tube shapes, glass styles, pour effects, particles and ambience — unlocked with stars |
+| Campaign | 300 levels in 12 chapters: first colours, proportions, light & saturation, premixed pigments, multiple targets, limited resources, correcting mixes, palette reproduction, gradients, mystery pigments, intermediate mixes, mastery. Each chapter opens with a gentle level, then easy/medium/hard alternate with a calm level every eighth. |
+| Color the World | 22 code-drawn illustrations (3–12 colours each). Mix each colour to paint its regions; finished works go to a permanent gallery. |
+| Endless | a fresh run of generated puzzles every time, richer as the run goes on |
+| Daily Challenge | one date-seeded puzzle for everyone, with streak and calendar |
+| Creative Lab | bottomless pigments, four beakers, HEX + RGB, saved named colours, palettes, PNG export, "mix again" from any saved recipe |
+| Collection | a swatch book of every colour discovered, with name, HEX, RGB, recipe, category, date and source |
+| Studio | environments (each with light and dark palettes), shelf surfaces, containers, glass, mixing effects and ambience; unlocked with stars, purely aesthetic |
 
 ## Architecture
 
@@ -97,16 +107,19 @@ Upload the contents of `dist/` after `npm run build`.
 
 ## Saves
 
-`perfect-hue.save` in localStorage, versioned (currently v2, with a v1 migration). Every
+`perfect-hue.save` in localStorage, versioned (currently v3, with v1 and v2 migrations; retired 1.x looks map onto the new
+studio items and all progress, stars, records, colours and settings are kept). Every
 field is validated on load; unreadable saves are backed up to `perfect-hue.save.corrupt`
 and the game starts fresh instead of crashing. Writes are debounced.
 
 ## Accessibility and performance
 
-Reduced motion, high-contrast mode, numeric accuracy and unit counts, pigment symbols
-(● ▲ ■ ○ ◆) with composition bars, full keyboard play, separate music/SFX volume.
+Reduced motion, high-contrast mode, light/dark/system appearance, numeric accuracy and
+unit counts, textual colour hints, pigment symbols (● ▲ ■ ○ ◆) with composition bars,
+full keyboard play, separate music/SFX volume.
 Adaptive resolution with low/medium/high/auto quality, rendering pauses when the tab is
-hidden, safe-area insets on notched phones, no page scrolling.
+hidden, WebGL context loss is handled, particles and drops are pooled, safe-area insets
+on notched phones, a dedicated one-row HUD for short landscape screens, no page scrolling.
 
 ## Deviations from the original brief
 
@@ -117,5 +130,7 @@ hidden, safe-area insets on notched phones, no page scrolling.
   ad, rather than being unlimited.
 * **Cosmetics** unlock only with campaign stars; rewarded ads are not used for cosmetics.
 * **Art and audio** are entirely procedural (no generated or licensed assets were used);
-  no reference image was provided with the brief, so the visual direction follows the
-  written description (deep navy/purple lab, premium glass, glossy liquids).
+  2.0 replaced the original navy/purple look with the neutral studio direction requested
+  in the 2.0 brief.
+* **Liquid motion** is a shader approximation (domain-warped filaments, surface ripples,
+  spring-damped sloshing), not a fluid simulation; it never affects the mixing maths.

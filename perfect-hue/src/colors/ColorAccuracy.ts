@@ -27,8 +27,8 @@ export function starsFor(acc: number): number {
   return 0;
 }
 
+/** Always one decimal ("98.7%"), never rounding up into a better star band. */
 export function formatAccuracy(acc: number): string {
   if (acc >= 99.95) return '100%';
-  if (acc >= 99) return acc.toFixed(1) + '%';
-  return Math.floor(acc) + '%';
+  return (Math.floor(Math.max(0, acc) * 10) / 10).toFixed(1) + '%';
 }

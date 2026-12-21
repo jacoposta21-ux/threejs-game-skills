@@ -10,6 +10,7 @@ export interface Tube {
   comp: Composition;
   target?: number;
   extra?: boolean;
+  mystery?: boolean;
 }
 
 export interface TargetStatus {
@@ -37,7 +38,7 @@ export class GameState {
   readonly targetLabs: Lab[];
 
   constructor(public readonly level: LevelDef) {
-    this.tubes = level.tubes.map((t) => ({ role: t.role, capacity: t.capacity, comp: t.contents.slice(), target: t.target }));
+    this.tubes = level.tubes.map((t) => ({ role: t.role, capacity: t.capacity, comp: t.contents.slice(), target: t.target, mystery: t.mystery }));
     // Target colour is derived from the exact target composition (not the rounded hex).
     this.targetLabs = level.targets.map((t) => (compTotal(t.composition) > 0 ? mixCached(t.composition).lab : rgbToLab(hexToRgb(t.hex))));
   }

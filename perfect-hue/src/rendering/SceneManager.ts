@@ -4,7 +4,7 @@ import { PouringAnimation } from './PouringAnimation';
 import { ParticleSystem } from './ParticleSystem';
 import { backgroundVertex, backgroundFragment } from './shaders/background';
 import type { ShapeId } from './TubeShape';
-import type { Theme } from '../services/Cosmetics';
+import type { Palette, SupportKind } from '../services/Cosmetics';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -64,7 +64,13 @@ export class SceneManager {
   private shelves = new THREE.Group();
   private tubeRoot = new THREE.Group();
   private shadowTex = makeShadowTexture();
-  private glass: GlassStyle = { tint: new THREE.Color(1, 1, 1), frost: 0, iridescence: 0 };
+  private glass: GlassStyle = {
+    tint: new THREE.Color(1, 1, 1), frost: 0, smoke: 0, wall: new THREE.Color('#F3EEE6'), wallLow: new THREE.Color('#E6DDCF'),
+    dark: 0, ink: new THREE.Color('#2A2622'), shadow: new THREE.Color('#5A4A38'), mixStyle: 0, mixSpeed: 1,
+  };
+  private support = { kind: 'oak' as SupportKind, top: new THREE.Color('#C9A57A'), front: new THREE.Color('#A9845A'), grain: 1 };
+  /** Set while the WebGL context is lost; rendering resumes when it is restored. */
+  contextLost = false;
   private shapeId: ShapeId = 'classic';
   private insets: Insets = { top: 0, bottom: 0, left: 0, right: 0 };
   private bounds = new THREE.Box3();
@@ -81,14 +87,21 @@ export class SceneManager {
   reducedMotion = false;
   paused = false;
   onFrame: ((dt: number) => void) | null = null;
-  private shelfColor = new THREE.Color('#2a2470');
-  private light = false;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', stencil: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping; // liquids must show their true colour
-    this.renderer.setClearColor(0x080b24, 1);
+    this.renderer.setClearColor(0xf3eee6, 1);
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      // three.js re-uploads geometry, programs and textures lazily on the next render.
+      this.contextLost = false;
+      this.resize();
+    });
 
     this.bg = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
@@ -98,19 +111,18 @@ export class SceneManager {
         depthWrite: false,
         depthTest: false,
         uniforms: {
-          uTop: { value: new THREE.Color() },
-          uBottom: { value: new THREE.Color() },
-          uGlowA: { value: new THREE.Color() },
-          uGlowB: { value: new THREE.Color() },
-          uTime: { value: 0 },
+          uWall: { value: new THREE.Color() },
+          uWallLow: { value: new THREE.Color() },
           uAspect: { value: 1 },
-          uPattern: { value: 1 },
+          uDark: { value: 0 },
+          uHorizon: { value: 0.3 },
         },
       }),
     );
     this.bg.frustumCulled = false;
     this.bg.renderOrder = -100;
     this.scene.add(this.bg, this.particles.group, this.shelves, this.tubeRoot, this.pour.stream);
+    this.pour.particles = this.particles;
 
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => {
@@ -125,25 +137,45 @@ export class SceneManager {
   }
 
   // ---------------------------------------------------------------- settings
-  setTheme(theme: Theme): void {
+  setTheme(p: Palette, dark: boolean): void {
     const u = this.bg.material.uniforms;
-    u.uTop.value.set(theme.top);
-    u.uBottom.value.set(theme.bottom);
-    u.uGlowA.value.set(theme.glowA).multiplyScalar(theme.light ? 0.35 : 0.55);
-    u.uGlowB.value.set(theme.glowB).multiplyScalar(theme.light ? 0.35 : 0.5);
-    this.particles.setTheme(theme.particle, theme.light);
-    this.shelfColor.set(theme.shelf);
-    this.light = theme.light;
-    this.glass.tint.set(theme.glassTint);
-    for (const t of this.tubes) t.setStyle(this.glass);
+    u.uWall.value.set(p.wall);
+    u.uWallLow.value.set(p.wallLow);
+    u.uDark.value = dark ? 1 : 0;
+    this.renderer.setClearColor(p.wall, 1);
+    this.particles.setTheme(p.ink, !dark);
+    this.glass.wall.set(p.wall);
+    this.glass.wallLow.set(p.wallLow);
+    this.glass.dark = dark ? 1 : 0;
+    this.glass.ink.set(dark ? '#F4F0EA' : p.ink);
+    this.glass.shadow.set(p.shadow);
+    this.restyle();
+  }
+
+  setGlass(frost: number, smoke: number, amber: boolean): void {
+    this.glass.frost = frost;
+    this.glass.smoke = smoke;
+    this.glass.tint.set(amber ? '#ffd9a0' : '#ffffff');
+    this.restyle();
+  }
+
+  setMixing(style: number, speed: number): void {
+    this.glass.mixStyle = style;
+    this.glass.mixSpeed = speed;
+    this.restyle();
+  }
+
+  setSupport(kind: SupportKind, top: string, front: string, grain: number): void {
+    this.support.kind = kind;
+    this.support.top.set(top);
+    this.support.front.set(front);
+    this.support.grain = grain;
     this.rebuildShelves();
   }
 
-  setGlass(frost: number, iridescence: number, amber: boolean): void {
-    this.glass.frost = frost;
-    this.glass.iridescence = iridescence;
-    if (amber) this.glass.tint.set('#ffcf8a');
+  private restyle(): void {
     for (const t of this.tubes) t.setStyle(this.glass);
+    this.rebuildShelves();
   }
 
   setShape(shape: ShapeId): void {
@@ -164,10 +196,6 @@ export class SceneManager {
     this.particles.reducedMotion = on;
     this.pour.speed = on ? 0.5 : 1;
     for (const t of this.tubes) t.reducedMotion = on;
-  }
-
-  setPourSparkle(v: number): void {
-    this.pour.sparkle = v;
   }
 
   setInsets(i: Insets): void {
@@ -278,28 +306,51 @@ export class SceneManager {
     const sp = this.spacing();
     for (const row of this.rows) {
       const y = this.tubes[row[0]].home.y;
-      const width = row.length * sp + 0.25;
-      const geo = new THREE.BoxGeometry(width, 0.09, 1.05);
-      const top = this.shelfColor.clone().lerp(new THREE.Color(1, 1, 1), this.light ? 0.4 : 0.18);
+      const width = row.length * sp + 0.5;
+      const geo = new THREE.BoxGeometry(width, 0.16, 1.1, 1, 1, 1);
       const mat = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        uniforms: { uTop: { value: top }, uFront: { value: this.shelfColor.clone() }, uW: { value: width } },
+        uniforms: {
+          uTop: { value: this.support.top.clone() },
+          uFront: { value: this.support.front.clone() },
+          uW: { value: width },
+          uGrain: { value: this.support.grain },
+          uSeed: { value: y * 3.1 },
+        },
         vertexShader: /* glsl */ `varying vec3 vN; varying vec3 vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-        fragmentShader: /* glsl */ `uniform vec3 uTop; uniform vec3 uFront; uniform float uW; varying vec3 vN; varying vec3 vP;
-          void main(){ float edge = smoothstep(uW*0.5, uW*0.5-0.6, abs(vP.x));
-            vec3 c = vN.y > 0.5 ? uTop : uFront * 0.8; float a = vN.y > 0.5 ? 0.55 : 0.85;
-            if (vN.z > 0.5 && vP.y > 0.03) { c += vec3(0.35); a = 0.9; }
-            gl_FragColor = vec4(c, a * edge);
+        fragmentShader: /* glsl */ `uniform vec3 uTop; uniform vec3 uFront; uniform float uW; uniform float uGrain; uniform float uSeed; varying vec3 vN; varying vec3 vP;
+          float h1(float x){ return fract(sin(x * 127.1 + uSeed) * 43758.5); }
+          float n1(float x){ float i = floor(x); float f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+          void main(){
+            bool top = vN.y > 0.5; bool front = vN.z > 0.5;
+            vec3 c = top ? uTop : (front ? uFront : uFront * 0.86);
+            float x = vP.x, z = vP.z;
+            // Material grain: 1 wood, 2 marble veins, 3 brushed metal.
+            if (uGrain > 0.5 && uGrain < 1.5) { float g = n1(z * 9.0 + n1(x * 0.6) * 3.0) * 0.6 + n1(z * 31.0 + x * 0.3) * 0.4; c *= 0.9 + g * 0.16; }
+            else if (uGrain > 1.5 && uGrain < 2.5) { float v = abs(sin(x * 1.7 + z * 2.3 + n1(x * 2.0 + z) * 4.0)); c *= 1.0 - smoothstep(0.08, 0.0, v) * 0.12; }
+            else if (uGrain > 2.5) { c *= 0.95 + n1(z * 140.0 + x * 0.2) * 0.1; }
+            // Soft studio light: the top catches the softbox toward the back, a thin bright bevel on the front edge.
+            if (top) c *= mix(0.94, 1.06, smoothstep(0.55, -0.55, z));
+            if (front) { c *= mix(0.88, 1.0, smoothstep(-0.08, 0.08, vP.y)); c = mix(c, vec3(1.0), smoothstep(0.05, 0.08, vP.y) * 0.18); }
+            // Ends fade softly into the backdrop.
+            float edge = smoothstep(uW * 0.5, uW * 0.5 - 0.7, abs(x));
+            gl_FragColor = vec4(c, 1.0);
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.97, 1.0 - edge);
           #include <colorspace_fragment>
           }`,
       });
       const shelf = new THREE.Mesh(geo, mat);
-      shelf.position.set(0, y - 0.05, 0.05);
+      shelf.position.set(0, y - 0.085, 0.05);
       shelf.renderOrder = -2;
       this.shelves.add(shelf);
     }
-    for (const t of this.tubes) (t.shadow.material as THREE.MeshBasicMaterial).color.set(this.light ? 0x3a3050 : 0x000000);
+  }
+
+  /** The backdrop sweep curves into the table just behind the lowest shelf. */
+  private updateHorizon(): void {
+    let low = -1;
+    if (this.rows.length && this.tubes.length) low = this.tubes[this.rows[this.rows.length - 1][0]].home.y;
+    const v = new THREE.Vector3(0, low, -0.5).project(this.camera);
+    this.bg.material.uniforms.uHorizon.value = THREE.MathUtils.clamp(v.y * 0.5 + 0.5, 0.05, 0.8);
   }
 
   private viewSize(): { w: number; h: number } {
@@ -326,6 +377,7 @@ export class SceneManager {
     this.camera.setViewOffset(w, h, -dx, -dy, w, h);
     this.camera.updateProjectionMatrix();
     this.bg.material.uniforms.uAspect.value = w / h;
+    this.updateHorizon();
   }
 
   resize(): void {
@@ -374,6 +426,18 @@ export class SceneManager {
     return best;
   }
 
+  private ray = new THREE.Raycaster();
+  private ndc = new THREE.Vector2();
+  private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
+  /** Pointer position projected onto the tube plane (z = 0) in world units. */
+  screenToWorld(clientX: number, clientY: number, target: THREE.Vector3): THREE.Vector3 | null {
+    const rect = this.canvas.getBoundingClientRect();
+    this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.ray.setFromCamera(this.ndc, this.camera);
+    return this.ray.ray.intersectPlane(this.plane, target);
+  }
+
   worldTop(i: number): THREE.Vector3 {
     const t = this.tubes[i];
     return new THREE.Vector3(t.home.x, t.home.y + t.shape.height, 0);
@@ -394,7 +458,7 @@ export class SceneManager {
     this.pour.update(dt, this.time);
     for (const t of this.tubes) t.update(dt, this.time, this.camera);
     this.particles.update(dt, this.time);
-    this.bg.material.uniforms.uTime.value = this.time;
+    if (this.contextLost) return;
     this.renderer.render(this.scene, this.camera);
     this.publishDiagnostics();
   };

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { getCampaignLevel, CAMPAIGN_LENGTH } from '../../src/levels/Campaign';
+import { getCampaignLevel, CAMPAIGN_LENGTH, variantFor } from '../../src/levels/Campaign';
+import { mixPigments } from '../../src/colors/PigmentMixer';
 import { endlessLevel, dailyLevel } from '../../src/levels/ProceduralModes';
 import { generateLevel } from '../../src/levels/LevelGenerator';
 import { TIERS } from '../../src/levels/Tiers';
@@ -22,15 +23,27 @@ describe('campaign', () => {
     const b = getCampaignLevel(137);
     expect(JSON.stringify(b)).toBe(a);
   });
-  it('introduces mechanics progressively', () => {
+  it('introduces each chapter mechanic progressively', () => {
     expect(getCampaignLevel(1).targets.length).toBe(1);
     expect(getCampaignLevel(1).pigments.length).toBe(2);
-    for (let i = 26; i <= 50; i++) {
-      const lvl = getCampaignLevel(i);
-      expect(lvl.targets.some((t) => t.composition[3] > 0 || t.composition[4] > 0)).toBe(true);
-    }
-    for (let i = 76; i <= 100; i++) expect(getCampaignLevel(i).targets.length).toBeGreaterThanOrEqual(2);
-    for (let i = 201; i <= 250; i++) expect(getCampaignLevel(i).minAccuracy).toBe(98);
+    expect(getCampaignLevel(1).targets[0].volume).toBe(2);
+    const chapter = (a: number, b: number, fn: (i: number) => void) => {
+      for (let i = a; i <= b; i++) if (variantFor(i) !== 'relax') fn(i);
+    };
+    chapter(26, 50, (i) => expect(getCampaignLevel(i).targets.some((t) => t.composition[3] > 0 || t.composition[4] > 0), `L${i}`).toBe(true));
+    chapter(51, 75, (i) => expect(getCampaignLevel(i).tubes.some((t) => t.role === 'source' && t.contents.filter((v) => v > 0).length > 1), `L${i}`).toBe(true));
+    chapter(76, 100, (i) => expect(getCampaignLevel(i).targets.length).toBeGreaterThanOrEqual(2));
+    chapter(126, 150, (i) => expect(getCampaignLevel(i).tubes.some((t) => t.role === 'target' && compTotal(t.contents) > 0), `L${i}`).toBe(true));
+    chapter(176, 200, (i) => {
+      const L = getCampaignLevel(i).targets.map((t) => mixPigments(t.composition).lab[0]);
+      const dir = Math.sign(L[2] - L[0]);
+      expect(dir).not.toBe(0);
+      for (let k = 1; k < L.length; k++) expect(Math.sign(L[k] - L[k - 1])).toBe(dir);
+    });
+    chapter(201, 225, (i) => expect(getCampaignLevel(i).tubes.some((t) => t.mystery), `L${i}`).toBe(true));
+    for (let i = 251; i <= 300; i++) expect(getCampaignLevel(i).minAccuracy).toBe(97);
+    // Relax levels appear regularly and every chapter opens gently.
+    expect([...Array(300)].filter((_, k) => variantFor(k + 1) === 'relax').length).toBeGreaterThan(20);
     const avg = (a: number, b: number) => { let s = 0; for (let i = a; i <= b; i++) s += getCampaignLevel(i).difficulty; return s / (b - a + 1); };
     expect(avg(1, 10)).toBeLessThan(avg(51, 75));
     expect(avg(51, 75)).toBeLessThan(avg(251, 300));

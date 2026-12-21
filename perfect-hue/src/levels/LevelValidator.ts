@@ -18,7 +18,9 @@ export function validateLevel(level: LevelDef): ValidationResult {
     if (vol % UNIT !== 0) errors.push(`tube ${i} non-integer volume`);
     if (vol > t.capacity * UNIT) errors.push(`tube ${i} over capacity`);
     if (t.contents.some((v) => v < 0 || !Number.isInteger(v))) errors.push(`tube ${i} invalid composition`);
-    if (t.role === 'target' && vol !== 0) errors.push(`target tube ${i} not empty`);
+    // Correction levels start with part of a recipe in the flask; it must never be full.
+    if (t.role === 'target' && vol >= t.capacity * UNIT) errors.push(`target tube ${i} prefilled to capacity`);
+    if (t.role === 'target' && vol !== 0 && level.kind !== 'correct') errors.push(`target tube ${i} not empty`);
   });
   level.targets.forEach((t, i) => {
     if (compTotal(t.composition) !== t.volume * UNIT) errors.push(`target ${i} volume mismatch`);

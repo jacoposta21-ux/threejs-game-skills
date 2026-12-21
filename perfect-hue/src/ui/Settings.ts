@@ -45,15 +45,17 @@ export function openSettings(parent: HTMLElement, hooks: SettingsHooks, onClosed
   const body = h('div', { class: 'scrollable', style: 'display:flex;flex-direction:column;gap:2px;padding-right:4px' },
     slider('Sound effects', s.sfx, (v) => hooks.change({ sfx: v })),
     slider('Music', s.music, (v) => hooks.change({ music: v })),
-    toggle('Hold to keep pouring', 'Hold the destination to pour continuously', s.holdToPour, (v) => hooks.change({ holdToPour: v })),
-    toggle('Accuracy numbers', 'Show percentages on target flasks', s.showNumbers, (v) => hooks.change({ showNumbers: v })),
+    segmented('Appearance', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'System']], s.appearance, (v) => hooks.change({ appearance: v })),
+    toggle('Colour hints', 'Gentle words under the swatches: too dark, too warm…', s.colorHints, (v) => hooks.change({ colorHints: v })),
+    toggle('Hold to keep pouring', 'Hold the destination (or hover a carried tube) to pour continuously', s.holdToPour, (v) => hooks.change({ holdToPour: v })),
+    toggle('Accuracy numbers', 'Show the match percentage', s.showNumbers, (v) => hooks.change({ showNumbers: v })),
     toggle('Pigment labels & symbols', 'Non-colour cues: ● Red ▲ Yellow ■ Blue ○ White ◆ Black', s.pigmentLabels, (v) => hooks.change({ pigmentLabels: v })),
     toggle('Reduced motion', 'Shorter, calmer animations', s.reducedMotion, (v) => hooks.change({ reducedMotion: v })),
     toggle('High contrast interface', '', s.highContrast, (v) => hooks.change({ highContrast: v })),
     segmented('Graphics', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High']], s.quality, (v) => hooks.change({ quality: v })),
-    h('div', { class: 'setting' }, h('div', {}, 'Reset progress', h('small', {}, 'Clears levels, stars and collection')),
+    h('div', { class: 'setting' }, h('div', {}, 'Reset progress', h('small', {}, 'Clears levels, stars, collection and gallery')),
       h('button', { class: 'btn small', onClick: () => confirmDialog(parent, 'Reset progress?', 'This cannot be undone.', 'Reset', () => hooks.resetProgress()) }, 'Reset')),
-    h('p', { style: 'margin:8px 0 0;font-size:0.72rem;color:var(--ink-faint);text-align:center;font-weight:700' }, 'Keys: 1–9 pick tubes · Z undo · R restart · H hint · Esc back'),
+    h('p', { style: 'margin:8px 0 0;font-size:0.72rem;color:var(--ink-faint);text-align:center;font-weight:700' }, 'Drag a tube onto another to pour, or tap one then the other. Keys: 1–9 pick · Z undo · R restart · H hint · Esc back'),
   );
   m.card.append(body);
   m.onClose = () => {

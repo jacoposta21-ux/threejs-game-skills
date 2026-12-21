@@ -30,7 +30,7 @@ export class Modal {
   open(): void {
     this.prevFocus = document.activeElement as HTMLElement;
     this.root.classList.add('open');
-    requestAnimationFrame(() => (this.card.querySelector('button, input, [tabindex]') as HTMLElement | null)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => (this.card.querySelector('.btn.primary, input, button, [tabindex]') as HTMLElement | null)?.focus({ preventScroll: true }));
   }
 
   close(): void {

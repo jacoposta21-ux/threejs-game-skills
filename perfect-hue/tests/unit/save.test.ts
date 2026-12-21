@@ -68,6 +68,48 @@ describe('save system', () => {
     expect(d.campaign.levels['2'].stars).toBe(1);
   });
 
+  it('migrates version 2 saves to v3 without losing progress', () => {
+    const v2 = {
+      version: 2,
+      campaign: { unlocked: 140, levels: { '1': { stars: 3, accuracy: 99.95 }, '139': { stars: 2, accuracy: 98.4 } } },
+      cosmetics: { selected: { theme: 'neon', shape: 'round', glass: 'prism', pour: 'sparkle', particles: 'petals', ambient: 'pulse' } },
+      collection: [{ id: 'x', hex: '#3A8F5C', name: 'Green', category: 'secondary', recipe: [0, 0.5, 0.5, 0, 0], date: '2026-01-02T00:00:00.000Z', lab: [52, -40, 20], source: 'campaign' }],
+      daily: { results: { '2026-12-20': { stars: 3, accuracy: 99.9, moves: 12 } }, streak: 4, lastDate: '2026-12-20' },
+      endless: { bestStreak: 7, solved: 30, runSeed: 77, step: 5, streak: 2 },
+      settings: { sfx: 0.3, music: 0.1, reducedMotion: true, highContrast: true, showNumbers: false, pigmentLabels: true, quality: 'low', holdToPour: false },
+      hints: 9,
+      stats: { pours: 1200, levelsCompleted: 150, tutorialSeen: true },
+    };
+    const d = sanitize(v2);
+    expect(d.version).toBe(SAVE_VERSION);
+    expect(d.campaign.unlocked).toBe(140);
+    expect(d.campaign.levels['139']).toEqual({ stars: 2, accuracy: 98.4 });
+    expect(d.collection).toHaveLength(1);
+    expect(d.daily.streak).toBe(4);
+    expect(d.endless.bestStreak).toBe(7);
+    expect(d.hints).toBe(9);
+    expect(d.settings.reducedMotion).toBe(true);
+    expect(d.settings.pigmentLabels).toBe(true);
+    expect(d.settings.appearance).toBe('light');
+    expect(d.settings.colorHints).toBe(true);
+    // Retired looks map onto the neutral catalogue; kept items stay.
+    expect(d.cosmetics.selected.theme).toBe('gallery');
+    expect(d.cosmetics.selected.glass).toBe('smoked');
+    expect(d.cosmetics.selected.ambient).toBe('calm');
+    expect(d.cosmetics.selected.shape).toBe('round');
+    expect(d.cosmetics.selected.support).toBe('oak');
+    expect(d.cosmetics.selected.mixing).toBe('silk');
+    expect(d.world).toEqual({ progress: {}, completed: {} });
+    expect(d.palettes).toEqual([]);
+  });
+
+  it('sanitises Color the World progress and palettes', () => {
+    const d = sanitize({ world: { progress: { 'lemon': 2, 'bad id!': 3, 'x': 'no' }, completed: { 'evening-sea': '2026-12-01' } }, palettes: [{ name: 'Sea', ids: ['a', 3, 'b'] }, 'junk'] });
+    expect(d.world.progress).toEqual({ lemon: 2, x: 0 });
+    expect(d.world.completed).toEqual({ 'evening-sea': '2026-12-01' });
+    expect(d.palettes).toEqual([{ name: 'Sea', ids: ['a', 'b'] }]);
+  });
+
   it('keeps playing when storage throws', () => {
     const st = new MemStorage();
     st.setItem = () => {

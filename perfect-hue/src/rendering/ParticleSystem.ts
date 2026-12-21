@@ -1,239 +1,257 @@
 import * as THREE from 'three';
 
-/** Ambient bokeh, completion confetti/petals/stars and sparkle bursts. All pooled. */
+/**
+ * Pooled effects, all preallocated (no allocations per frame or per burst):
+ * - flakes: soft pigment petals drifting down when a level is finished
+ * - motes: tiny pigment specks that lift off a matched target
+ * - drops: the last drips that fall from a lip after a pour
+ */
 
-const CONFETTI_MAX = 160;
-const SPARK_MAX = 120;
+const FLAKE_MAX = 120;
+const MOTE_MAX = 120;
+const DROP_MAX = 16;
 
-function starShape(): THREE.ShapeGeometry {
-  const s = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? 0.5 : 0.22;
-    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-    if (i === 0) s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  return new THREE.ShapeGeometry(s);
+interface DropLanding {
+  (index: number): void;
 }
 
 export class ParticleSystem {
   readonly group = new THREE.Group();
-  private bokeh: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private bokehVel: Float32Array;
-  private confettiMeshes: Record<string, THREE.InstancedMesh> = {};
-  private confetti: { mesh: string; p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; life: number; scale: number; color: THREE.Color }[] = [];
-  private sparks: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private sparkData = new Float32Array(SPARK_MAX * 7); // x y z vx vy vz life
-  private sparkCursor = 0;
+  private flakes: THREE.InstancedMesh;
+  // x y z vx vy vz rx ry rz wx wy wz life scale
+  private fd = new Float32Array(FLAKE_MAX * 14);
+  private fCount = 0;
+  private motes: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private md = new Float32Array(MOTE_MAX * 7); // x y z vx vy vz life
+  private mCursor = 0;
+  private drops: THREE.InstancedMesh;
+  private dd = new Float32Array(DROP_MAX * 6); // x y z vy floorY life
+  private dropLand: (DropLanding | null)[] = new Array(DROP_MAX).fill(null);
+  private dropTube = new Int16Array(DROP_MAX);
   private dummy = new THREE.Object3D();
+  private tmpColor = new THREE.Color();
   density = 1;
   reducedMotion = false;
 
   constructor() {
-    // Ambient floating particles (soft bokeh) far behind the tubes.
-    const n = 48;
-    const pos = new Float32Array(n * 3);
-    const size = new Float32Array(n);
-    this.bokehVel = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 22;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 14;
-      pos[i * 3 + 2] = -4 - Math.random() * 6;
-      size[i] = 0.4 + Math.random() * 1.2;
-      this.bokehVel[i * 2] = (Math.random() - 0.5) * 0.08;
-      this.bokehVel[i * 2 + 1] = 0.03 + Math.random() * 0.08;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-    this.bokeh = new THREE.Points(
-      g,
+    const petal = new THREE.CircleGeometry(0.055, 12);
+    petal.scale(1, 1.6, 1);
+    this.flakes = new THREE.InstancedMesh(petal, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false }), FLAKE_MAX);
+    this.flakes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(FLAKE_MAX * 3), 3);
+    this.flakes.count = 0;
+    this.flakes.renderOrder = 900;
+    this.flakes.frustumCulled = false;
+    this.group.add(this.flakes);
+
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOTE_MAX * 3), 3));
+    mg.setAttribute('aLife', new THREE.BufferAttribute(new Float32Array(MOTE_MAX), 1));
+    mg.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array(MOTE_MAX * 3), 3));
+    this.motes = new THREE.Points(
+      mg,
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uTime: { value: 0 }, uPx: { value: 1 } },
-        vertexShader: /* glsl */ `attribute float aSize; uniform float uTime; uniform float uPx; varying float vTw;
-          void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vTw = 0.6 + 0.4 * sin(uTime * 0.8 + position.x * 3.0);
-          gl_PointSize = aSize * 90.0 * uPx / -mv.z; gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: /* glsl */ `uniform vec3 uColor; varying float vTw;
-          void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d); a = a * a * 0.16 * vTw;
-          gl_FragColor = vec4(uColor * a, a);
+        uniforms: { uPx: { value: 1 } },
+        vertexShader: /* glsl */ `attribute float aLife; attribute vec3 aColor; varying float vLife; varying vec3 vColor; uniform float uPx;
+          void main(){ vLife = aLife; vColor = aColor; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = (3.0 + 6.0 * aLife) * uPx * 8.0 / -mv.z; gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: /* glsl */ `varying float vLife; varying vec3 vColor;
+          void main(){ if (vLife <= 0.0) discard; float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.2, d) * min(1.0, vLife * 1.5);
+          gl_FragColor = vec4(vColor, a);
           #include <colorspace_fragment>
           }`,
       }),
     );
-    this.bokeh.renderOrder = -5;
-    this.bokeh.frustumCulled = false;
-    this.group.add(this.bokeh);
+    this.motes.frustumCulled = false;
+    this.motes.renderOrder = 901;
+    this.group.add(this.motes);
 
-    const geos: Record<string, THREE.BufferGeometry> = {
-      confetti: new THREE.PlaneGeometry(0.07, 0.12),
-      petals: new THREE.CircleGeometry(0.06, 10).scale(1, 1.7, 1),
-      stars: starShape().scale(0.13, 0.13, 0.13),
-    };
-    for (const [k, geo] of Object.entries(geos)) {
-      const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false }), CONFETTI_MAX);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CONFETTI_MAX * 3), 3);
-      mesh.count = 0;
-      mesh.renderOrder = 900;
-      mesh.frustumCulled = false;
-      this.confettiMeshes[k] = mesh;
-      this.group.add(mesh);
-    }
-
-    const sg = new THREE.BufferGeometry();
-    sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARK_MAX * 3), 3));
-    sg.setAttribute('aLife', new THREE.BufferAttribute(new Float32Array(SPARK_MAX), 1));
-    this.sparks = new THREE.Points(
-      sg,
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        uniforms: { uColor: { value: new THREE.Color(1, 0.85, 0.45) }, uPx: { value: 1 } },
-        vertexShader: /* glsl */ `attribute float aLife; varying float vLife; uniform float uPx;
-          void main(){ vLife = aLife; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = (4.0 + 10.0 * aLife) * uPx * 8.0 / -mv.z; gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: /* glsl */ `uniform vec3 uColor; varying float vLife;
-          void main(){ if (vLife <= 0.0) discard; vec2 c = gl_PointCoord - 0.5; float d = length(c);
-          float a = smoothstep(0.5, 0.0, d) + smoothstep(0.06, 0.0, abs(c.x)) * smoothstep(0.5,0.0,abs(c.y)) * 0.6 + smoothstep(0.06, 0.0, abs(c.y)) * smoothstep(0.5,0.0,abs(c.x)) * 0.6;
-          a *= vLife; gl_FragColor = vec4(uColor * a, a);
-          #include <colorspace_fragment>
-          }`,
-      }),
-    );
-    this.sparks.frustumCulled = false;
-    this.sparks.renderOrder = 901;
-    this.group.add(this.sparks);
+    this.drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshBasicMaterial(), DROP_MAX);
+    this.drops.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DROP_MAX * 3), 3);
+    this.drops.count = 0;
+    this.drops.renderOrder = 13;
+    this.drops.frustumCulled = false;
+    this.group.add(this.drops);
   }
 
-  setTheme(particle: string, light: boolean): void {
-    this.bokeh.material.uniforms.uColor.value.set(particle);
-    this.bokeh.material.blending = light ? THREE.NormalBlending : THREE.AdditiveBlending;
-    this.bokeh.material.needsUpdate = true;
-  }
+  /** Kept for API symmetry with themes; effects take their colours from the pigments. */
+  setTheme(_ink: string, _light: boolean): void {}
 
   setPixelRatio(px: number): void {
-    this.bokeh.material.uniforms.uPx.value = px;
-    this.sparks.material.uniforms.uPx.value = px;
+    this.motes.material.uniforms.uPx.value = px;
   }
 
-  burst(kind: string, origin: THREE.Vector3, colors: THREE.Color[], count = 120): void {
+  /** Gentle fall of pigment petals in the colours just made. */
+  burst(origin: THREE.Vector3, colors: THREE.Color[], count = 60): void {
     if (this.reducedMotion) count = Math.floor(count * 0.25);
     count = Math.floor(count * this.density);
-    const key = this.confettiMeshes[kind] ? kind : 'confetti';
-    const palette = kind === 'petals' ? [new THREE.Color('#ffb7c5'), new THREE.Color('#ffd6e0'), new THREE.Color('#fff0f4')] : kind === 'stars' ? [new THREE.Color('#ffe7a0'), new THREE.Color('#ffffff'), new THREE.Color('#ffd36e')] : colors;
-    for (let i = 0; i < count && this.confetti.length < CONFETTI_MAX; i++) {
+    for (let i = 0; i < count && this.fCount < FLAKE_MAX; i++) {
+      const k = this.fCount++;
+      const o = k * 14;
       const a = Math.random() * Math.PI * 2;
-      const sp = 2.5 + Math.random() * 3.5;
-      this.confetti.push({
-        mesh: key,
-        p: origin.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2.5, Math.random() * 0.4, (Math.random() - 0.5) * 0.6)),
-        v: new THREE.Vector3(Math.cos(a) * sp * 0.5, 2.5 + Math.random() * 3.2, Math.sin(a) * 0.6),
-        r: new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6),
-        w: new THREE.Vector3(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4),
-        life: 2.2 + Math.random() * 1.2,
-        scale: 0.7 + Math.random() * 0.6,
-        color: palette[i % palette.length].clone(),
-      });
+      this.fd[o] = origin.x + (Math.random() - 0.5) * 3.2;
+      this.fd[o + 1] = origin.y + 0.6 + Math.random() * 1.6;
+      this.fd[o + 2] = origin.z + (Math.random() - 0.2) * 0.8;
+      this.fd[o + 3] = Math.cos(a) * 0.25;
+      this.fd[o + 4] = -0.25 - Math.random() * 0.35;
+      this.fd[o + 5] = 0;
+      this.fd[o + 6] = Math.random() * 6;
+      this.fd[o + 7] = Math.random() * 6;
+      this.fd[o + 8] = Math.random() * 6;
+      this.fd[o + 9] = Math.random() * 3 - 1.5;
+      this.fd[o + 10] = Math.random() * 3 - 1.5;
+      this.fd[o + 11] = Math.random() * 3 - 1.5;
+      this.fd[o + 12] = 2.4 + Math.random() * 1.4;
+      this.fd[o + 13] = 0.7 + Math.random() * 0.6;
+      this.flakes.setColorAt(k, colors[i % colors.length]);
     }
+    if (this.flakes.instanceColor) this.flakes.instanceColor.needsUpdate = true;
   }
 
-  sparkle(origin: THREE.Vector3, color: THREE.Color, count = 26): void {
-    if (this.reducedMotion) count = 8;
+  /** A few specks of pigment lifting from a target that just matched. */
+  sparkle(origin: THREE.Vector3, color: THREE.Color, count = 18): void {
+    if (this.reducedMotion) count = 6;
+    const col = this.motes.geometry.getAttribute('aColor') as THREE.BufferAttribute;
     for (let i = 0; i < count; i++) {
-      const o = this.sparkCursor * 7;
-      this.sparkCursor = (this.sparkCursor + 1) % SPARK_MAX;
-      const a = Math.random() * Math.PI * 2, s = 0.6 + Math.random() * 1.4;
-      this.sparkData[o] = origin.x + (Math.random() - 0.5) * 0.3;
-      this.sparkData[o + 1] = origin.y + (Math.random() - 0.5) * 0.3;
-      this.sparkData[o + 2] = origin.z + 0.2;
-      this.sparkData[o + 3] = Math.cos(a) * s;
-      this.sparkData[o + 4] = Math.sin(a) * s + 0.8;
-      this.sparkData[o + 5] = 0;
-      this.sparkData[o + 6] = 1;
+      const k = this.mCursor;
+      this.mCursor = (this.mCursor + 1) % MOTE_MAX;
+      const o = k * 7;
+      const a = Math.random() * Math.PI * 2, s = 0.15 + Math.random() * 0.35;
+      this.md[o] = origin.x + (Math.random() - 0.5) * 0.25;
+      this.md[o + 1] = origin.y + (Math.random() - 0.5) * 0.1;
+      this.md[o + 2] = origin.z + 0.15;
+      this.md[o + 3] = Math.cos(a) * s;
+      this.md[o + 4] = 0.35 + Math.random() * 0.5;
+      this.md[o + 5] = 0;
+      this.md[o + 6] = 1;
+      col.setXYZ(k, color.r, color.g, color.b);
     }
-    this.sparks.material.uniforms.uColor.value.copy(color);
+    col.needsUpdate = true;
+  }
+
+  /** A single drip falling from `from` to the surface at `floorY`. */
+  drop(from: THREE.Vector3, floorY: number, color: THREE.Color, delay: number, onLand: DropLanding | null, tube = -1): void {
+    for (let k = 0; k < DROP_MAX; k++) {
+      const o = k * 6;
+      if (this.dd[o + 5] > 0) continue;
+      this.dd[o] = from.x;
+      this.dd[o + 1] = from.y;
+      this.dd[o + 2] = from.z;
+      this.dd[o + 3] = 0;
+      this.dd[o + 4] = floorY;
+      this.dd[o + 5] = 1 + delay; // life > 1 = waiting on the lip
+      this.dropLand[k] = onLand;
+      this.dropTube[k] = tube;
+      this.drops.setColorAt(k, color);
+      if (this.drops.instanceColor) this.drops.instanceColor.needsUpdate = true;
+      return;
+    }
   }
 
   clear(): void {
-    this.confetti.length = 0;
-    for (const m of Object.values(this.confettiMeshes)) m.count = 0;
-    this.sparkData.fill(0);
+    this.fCount = 0;
+    this.md.fill(0);
+    this.dd.fill(0);
+    this.dropLand.fill(null);
   }
 
   update(dt: number, time: number): void {
-    this.bokeh.material.uniforms.uTime.value = time;
-    const bp = this.bokeh.geometry.getAttribute('position') as THREE.BufferAttribute;
-    if (!this.reducedMotion) {
-      for (let i = 0; i < bp.count; i++) {
-        let x = bp.getX(i) + this.bokehVel[i * 2] * dt;
-        let y = bp.getY(i) + this.bokehVel[i * 2 + 1] * dt;
-        if (y > 8) y = -8;
-        if (x > 12) x = -12;
-        if (x < -12) x = 12;
-        bp.setXY(i, x, y);
-      }
-      bp.needsUpdate = true;
-    }
-
-    const counts: Record<string, number> = {};
-    for (const k of Object.keys(this.confettiMeshes)) counts[k] = 0;
-    for (let i = this.confetti.length - 1; i >= 0; i--) {
-      const c = this.confetti[i];
-      c.life -= dt;
-      if (c.life <= 0) {
-        this.confetti.splice(i, 1);
+    // Flakes: swap-remove dead ones to keep the live range packed.
+    for (let k = this.fCount - 1; k >= 0; k--) {
+      const o = k * 14;
+      this.fd[o + 12] -= dt;
+      if (this.fd[o + 12] <= 0) {
+        const last = --this.fCount;
+        if (k !== last) {
+          this.fd.copyWithin(o, last * 14, last * 14 + 14);
+          this.flakes.getColorAt(last, this.tmpColor);
+          this.flakes.setColorAt(k, this.tmpColor);
+        }
         continue;
       }
-      c.v.y -= 6.5 * dt;
-      c.v.multiplyScalar(1 - dt * 1.4);
-      c.v.x += Math.sin(time * 3 + i) * dt * 0.8;
-      c.p.addScaledVector(c.v, dt);
-      c.r.x += c.w.x * dt;
-      c.r.y += c.w.y * dt;
-      c.r.z += c.w.z * dt;
-      const mesh = this.confettiMeshes[c.mesh];
-      const idx = counts[c.mesh]++;
-      this.dummy.position.copy(c.p);
-      this.dummy.rotation.copy(c.r);
-      this.dummy.scale.setScalar(c.scale * Math.min(1, c.life * 1.5));
+      this.fd[o + 3] += Math.sin(time * 1.7 + k) * dt * 0.35;
+      this.fd[o] += this.fd[o + 3] * dt;
+      this.fd[o + 1] += this.fd[o + 4] * dt;
+      this.fd[o + 6] += this.fd[o + 9] * dt;
+      this.fd[o + 7] += this.fd[o + 10] * dt;
+      this.fd[o + 8] += this.fd[o + 11] * dt;
+    }
+    for (let k = 0; k < this.fCount; k++) {
+      const o = k * 14;
+      this.dummy.position.set(this.fd[o], this.fd[o + 1], this.fd[o + 2]);
+      this.dummy.rotation.set(this.fd[o + 6], this.fd[o + 7], this.fd[o + 8]);
+      this.dummy.scale.setScalar(this.fd[o + 13] * Math.min(1, this.fd[o + 12] * 1.2));
       this.dummy.updateMatrix();
-      mesh.setMatrixAt(idx, this.dummy.matrix);
-      mesh.setColorAt(idx, c.color);
+      this.flakes.setMatrixAt(k, this.dummy.matrix);
     }
-    for (const [k, mesh] of Object.entries(this.confettiMeshes)) {
-      mesh.count = counts[k];
-      if (counts[k] > 0) {
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      }
-      mesh.visible = counts[k] > 0;
+    this.flakes.count = this.fCount;
+    this.flakes.visible = this.fCount > 0;
+    if (this.fCount) {
+      this.flakes.instanceMatrix.needsUpdate = true;
+      if (this.flakes.instanceColor) this.flakes.instanceColor.needsUpdate = true;
     }
 
-    const sp = this.sparks.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const sl = this.sparks.geometry.getAttribute('aLife') as THREE.BufferAttribute;
-    let any = false;
-    for (let i = 0; i < SPARK_MAX; i++) {
+    const mp = this.motes.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const ml = this.motes.geometry.getAttribute('aLife') as THREE.BufferAttribute;
+    let anyMote = false;
+    for (let i = 0; i < MOTE_MAX; i++) {
       const o = i * 7;
-      if (this.sparkData[o + 6] <= 0) {
-        sl.setX(i, 0);
+      if (this.md[o + 6] <= 0) {
+        if (ml.getX(i) !== 0) ml.setX(i, 0);
         continue;
       }
-      any = true;
-      this.sparkData[o + 6] -= dt * 1.4;
-      this.sparkData[o + 4] -= dt * 1.2;
-      this.sparkData[o] += this.sparkData[o + 3] * dt;
-      this.sparkData[o + 1] += this.sparkData[o + 4] * dt;
-      sp.setXYZ(i, this.sparkData[o], this.sparkData[o + 1], this.sparkData[o + 2]);
-      sl.setX(i, Math.max(0, this.sparkData[o + 6]));
+      anyMote = true;
+      this.md[o + 6] -= dt * 0.9;
+      this.md[o + 3] *= 1 - dt * 1.5;
+      this.md[o] += this.md[o + 3] * dt;
+      this.md[o + 1] += this.md[o + 4] * dt;
+      mp.setXYZ(i, this.md[o], this.md[o + 1], this.md[o + 2]);
+      ml.setX(i, Math.max(0, this.md[o + 6]));
     }
-    sp.needsUpdate = true;
-    sl.needsUpdate = true;
-    this.sparks.visible = any;
+    if (anyMote || this.motes.visible) {
+      mp.needsUpdate = true;
+      ml.needsUpdate = true;
+    }
+    this.motes.visible = anyMote;
+
+    // Drops keep their own instance slot; dead slots collapse to zero scale.
+    let alive = 0;
+    for (let k = 0; k < DROP_MAX; k++) {
+      const o = k * 6;
+      let scale = 0;
+      let stretch = 1;
+      if (this.dd[o + 5] > 0) {
+        if (this.dd[o + 5] > 1) {
+          // Swelling on the lip before it lets go.
+          this.dd[o + 5] = Math.max(1, this.dd[o + 5] - dt);
+          scale = 0.4 + 0.6 * (1 - (this.dd[o + 5] - 1));
+        } else {
+          this.dd[o + 3] -= 9.8 * dt;
+          this.dd[o + 1] += this.dd[o + 3] * dt;
+          scale = 1;
+          stretch = Math.min(1.8, 1 + Math.abs(this.dd[o + 3]) * 0.12);
+          if (this.dd[o + 1] <= this.dd[o + 4]) {
+            this.dd[o + 5] = 0;
+            scale = 0;
+            const cb = this.dropLand[k];
+            this.dropLand[k] = null;
+            cb?.(this.dropTube[k]);
+          }
+        }
+      }
+      if (scale > 0) alive++;
+      this.dummy.position.set(this.dd[o], this.dd[o + 1], this.dd[o + 2]);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.scale.set(scale, scale * stretch, scale);
+      this.dummy.updateMatrix();
+      this.drops.setMatrixAt(k, this.dummy.matrix);
+    }
+    this.drops.count = alive ? DROP_MAX : 0;
+    this.drops.visible = alive > 0;
+    if (alive) this.drops.instanceMatrix.needsUpdate = true;
   }
 
   get activeCount(): number {
-    return this.confetti.length;
+    return this.fCount;
   }
 }
