@@ -11,7 +11,9 @@
     "verify:visual": "playwright test tests/visual.spec.ts",
     "inspect:canvas": "node scripts/inspect-threejs-canvas.mjs",
     "test:unit": "tsx tests/unit/run.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "i18n:keys": "tsx scripts/i18n-keys.ts",
+    "build:crazygames": "npm run build && node scripts/package-crazygames.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

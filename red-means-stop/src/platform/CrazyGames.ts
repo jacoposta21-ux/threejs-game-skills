@@ -35,6 +35,9 @@ interface CGSDK {
     requestAd(type: 'midgame' | 'rewarded', cb: CGAdCallbacks): void;
     hasAdblock(): Promise<boolean>;
   };
+  user?: {
+    systemInfo?: { locale?: string; countryCode?: string; device?: { type?: 'desktop' | 'tablet' | 'mobile' } };
+  };
   data?: {
     getItem(key: string): string | null;
     setItem(key: string, value: string): void;
@@ -95,6 +98,12 @@ export class Platform {
       s.onerror = () => { clearTimeout(t); reject(new Error('SDK load error')); };
       document.head.appendChild(s);
     });
+  }
+
+  /** Player locale from the SDK (e.g. "pt-BR"); null when standalone. */
+  get locale(): string | null {
+    if (!this.available) return null;
+    try { return this.sdk!.user?.systemInfo?.locale ?? null; } catch { return null; }
   }
 
   get initialMute(): boolean { return !!this.sdk?.game.settings?.muteAudio; }

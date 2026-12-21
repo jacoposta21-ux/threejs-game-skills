@@ -3,6 +3,8 @@ import { LEVELS, levelById } from '../../src/game/levels';
 import { buildNetwork } from '../../src/sim/buildNetwork';
 import { TrafficSim } from '../../src/sim/TrafficSim';
 import type { Vehicle } from '../../src/sim/Vehicle';
+import { collectKeys, placeholders } from '../../src/i18n/keys';
+import { DICTS, langFromLocale, setLang, t } from '../../src/i18n';
 
 let failures = 0;
 const results: string[] = [];
@@ -164,6 +166,25 @@ for (const level of LEVELS) {
   run(sim, signals, 10);
   const ms = (performance.now() - t0) / (10 / DT);
   check('Sim step with ~200 vehicles under 4 ms', ms < 4, `${n} vehicles, ${ms.toFixed(2)} ms/step`);
+}
+
+// 9. Localization: every language translates every key, keeps placeholders, has no stale keys
+{
+  const keys = collectKeys(new URL('../../src', import.meta.url).pathname);
+  check('i18n: found translatable keys', keys.length > 200, `${keys.length} keys`);
+  for (const [lang, dict] of Object.entries(DICTS)) {
+    const missing = keys.filter((k) => !(k in dict) || !dict[k].trim());
+    const badPh = keys.filter((k) => k in dict && placeholders(k) !== placeholders(dict[k]));
+    const stale = Object.keys(dict).filter((k) => !keys.includes(k));
+    check(`i18n ${lang}: complete`, missing.length === 0, missing.length ? `${missing.length} missing, e.g. ${JSON.stringify(missing.slice(0, 3))}` : '');
+    check(`i18n ${lang}: placeholders intact`, badPh.length === 0, badPh.slice(0, 3).join(' | '));
+    check(`i18n ${lang}: no stale keys`, stale.length === 0, stale.slice(0, 3).join(' | '));
+  }
+  check('i18n: locale detection', langFromLocale('pt-BR') === 'pt' && langFromLocale('it_IT') === 'it' && langFromLocale('ja-JP') === 'en' && langFromLocale(undefined) === 'en');
+  setLang('it');
+  const it = t('Deliver {n} vehicles', { n: 25 });
+  setLang('en');
+  check('i18n: interpolation', it.includes('25') && t('Deliver {n} vehicles', { n: 25 }) === 'Deliver 25 vehicles', it);
 }
 
 console.log(results.join('\n'));

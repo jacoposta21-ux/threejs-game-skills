@@ -269,3 +269,8 @@ button { font-family: var(--font); }
 @media (prefers-reduced-motion: reduce) {
   .float, .banner, .toast, .big-stars b, .marker.warn { animation-duration: 0.01s !important; }
 }
+
+/* language picker */
+.lang-select { width: 100%; min-height: 40px; padding: 6px 10px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
+.lang-select option { background: #1e2127; color: #fff; }

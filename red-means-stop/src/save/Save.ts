@@ -1,4 +1,5 @@
 import { UPGRADES, type UpgradeId } from '../game/Upgrades';
+import { LANGS, type Lang } from '../i18n';
 
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
 
@@ -11,6 +12,8 @@ export interface Settings {
   reducedMotion: boolean;
   colorAssist: boolean; // adds shape cues to light states
   edgePan: boolean;
+  /** 'auto' follows the CrazyGames locale, then the browser language. */
+  lang: Lang | 'auto';
 }
 
 export interface LevelRecord {
@@ -41,7 +44,7 @@ const KEY = 'red-means-stop.save.v1';
 export const SAVE_VERSION = 1;
 
 export const DEFAULT_SETTINGS: Settings = {
-  music: 0.45, sfx: 0.8, ambience: 0.6, quality: 'auto', showFps: false, reducedMotion: false, colorAssist: false, edgePan: false,
+  music: 0.45, sfx: 0.8, ambience: 0.6, quality: 'auto', showFps: false, reducedMotion: false, colorAssist: false, edgePan: false, lang: 'auto',
 };
 
 export function defaultSave(): SaveData {
@@ -108,6 +111,7 @@ export function sanitize(raw: unknown): SaveData {
       reducedMotion: bool(s.reducedMotion, false),
       colorAssist: bool(s.colorAssist, false),
       edgePan: bool(s.edgePan, false),
+      lang: s.lang === 'auto' || LANGS.some((l) => l.id === s.lang) ? (s.lang as Lang | 'auto') : 'auto',
     };
   }
   if (r.stats && typeof r.stats === 'object') {

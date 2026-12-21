@@ -23,7 +23,7 @@ The main bundle is ~222 KB gzip. Rapier (crash physics, WASM embedded) is a sepa
 ## Tests
 
 ```bash
-npm run test:unit    # 65 headless simulation checks (network sanity, queues, IDM spacing, deadlock-free flow on all 10 levels, chaos crashes/clearing, perf)
+npm run test:unit    # 92 headless checks (network sanity, queues, IDM spacing, deadlock-free flow on all 10 levels, chaos crashes/clearing, perf, translation completeness)
 npm run verify:visual  # Playwright: menu renders, Play starts level 1, a real click/tap on a red light switches it and advances the tutorial (desktop + mobile)
 npm run inspect:canvas -- --manifest artifacts/evidence.json --url http://127.0.0.1:5188 --seed 42
 ```
@@ -77,11 +77,22 @@ src/
 tests/unit/run.ts         headless sim tests
 tests/visual.spec.ts      Playwright end-to-end input test
 docs/DESIGN.md            design brief, loop contract, level plan
+docs/CRAZYGAMES.md        CrazyGames submission kit: packaging, SDK checklist, store assets, form text
 ```
 
 ## CrazyGames integration
 
 The SDK (`https://sdk.crazygames.com/crazygames-sdk-v3.js`) is loaded only on a CrazyGames host or with `?crazysdk=1`; elsewhere the game runs standalone with no SDK calls. When the SDK reports `crazygames` or `local`: `loadingStart/Stop` around boot, `gameplayStart/Stop` on play/pause/results/menu, `happytime` on 3-star results, the platform mute setting, and the data module for saves. Midgame ads are requested only at natural breaks (Retry / Next / Menu from the results screen), never during the tutorial, after ≥ 90 s of play and a 120 s cooldown; audio and the sim pause only when an ad actually starts. No ad or SDK response is ever simulated.
+
+```bash
+npm run build:crazygames   # build + limit checks (files, size, relative paths) -> release/red-means-stop-crazygames.zip
+```
+
+See [docs/CRAZYGAMES.md](docs/CRAZYGAMES.md) for the full submission checklist, store covers/preview specs and suggested form text.
+
+## Languages
+
+English, Español, Português, Français, Deutsch, Italiano, Русский, Türkçe, Polski. The language comes from Settings → Language (saved), else the CrazyGames `systemInfo.locale`, else the browser language, else English; switching re-renders the open screens live. English strings are the keys (`src/i18n/`); `npm run i18n:keys` exports the key list and the unit tests fail on any missing key, broken `{placeholder}` or stale entry. Translations are machine-made and should get a native-speaker pass.
 
 ## Test hooks
 

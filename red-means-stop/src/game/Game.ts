@@ -11,7 +11,8 @@ import { SaveManager, type Settings } from '../save/Save';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Platform } from '../platform/CrazyGames';
 import { loadRapier, RapierCrashPhysics, SimpleCrashPhysics } from '../physics/CrashPhysics';
-import { UI, type UIActions } from '../ui/UI';
+import { UI, modeInfo, type UIActions } from '../ui/UI';
+import { t, tk, setLang, langFromLocale, onLangChange, type Lang } from '../i18n';
 import type { SignalHead } from '../sim/Signals';
 import type { Vehicle } from '../sim/Vehicle';
 import { clamp } from '../core/math';
@@ -24,10 +25,10 @@ const LEVEL_TOD: Record<number, TimeOfDay> = { 1: 'day', 2: 'day', 3: 'day', 4: 
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 
 const TUTORIAL: { msg: string; detail: string }[] = [
-  { msg: 'Click the traffic light', detail: 'Tap the glowing light (or its stop line) where cars are queuing at red.' },
-  { msg: 'Let the waiting cars through', detail: 'The other direction turns yellow, then red — safely. Watch the queue drain.' },
-  { msg: 'Keep traffic moving', detail: 'The efficiency meter (top) drops when drivers wait. Switch back and forth to serve both roads.' },
-  { msg: 'Watch out for impatient drivers', detail: '😠 marks drivers losing patience. Leave them too long and they may run the red!' },
+  { msg: tk('Click the traffic light'), detail: tk('Tap the glowing light (or its stop line) where cars are queuing at red.') },
+  { msg: tk('Let the waiting cars through'), detail: tk('The other direction turns yellow, then red — safely. Watch the queue drain.') },
+  { msg: tk('Keep traffic moving'), detail: tk('The efficiency meter (top) drops when drivers wait. Switch back and forth to serve both roads.') },
+  { msg: tk('Watch out for impatient drivers'), detail: tk('😠 marks drivers losing patience. Leave them too long and they may run the red!') },
 ];
 
 /**
@@ -101,7 +102,9 @@ export class Game {
     this.mats = createCityMaterials();
     this.scene.add(this.props.group);
     this.canvasRect = canvas.getBoundingClientRect();
+    this.applyLanguage();
     this.ui = new UI(uiRoot, this.actions());
+    onLangChange(() => this.relocalize());
     this.cam.onTap = (x, y, touch) => this.onTap(x, y, touch);
     this.cam.onHover = (x, y) => this.onHover(x, y);
     window.addEventListener('resize', this.resize);
@@ -130,6 +133,7 @@ export class Game {
     this.platform.onMuteChange = (m) => this.audio.setExternalMute(m);
     this.platform.onAdPause = (p) => { this.adPaused = p; this.audio.setPaused(p); };
     if (this.platform.initialMute) this.audio.setExternalMute(true);
+    this.applyLanguage();
     const backend = this.platform.dataBackend;
     if (backend) this.save.setBackend(backend);
     setP(0.35);
@@ -142,7 +146,7 @@ export class Game {
     setP(1);
     this.platform.loadingStop();
     this.markReady();
-    if (this.save.corruptRecovered) this.ui.toast('Your save data was damaged and has been reset.', 'warn', '⚠');
+    if (this.save.corruptRecovered) this.ui.toast(t('Your save data was damaged and has been reset.'), 'warn', '⚠');
     this.start();
   }
 
@@ -264,8 +268,8 @@ export class Game {
       this.session.tutorialActive = true;
       this.showTutStep();
     } else {
-      const sub = mode === 'career' ? level.hint : mode === 'chaos' ? 'Every light is independent. Cause pile-ups for combos — never hurt pedestrians.' : mode === 'emergency' ? 'Give sirens a green path. Get them there on time.' : 'Play with the sliders on the right.';
-      this.ui.banner(mode === 'career' ? `Level ${level.id}: ${level.name}` : `${mode[0].toUpperCase()}${mode.slice(1)} · ${level.name}`, sub);
+      const sub = t(mode === 'career' ? level.hint : mode === 'chaos' ? tk('Every light is independent. Cause pile-ups for combos — never hurt pedestrians.') : mode === 'emergency' ? tk('Give sirens a green path. Get them there on time.') : tk('Play with the sliders on the right.'));
+      this.ui.banner(mode === 'career' ? `${t('Level {n}', { n: level.id })}: ${t(level.name)}` : `${modeInfo(mode).title} · ${t(level.name)}`, sub);
     }
     this.save.data.lastLevel = mode === 'career' ? level.id : this.save.data.lastLevel;
     this.save.data.hasSession = true;
@@ -366,7 +370,12 @@ export class Game {
       startLevel: (m, id) => this.startLevel(m, id),
       buyUpgrade: (id) => this.buyUpgrade(id),
       setSetting: (k, v) => this.setSetting(k, v),
-      resetSave: () => { this.save.reset(); this.ui.toast('Progress reset', 'info', '↺'); this.goMenu(); },
+      setLanguage: (l) => {
+        this.save.data.settings.lang = l;
+        this.save.save();
+        this.applyLanguage();
+      },
+      resetSave: () => { this.save.reset(); this.ui.toast(t('Progress reset'), 'info', '↺'); this.goMenu(); },
       pause: () => this.pause(),
       resume: () => this.resume(),
       restart: () => this.afterBreak(() => this.startLevel(this.mode, this.level.id, { tutorial: false })),
@@ -397,7 +406,7 @@ export class Game {
         if (v.broken > 0) {
           this.world.sim.towNow(v);
           this.session.money = Math.max(0, this.session.money - 20);
-          this.floatAt(v.x, v.z, 'Towed −$20', 'info');
+          this.floatAt(v.x, v.z, t('Towed −$20'), 'info');
           this.world.effects.dust(v.x, v.z, 8);
         }
         this.selectedVehicle = null;
@@ -407,7 +416,7 @@ export class Game {
         const ctrl = this.selected?.junction.signal;
         if (!ctrl || !this.session) return;
         if (this.session.setJunctionMode(ctrl, m)) {
-          this.ui.toast(m === 'manual' ? 'Manual control' : m === 'auto' ? 'Auto timer on' : 'Smart sensors on', 'info', m === 'manual' ? '✋' : m === 'auto' ? '⏱' : '📡');
+          this.ui.toast(t(m === 'manual' ? tk('Manual control') : m === 'auto' ? tk('Auto timer on') : tk('Smart sensors on')), 'info', m === 'manual' ? '✋' : m === 'auto' ? '⏱' : '📡');
         } else this.audio.error();
       },
       openUpgrades: () => { this.state = 'select'; this.ui.showUpgrades(this.save.data); },
@@ -436,7 +445,7 @@ export class Game {
     this.save.save();
     this.audio.coin();
     this.ui.showUpgrades(d);
-    this.ui.toast(`${u.name} installed!`, 'good', u.icon);
+    this.ui.toast(t('{name} installed!', { name: t(u.name) }), 'good', u.icon);
   }
 
   private setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
@@ -445,6 +454,24 @@ export class Game {
     if (k === 'music' || k === 'sfx' || k === 'ambience') this.applyVolumes();
     if (k === 'quality') this.applyQuality();
     if (k === 'showFps' && !v) this.ui.setFps(null);
+  }
+
+  /** Settings choice, else the CrazyGames locale, else the browser language, else English. */
+  private applyLanguage() {
+    const pref = this.save.data.settings.lang;
+    const l: Lang = pref !== 'auto' ? pref : langFromLocale(this.platform.locale ?? navigator.language);
+    setLang(l);
+  }
+
+  /** Re-renders whatever is on screen in the new language. */
+  private relocalize() {
+    const cur = this.ui.current;
+    if (cur === 'settings') this.ui.showSettings(this.save.data.settings, this.state === 'paused');
+    else if (cur === 'menu') this.ui.showMenu(this.save.data);
+    if (this.session && (this.state === 'playing' || this.state === 'paused')) {
+      this.ui.showHud(this.mode);
+      if (this.mode === 'sandbox') this.ui.showSandbox(this.sandbox);
+    }
   }
 
   private applyVolumes() {
@@ -484,7 +511,7 @@ export class Game {
   togglePause() {
     if (this.state !== 'playing') return;
     this.userPaused = !this.userPaused;
-    this.ui.toast(this.userPaused ? 'Paused — press Space to resume' : 'Resumed', 'info', this.userPaused ? '❚❚' : '▶');
+    this.ui.toast(t(this.userPaused ? tk('Paused — press Space to resume') : tk('Resumed')), 'info', this.userPaused ? '❚❚' : '▶');
   }
 
   /** M key: cycle the selected junction through the signal modes the player owns. */
@@ -495,9 +522,9 @@ export class Game {
     const modes: ('manual' | 'auto' | 'smart')[] = ['manual'];
     if (s.has('autoTimers')) modes.push('auto');
     if (s.has('smartSensors')) modes.push('smart');
-    if (modes.length === 1) { this.ui.toast('Buy Auto Timers to unlock signal modes', 'info', '🔒'); this.audio.error(); return; }
+    if (modes.length === 1) { this.ui.toast(t('Buy Auto Timers to unlock signal modes'), 'info', '🔒'); this.audio.error(); return; }
     const m = modes[(modes.indexOf(ctrl.mode) + 1) % modes.length];
-    if (s.setJunctionMode(ctrl, m)) this.ui.toast(m === 'manual' ? 'Manual control' : m === 'auto' ? 'Auto timer on' : 'Smart sensors on', 'info', m === 'manual' ? '✋' : m === 'auto' ? '⏱' : '📡');
+    if (s.setJunctionMode(ctrl, m)) this.ui.toast(t(m === 'manual' ? tk('Manual control') : m === 'auto' ? tk('Auto timer on') : tk('Smart sensors on')), 'info', m === 'manual' ? '✋' : m === 'auto' ? '⏱' : '📡');
     else this.audio.error();
   }
 
@@ -604,10 +631,10 @@ export class Game {
       this.ui.hideVehicle();
       return;
     }
-    const status = v.state === 'crashed' ? 'Wrecked — waiting for the tow' : v.broken > 0 ? 'Broken down' : v.status;
+    const status = t(v.state === 'crashed' ? tk('Wrecked — waiting for the tow') : v.broken > 0 ? tk('Broken down') : v.status);
     this.ui.showVehicle({
-      kind: v.spec.label, persIcon: v.pers.icon, persLabel: v.pers.label,
-      quip: v.quip || '…', status, speed: v.speedKmh, wait: v.wait, patience: v.patience, dest: v.dest?.name ?? '—',
+      kind: t(v.spec.label), persIcon: v.pers.icon, persLabel: t(v.pers.label),
+      quip: v.quip ? t(v.quip) : '…', status, speed: v.speedKmh, wait: v.wait, patience: v.patience, dest: v.dest?.name ?? '—',
       broken: v.broken > 0, emergency: v.emergency,
     });
   }
@@ -616,7 +643,7 @@ export class Game {
   private showTutStep() {
     if (!this.tut) return;
     const s = TUTORIAL[this.tut.step];
-    this.ui.showTutorial(this.tut.step + 1, TUTORIAL.length, s.msg, s.detail);
+    this.ui.showTutorial(this.tut.step + 1, TUTORIAL.length, t(s.msg), t(s.detail));
   }
 
   private advanceTut() {
@@ -637,7 +664,7 @@ export class Game {
     this.ui.hideTutorial();
     this.save.data.tutorialDone = true;
     this.save.save();
-    this.ui.toast(skipped ? 'Tutorial skipped' : `Tutorial complete — deliver ${this.session?.goal ?? 25} vehicles!`, 'good', '🎓');
+    this.ui.toast(skipped ? t('Tutorial skipped') : t('Tutorial complete — deliver {n} vehicles!', { n: this.session?.goal ?? 25 }), 'good', '🎓');
   }
 
   private updateTutorial(dt: number) {
@@ -808,8 +835,8 @@ export class Game {
     if (this.state !== 'playing' || !s || !w) return;
     this.canvasRect = this.canvas.getBoundingClientRect();
     this.ui.updateHud({
-      levelLabel: this.mode === 'career' ? `Level ${this.level.id}` : `${this.mode.toUpperCase()} · ${this.level.name}`,
-      title: this.mode === 'career' ? this.level.name : this.mode === 'chaos' ? 'Unleash the chaos' : this.mode === 'emergency' ? 'Clear the way' : 'Free play',
+      levelLabel: this.mode === 'career' ? t('Level {n}', { n: this.level.id }) : `${modeInfo(this.mode).title.toUpperCase()} · ${t(this.level.name)}`,
+      title: t(this.mode === 'career' ? this.level.name : this.mode === 'chaos' ? tk('Unleash the chaos') : this.mode === 'emergency' ? tk('Clear the way') : tk('Free play')),
       objectives: s.objectiveStatus(),
       progress: this.mode === 'career' ? s.delivered / s.goal : this.mode === 'emergency' ? s.emergencyOnTime / s.goal : this.mode === 'chaos' ? s.time / s.duration : -1,
       efficiency: s.efficiency,
@@ -841,7 +868,7 @@ export class Game {
     for (const c of w.signals) {
       if (!c.malfunction) continue;
       const p = this.project(c.junction.x, 4, c.junction.z);
-      if (p.on) list.push({ x: p.x, y: p.y, text: '⚡ Tap a light to repair', kind: 'warn' });
+      if (p.on) list.push({ x: p.x, y: p.y, text: `⚡ ${t('Tap a light to repair')}`, kind: 'warn' });
     }
     let angry = 0;
     for (const v of w.sim.vehicles) {
@@ -940,7 +967,7 @@ export class Game {
             this.startLevel('career', 1, { tutorial: false, warm: 30 });
             const s = this.session!;
             s.delivered = s.goal; s.score = 640; s.money = 185;
-            s.finish(true, 'Objective complete!');
+            s.finish(true, t('Objective complete!'));
             this.finishSession();
             break;
           }

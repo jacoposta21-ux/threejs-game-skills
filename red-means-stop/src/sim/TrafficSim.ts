@@ -1,4 +1,5 @@
 import { Emitter } from '../core/Events';
+import { tk } from '../i18n';
 import { Rng, clamp, obbOverlap } from '../core/math';
 import type { Edge, Junction, Network } from './Network';
 import { findRoute, routeIdealTime } from './Pathfinder';
@@ -390,8 +391,8 @@ export class TrafficSim {
       v.broken -= dt;
       v.acc = -v.spec.decel;
       v.v = Math.max(0, v.v - v.spec.decel * dt);
-      v.status = 'Broken down. Hazard lights on.';
-      if (v.broken <= 0) { v.status = 'Back on the road.'; }
+      v.status = tk('Broken down. Hazard lights on.');
+      if (v.broken <= 0) { v.status = tk('Back on the road.'); }
       this.advance(v, dt);
       return;
     }
@@ -577,7 +578,7 @@ export class TrafficSim {
     }
     if (stuckFor > 80 && !v.emergency) {
       this.gaveUp++;
-      v.status = 'Gave up and took the bus.';
+      v.status = tk('Gave up and took the bus.');
       this.events.emit('gaveUp', { v });
       this.removeVehicle(v);
     }
@@ -612,7 +613,7 @@ export class TrafficSim {
           v.ranRed = true;
           this.redRuns++;
           this.events.emit('redRun', { v });
-          v.quip = 'Definitely saw the red light.';
+          v.quip = tk('Definitely saw the red light.');
           v.quipT = 6;
         }
         v.decisionFor = null;
@@ -710,7 +711,7 @@ export class TrafficSim {
         const lateral = Math.abs(dx * fz - dz * fx);
         if (along > 0 && along < 38 && lateral < 3.2 && Math.cos(v.h - em.h) > 0.5) {
           v.yieldEmerg = 2.2;
-          v.status = 'Pulling over for an emergency vehicle';
+          v.status = tk('Pulling over for an emergency vehicle');
         }
       }
     }
@@ -718,7 +719,7 @@ export class TrafficSim {
     if (v.edge.kind === 'conn' && v.edge.holdS > 0) {
       const ctrl = v.edge.junction?.signal;
       v.boxHold = v.s < v.edge.holdS + 0.5 && this.mustYield(v, v.edge, !!ctrl?.malfunction, true);
-      if (v.boxHold) v.status = 'Waiting to turn left';
+      if (v.boxHold) v.status = tk('Waiting to turn left');
     } else v.boxHold = false;
 
     // Lane changes (mandatory and discretionary).
@@ -804,7 +805,7 @@ export class TrafficSim {
         } else if (head.age < 1.2 && distToLine < v.v * 0.9 && v.v > 6 && this.rng.chance(p.yellowRisk * rb)) {
           v.runRed = true; go = true; // late amber gambler
         } else if (v.waitingAtLine && v.stopT > 5 && v.patience < 0.12 && this.rng.chance(p.redRisk * rb * 0.25)) {
-          if (!this.conflictOccupied(conn, false)) { v.runRed = true; go = true; v.quip = 'Regretting every life decision.'; v.quipT = 6; }
+          if (!this.conflictOccupied(conn, false)) { v.runRed = true; go = true; v.quip = tk('Regretting every life decision.'); v.quipT = 6; }
         } else if (conn.turn === 'left' && distToLine < 4 && head.age < ctrl.timings.allRed * 0.8 && !this.mustYield(v, conn, false)) {
           go = true; // clearing a permissive left at the end of the phase
         } else if (this.cfg.rightOnRed && conn.turn === 'right' && v.stopT > 1.5) {
@@ -1023,14 +1024,14 @@ export class TrafficSim {
 
   private updateStatus(v: Vehicle, gap: number): void {
     if (v.quipT > 0) return;
-    if (v.emergency && v.siren) v.status = 'Responding to an emergency';
-    else if (v.yieldEmerg > 0) v.status = 'Pulling over for an emergency vehicle';
-    else if (v.waitingAtLine && v.pState === 'red') v.status = v.patience < 0.3 ? 'Fuming at a red light' : 'Waiting at a red light';
-    else if (v.waitingAtLine) v.status = 'Yielding to traffic';
-    else if (v.v < 1 && gap < 10) v.status = v.patience < 0.3 ? 'Stuck in traffic, honking' : 'Queued in traffic';
-    else if (v.indicator !== 0 && v.edge.kind === 'conn') v.status = v.indicator < 0 ? 'Turning left' : 'Turning right';
-    else if (v.v > v.spec.maxSpeed * 0.9) v.status = 'Speeding along';
-    else v.status = 'Cruising';
+    if (v.emergency && v.siren) v.status = tk('Responding to an emergency');
+    else if (v.yieldEmerg > 0) v.status = tk('Pulling over for an emergency vehicle');
+    else if (v.waitingAtLine && v.pState === 'red') v.status = v.patience < 0.3 ? tk('Fuming at a red light') : tk('Waiting at a red light');
+    else if (v.waitingAtLine) v.status = tk('Yielding to traffic');
+    else if (v.v < 1 && gap < 10) v.status = v.patience < 0.3 ? tk('Stuck in traffic, honking') : tk('Queued in traffic');
+    else if (v.indicator !== 0 && v.edge.kind === 'conn') v.status = v.indicator < 0 ? tk('Turning left') : tk('Turning right');
+    else if (v.v > v.spec.maxSpeed * 0.9) v.status = tk('Speeding along');
+    else v.status = tk('Cruising');
   }
 
   // ---------------------------------------------------------------- collisions
@@ -1093,7 +1094,7 @@ export class TrafficSim {
     v.braking = true;
     v.incident = inc.id;
     v.wreckTime = this.time;
-    v.status = 'Involved in an accident';
+    v.status = tk('Involved in an accident');
     v.siren = false;
     inc.wrecks.push(v);
     // Quaternion from heading
@@ -1147,7 +1148,7 @@ export class TrafficSim {
     tow.dest = full[full.length - 1].to!;
     tow.tow = { incident: inc.id, phase: 'go', timer: 0 };
     tow.siren = false;
-    tow.status = 'On the way to clear an accident';
+    tow.status = tk('On the way to clear an accident');
     inc.tow = tow;
     inc.lane = best;
     void bestS;
@@ -1160,7 +1161,7 @@ export class TrafficSim {
       if (this.physics) this.physics.removeWreck(w);
       w.state = 'done';
     }
-    if (inc.tow && inc.tow.tow) { inc.tow.tow.phase = 'leave'; inc.tow.status = 'Hauling the wreck away'; }
+    if (inc.tow && inc.tow.tow) { inc.tow.tow.phase = 'leave'; inc.tow.status = tk('Hauling the wreck away'); }
     this.events.emit('incidentCleared', { incident: inc });
     this.refreshBlockers();
   }
@@ -1248,7 +1249,7 @@ export class TrafficSim {
     if (!cands.length) return null;
     const v = this.rng.pick(cands);
     v.broken = 22;
-    v.quip = 'Should have checked the oil.';
+    v.quip = tk('Should have checked the oil.');
     v.quipT = 8;
     this.events.emit('breakdown', { v });
     return v;

@@ -1,4 +1,5 @@
 import { Rng, clamp } from '../core/math';
+import { t, tk } from '../i18n';
 import type { Junction } from '../sim/Network';
 import type { SignalController, SignalHead } from '../sim/Signals';
 import type { Vehicle } from '../sim/Vehicle';
@@ -76,15 +77,15 @@ interface ActiveEvent {
 }
 
 const EVENT_INFO: Record<EventId, { title: string; icon: string; warn: string; major: boolean }> = {
-  rushHour: { title: 'Rush hour!', icon: '🕗', warn: 'Rush hour starts in 5 seconds', major: true },
-  rain: { title: 'Rain shower', icon: '🌧', warn: 'Clouds are rolling in…', major: false },
-  malfunction: { title: 'Signal malfunction', icon: '⚡', warn: 'Power flicker detected', major: true },
-  breakdown: { title: 'Breakdown', icon: '🛠', warn: '', major: false },
-  roadworks: { title: 'Roadworks', icon: '🚧', warn: 'Road crew arriving', major: true },
-  emergency: { title: 'Emergency call', icon: '🚨', warn: '', major: false },
-  eventEnding: { title: 'Concert just ended', icon: '🎤', warn: 'A big event is letting out soon', major: true },
-  surge: { title: 'Shift change', icon: '🏭', warn: 'Factory shift change incoming', major: true },
-  ducks: { title: 'Duck crossing!', icon: '🦆', warn: '', major: false },
+  rushHour: { title: tk('Rush hour!'), icon: '🕗', warn: tk('Rush hour starts in 5 seconds'), major: true },
+  rain: { title: tk('Rain shower'), icon: '🌧', warn: tk('Clouds are rolling in…'), major: false },
+  malfunction: { title: tk('Signal malfunction'), icon: '⚡', warn: tk('Power flicker detected'), major: true },
+  breakdown: { title: tk('Breakdown'), icon: '🛠', warn: '', major: false },
+  roadworks: { title: tk('Roadworks'), icon: '🚧', warn: tk('Road crew arriving'), major: true },
+  emergency: { title: tk('Emergency call'), icon: '🚨', warn: '', major: false },
+  eventEnding: { title: tk('Concert just ended'), icon: '🎤', warn: tk('A big event is letting out soon'), major: true },
+  surge: { title: tk('Shift change'), icon: '🏭', warn: tk('Factory shift change incoming'), major: true },
+  ducks: { title: tk('Duck crossing!'), icon: '🦆', warn: '', major: false },
 };
 
 /**
@@ -210,17 +211,17 @@ export class Session {
     on('honk', ({ v }) => this.hooks.sound('honk', v.x, v.z, v.pers.id === 'aggressive' ? 0.85 : 1.05));
     on('skid', ({ v }) => this.hooks.sound('skid', v.x, v.z));
     on('redRun', ({ v }) => {
-      if (this.rng.chance(0.35) && this.mode !== 'chaos') this.hooks.float(v.x, v.z, 'RED LIGHT RUNNER!', 'bad');
+      if (this.rng.chance(0.35) && this.mode !== 'chaos') this.hooks.float(v.x, v.z, t('RED LIGHT RUNNER!'), 'bad');
     });
     on('gaveUp', ({ v }) => {
       this.score = Math.max(0, this.score - 15);
-      this.hooks.float(v.x, v.z, 'Gave up waiting', 'bad');
+      this.hooks.float(v.x, v.z, t('Gave up waiting'), 'bad');
     });
     on('emergencyArrived', ({ v, late }) => this.onEmergencyArrived(v, late));
-    on('incidentCleared', ({ incident }) => this.hooks.float(incident.x, incident.z, 'Cleared', 'info'));
+    on('incidentCleared', ({ incident }) => this.hooks.float(incident.x, incident.z, t('Cleared'), 'info'));
     on('breakdown', ({ v }) => {
-      this.hooks.toast('A car broke down — tap it to call a tow ($20)', 'event', '🛠');
-      this.hooks.float(v.x, v.z, 'Breakdown!', 'bad');
+      this.hooks.toast(t('A car broke down — tap it to call a tow ($20)'), 'event', '🛠');
+      this.hooks.float(v.x, v.z, t('Breakdown!'), 'bad');
     });
     const pe = this.world.peds.events;
     const ph = ({ ped, x, z }: { ped: unknown; speed: number; x: number; z: number }) => {
@@ -228,13 +229,13 @@ export class Session {
       this.pedHits++;
       this.recentPedHits.push(this.time);
       this.score = Math.max(0, this.score - (this.mode === 'chaos' ? 150 : 80));
-      this.hooks.float(x, z, this.mode === 'chaos' ? 'No points for pedestrians! −150' : 'Pedestrian knocked over! −80', 'bad');
+      this.hooks.float(x, z, t(this.mode === 'chaos' ? tk('No points for pedestrians! −150') : tk('Pedestrian knocked over! −80')), 'bad');
       this.hooks.sound('pedYelp', x, z);
     };
     pe.on('hit', ph);
     this.offs.push(() => pe.off('hit', ph));
     const cc = ({ ped }: { ped: { x: number; z: number } }) => {
-      this.hooks.float(ped.x, ped.z, 'Close call!', 'bad');
+      this.hooks.float(ped.x, ped.z, t('Close call!'), 'bad');
       this.hooks.sound('pedYelp', ped.x, ped.z, 0.6);
     };
     pe.on('closeCall', cc as never);
@@ -275,14 +276,14 @@ export class Session {
       const chain = secondary ? 60 : 0;
       const pts = Math.round((base + chain) * (1 + (this.combo - 1) * 0.5));
       this.score += pts;
-      const label = secondary ? `PILE-UP +${pts}` : this.combo > 1 ? `CRASH ×${this.combo} +${pts}` : `CRASH +${pts}`;
+      const label = secondary ? `${t('PILE-UP')} +${pts}` : this.combo > 1 ? `${t('CRASH')} ×${this.combo} +${pts}` : `${t('CRASH')} +${pts}`;
       this.hooks.float(x, z, label, 'combo');
       if (this.combo > 1) this.hooks.sound('combo', x, z, this.combo);
       if (impact > 8.5 || this.combo >= 3) this.hooks.slowmo(x, z, 1.3);
     } else {
       this.score = Math.max(0, this.score - (secondary ? 25 : 50));
       this.money = Math.max(0, this.money - 10);
-      this.hooks.float(x, z, secondary ? 'Pile-up!' : 'Accident! −50', 'bad');
+      this.hooks.float(x, z, t(secondary ? tk('Pile-up!') : tk('Accident! −50')), 'bad');
     }
   }
 
@@ -291,7 +292,7 @@ export class Session {
     this.propertyDamage++;
     const pts = Math.round(25 + speed * 6);
     this.score += pts;
-    this.hooks.float(x, z, `PROPERTY DAMAGE +${pts}`, 'combo');
+    this.hooks.float(x, z, `${t('PROPERTY DAMAGE')} +${pts}`, 'combo');
   }
 
   private onEmergencyArrived(v: Vehicle, late: boolean) {
@@ -300,17 +301,17 @@ export class Session {
     }
     if (late) {
       this.emergencyLate++;
-      this.hooks.float(v.x, v.z, 'Arrived late', 'bad');
+      this.hooks.float(v.x, v.z, t('Arrived late'), 'bad');
       this.hooks.sound('error');
     } else {
       this.emergencyOnTime++;
       const bonus = this.mode === 'emergency' ? 150 : 40;
       this.score += bonus;
       this.money += this.mode === 'emergency' ? 30 : 15;
-      this.hooks.float(v.x, v.z, `On time! +${bonus}`, 'money');
+      this.hooks.float(v.x, v.z, `${t('On time!')} +${bonus}`, 'money');
       this.hooks.sound('objective');
     }
-    if (this.mode === 'emergency' && this.emergencyLate >= 3) this.finish(false, 'Three emergency vehicles arrived late.');
+    if (this.mode === 'emergency' && this.emergencyLate >= 3) this.finish(false, t('Three emergency vehicles arrived late.'));
   }
 
   // ------------------------------------------------------------------ player actions
@@ -324,14 +325,14 @@ export class Session {
       if (ev && !ev.data?.repairing) {
         ev.data!.repairing = true;
         ev.until = Math.min(ev.until, this.time + 5);
-        this.hooks.toast('Technician dispatched — back online in 5 s', 'info', '🔧');
+        this.hooks.toast(t('Technician dispatched — back online in 5 s'), 'info', '🔧');
         return 'repair';
       }
       return 'malfunction';
     }
     if (ctrl.mode !== 'manual' && !ctrl.independent) {
       ctrl.mode = 'manual';
-      this.hooks.toast('Junction switched to MANUAL', 'info', '✋');
+      this.hooks.toast(t('Junction switched to MANUAL'), 'info', '✋');
     }
     const r = ctrl.request(head);
     if (r !== 'pending' && r !== 'none') this.lightsSwitched++;
@@ -359,7 +360,7 @@ export class Session {
       const travel = d / 11;
       c.waveOffset = travel % cycle;
     }
-    this.hooks.toast('Green wave synchronized', 'good', '〰');
+    this.hooks.toast(t('Green wave synchronized'), 'good', '〰');
   }
 
   // ------------------------------------------------------------------ per-step update
@@ -416,15 +417,15 @@ export class Session {
     this.effSamples++;
     // explain the biggest drag
     const parts: [number, string][] = [
-      [wait * 0.35, avgWait > 30 ? `Drivers waiting ${Math.round(avgWait)} s on average` : 'Long waits at red lights'],
-      [flow * 0.3, 'Traffic is backing up'],
-      [safety * 0.2, blocked ? 'Accident blocking the road' : 'Recent crashes'],
-      [backlog * 0.15, 'Cars queuing to enter the city'],
+      [wait * 0.35, avgWait > 30 ? t('Drivers waiting {n} s on average', { n: Math.round(avgWait) }) : tk('Long waits at red lights')],
+      [flow * 0.3, tk('Traffic is backing up')],
+      [safety * 0.2, blocked ? tk('Accident blocking the road') : tk('Recent crashes')],
+      [backlog * 0.15, tk('Cars queuing to enter the city')],
     ];
     const maxW = [0.35, 0.3, 0.2, 0.15];
     let worst = -1, worstLoss = 0.04;
     parts.forEach(([v], i) => { const loss = maxW[i] - v; if (loss > worstLoss) { worstLoss = loss; worst = i; } });
-    this.effReason = this.efficiency < 88 && worst >= 0 ? parts[worst][1] : this.efficiency >= 92 ? 'Smooth flow' : '';
+    this.effReason = this.efficiency < 88 && worst >= 0 ? parts[worst][1] : this.efficiency >= 92 ? tk('Smooth flow') : '';
     if (this.mode === 'career' && this.efficiency < 12) this.lowEffTime += 0.5; else this.lowEffTime = Math.max(0, this.lowEffTime - 1);
   }
 
@@ -471,7 +472,7 @@ export class Session {
       const [a, b] = this.level.eventEvery;
       this.nextEventAt = this.time + this.rng.range(a, b);
       if (info.warn) {
-        this.hooks.toast(info.warn, 'warn', '⚠');
+        this.hooks.toast(t(info.warn), 'warn', '⚠');
         this.hooks.sound('warning');
         this.pendingEvent = { id, at: this.time + (info.major ? 5 : 3) };
       } else this.startEvent(id);
@@ -499,7 +500,7 @@ export class Session {
         sim.spawnBias = src;
         sim.spawnBiasStrength = 0.6;
         add(35, { src });
-        this.hooks.toast(`${info.title} Crowds leaving from ${src.name}`, 'event', info.icon);
+        this.hooks.toast(`${t(info.title)} ${t('Crowds leaving from {place}', { place: src.name })}`, 'event', info.icon);
         return;
       }
       case 'rain': {
@@ -515,7 +516,7 @@ export class Session {
         const ctrl = this.rng.pick(cands);
         ctrl.setMalfunction(true);
         add(28, { ctrl });
-        this.hooks.toast('Signal malfunction! Tap the flashing light to send a technician', 'event', info.icon);
+        this.hooks.toast(t('Signal malfunction! Tap the flashing light to send a technician'), 'event', info.icon);
         this.hooks.sound('warning');
         return;
       }
@@ -550,7 +551,7 @@ export class Session {
         break;
       }
     }
-    this.hooks.toast(info.title, 'event', info.icon);
+    this.hooks.toast(t(info.title), 'event', info.icon);
   }
 
   private endEvent(e: ActiveEvent) {
@@ -567,14 +568,14 @@ export class Session {
       case 'malfunction': {
         const ctrl = e.data?.ctrl as SignalController | undefined;
         ctrl?.setMalfunction(false);
-        this.hooks.toast('Signal back online', 'good', '✅');
+        this.hooks.toast(t('Signal back online'), 'good', '✅');
         break;
       }
       case 'roadworks': {
         const id = e.data?.id as number;
         sim.extraBlockers = sim.extraBlockers.filter((b) => b.id !== id);
         this.hooks.roadworks(e.data?.x as number, e.data?.z as number, false, id);
-        this.hooks.toast('Roadworks finished', 'good', '🚧');
+        this.hooks.toast(t('Roadworks finished'), 'good', '🚧');
         break;
       }
       case 'ducks': {
@@ -611,8 +612,8 @@ export class Session {
     if (!v) return null;
     v.deadline = sim.time + v.ideal * 1.7 + 14;
     this.emergencyTracked.add(v.id);
-    const label = kind === 'ambulance' ? 'Ambulance' : kind === 'police' ? 'Police' : 'Fire truck';
-    this.hooks.toast(`${label} en route to ${v.dest.name} — clear the way!`, 'event', '🚨');
+    const label = t(kind === 'ambulance' ? tk('Ambulance') : kind === 'police' ? tk('Police') : tk('Fire truck'));
+    this.hooks.toast(t('{vehicle} en route to {place} — clear the way!', { vehicle: label, place: v.dest.name }), 'event', '🚨');
     return v;
   }
 
@@ -627,14 +628,14 @@ export class Session {
   objectiveStatus(): ObjectiveStatus[] {
     const out: ObjectiveStatus[] = [];
     if (this.mode === 'career') {
-      out.push({ label: `Deliver ${this.goal} vehicles`, value: `${Math.min(this.delivered, this.goal)}/${this.goal}`, met: this.delivered >= this.goal, failed: false });
+      out.push({ label: t('Deliver {n} vehicles', { n: this.goal }), value: `${Math.min(this.delivered, this.goal)}/${this.goal}`, met: this.delivered >= this.goal, failed: false });
       for (const o of this.level.stars) out.push(this.evalObjective(o));
     } else if (this.mode === 'emergency') {
-      out.push({ label: 'Emergency vehicles on time', value: `${this.emergencyOnTime}/${this.goal}`, met: this.emergencyOnTime >= this.goal, failed: false });
-      out.push({ label: 'Late arrivals (max 2)', value: `${this.emergencyLate}`, met: this.emergencyLate === 0, failed: this.emergencyLate >= 3 });
+      out.push({ label: t('Emergency vehicles on time'), value: `${this.emergencyOnTime}/${this.goal}`, met: this.emergencyOnTime >= this.goal, failed: false });
+      out.push({ label: t('Late arrivals (max 2)'), value: `${this.emergencyLate}`, met: this.emergencyLate === 0, failed: this.emergencyLate >= 3 });
     } else if (this.mode === 'chaos') {
-      out.push({ label: 'Cause mayhem — combos score big', value: `${this.score}`, met: false, failed: false });
-      out.push({ label: 'Best combo', value: `×${this.bestCombo}`, met: this.bestCombo >= 3, failed: false });
+      out.push({ label: t('Cause mayhem — combos score big'), value: `${this.score}`, met: false, failed: false });
+      out.push({ label: t('Best combo'), value: `×${this.bestCombo}`, met: this.bestCombo >= 3, failed: false });
     }
     return out;
   }
@@ -642,15 +643,15 @@ export class Session {
   private evalObjective(o: Objective): ObjectiveStatus {
     const sim = this.world.sim;
     switch (o.kind) {
-      case 'accidentsMax': return { label: o.value === 0 ? 'No accidents' : `At most ${o.value} accident${o.value > 1 ? 's' : ''}`, value: `${sim.accidents}`, met: sim.accidents <= o.value, failed: sim.accidents > o.value };
-      case 'avgWaitMax': return { label: `Average wait under ${o.value} s`, value: `${Math.round(this.avgWait)} s`, met: this.delivered > 0 && this.avgWait <= o.value, failed: false };
-      case 'efficiencyMin': return { label: `Average efficiency ${o.value}%+`, value: `${Math.round(this.averageEfficiency)}%`, met: this.averageEfficiency >= o.value, failed: false };
+      case 'accidentsMax': return { label: o.value === 0 ? t('No accidents') : t('Accidents: max {n}', { n: o.value }), value: `${sim.accidents}`, met: sim.accidents <= o.value, failed: sim.accidents > o.value };
+      case 'avgWaitMax': return { label: t('Average wait under {n} s', { n: o.value }), value: `${Math.round(this.avgWait)} s`, met: this.delivered > 0 && this.avgWait <= o.value, failed: false };
+      case 'efficiencyMin': return { label: t('Average efficiency {n}%+', { n: o.value }), value: `${Math.round(this.averageEfficiency)}%`, met: this.averageEfficiency >= o.value, failed: false };
       case 'closeCallsMax': {
         const n = this.world.peds.closeCalls + this.pedHits * 2;
-        return { label: o.value === 0 ? 'No pedestrian close calls' : `At most ${o.value} pedestrian close call${o.value > 1 ? 's' : ''}`, value: `${n}`, met: n <= o.value, failed: n > o.value };
+        return { label: o.value === 0 ? t('No pedestrian close calls') : t('Pedestrian close calls: max {n}', { n: o.value }), value: `${n}`, met: n <= o.value, failed: n > o.value };
       }
-      case 'emergencyOnTime': return { label: 'Ambulance arrives on time', value: `${this.emergencyOnTime}`, met: this.emergencyOnTime >= o.value, failed: this.emergencyLate > 0 && this.emergencyOnTime < o.value };
-      case 'deliver': return { label: `Deliver ${o.value}`, value: `${this.delivered}`, met: this.delivered >= o.value, failed: false };
+      case 'emergencyOnTime': return { label: t('Ambulance arrives on time'), value: `${this.emergencyOnTime}`, met: this.emergencyOnTime >= o.value, failed: this.emergencyLate > 0 && this.emergencyOnTime < o.value };
+      case 'deliver': return { label: t('Deliver {n}', { n: o.value }), value: `${this.delivered}`, met: this.delivered >= o.value, failed: false };
     }
   }
 
@@ -662,16 +663,16 @@ export class Session {
       if (this.delivered >= this.goal && this.time > 5) {
         // keep going a moment for the ambulance objective if it is still en route
         const pendingAmb = this.level.stars.some((s) => s.kind === 'emergencyOnTime') && this.emergencyOnTime === 0 && this.emergencyLate === 0 && this.timeLeft > 0 && [...this.emergencyTracked].some((id) => this.world.sim.vehicles.some((v) => v.id === id));
-        if (!pendingAmb) this.finish(true, 'Objective complete!');
+        if (!pendingAmb) this.finish(true, t('Objective complete!'));
         return;
       }
-      if (this.lowEffTime > 25) { this.finish(false, 'Gridlock! The city ground to a halt.'); return; }
-      if (this.time >= this.duration) this.finish(false, `Time's up — ${this.delivered}/${this.goal} delivered.`);
+      if (this.lowEffTime > 25) { this.finish(false, t('Gridlock! The city ground to a halt.')); return; }
+      if (this.time >= this.duration) this.finish(false, t("Time's up — {done}/{goal} delivered.", { done: this.delivered, goal: this.goal }));
     } else if (this.mode === 'chaos') {
-      if (this.time >= this.duration) this.finish(true, 'Mayhem complete!');
+      if (this.time >= this.duration) this.finish(true, t('Mayhem complete!'));
     } else if (this.mode === 'emergency') {
-      if (this.emergencyOnTime >= this.goal) this.finish(true, 'Every call answered!');
-      else if (this.time >= this.duration) this.finish(this.emergencyOnTime >= 3, this.emergencyOnTime >= 3 ? 'Shift over.' : 'Too few emergencies handled.');
+      if (this.emergencyOnTime >= this.goal) this.finish(true, t('Every call answered!'));
+      else if (this.time >= this.duration) this.finish(this.emergencyOnTime >= 3, t(this.emergencyOnTime >= 3 ? tk('Shift over.') : tk('Too few emergencies handled.')));
     }
   }
 
