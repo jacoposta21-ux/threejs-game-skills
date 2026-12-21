@@ -1,0 +1,259 @@
+import * as THREE from 'three';
+import type { TubeView } from './GlassTube';
+import { pourTilt } from './TubeShape';
+import { streamVertex, streamFragment } from './shaders/stream';
+import type { RGB } from '../colors/ColorMath';
+
+/**
+ * Pour choreography: lift → glide over the destination while tipping → stream
+ * (one unit per beat, repeated while the player holds) → return.
+ *
+ * The logical pour is applied by the controller *before* each beat; this class
+ * only animates displayed volumes and colours toward that state. Anything that
+ * interrupts it (undo, restart, level change) calls `cancel()` and the scene
+ * snaps every tube to the authoritative state, so visuals can never corrupt
+ * gameplay state.
+ */
+
+export interface PourBeat {
+  sourceUnitsAfter: number;
+  destUnitsAfter: number;
+  sourceColor: RGB; // colour of the poured liquid
+  destColorAfter: RGB;
+}
+
+type Phase = 'idle' | 'approach' | 'pour' | 'return';
+
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOutBack = (t: number) => {
+  const c1 = 1.4, c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+};
+
+export interface PourCallbacks {
+  /** Called at the end of each beat; return the next beat to keep pouring, or null. */
+  nextBeat: () => PourBeat | null;
+  onStreamStart?: () => void;
+  onImpact?: () => void;
+  onBeatEnd?: () => void;
+  onFinished: () => void;
+}
+
+export class PouringAnimation {
+  readonly stream: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private phase: Phase = 'idle';
+  private t = 0;
+  private src: TubeView | null = null;
+  private dst: TubeView | null = null;
+  private cb: PourCallbacks | null = null;
+  private beat: PourBeat | null = null;
+  private fromPos = new THREE.Vector3();
+  private poseBase = new THREE.Vector3();
+  private pose = new THREE.Vector3();
+  private poseTilt = 0;
+  private tiltFrom = 0;
+  private srcUnitsStart = 0;
+  private dstUnitsStart = 0;
+  private impacted = false;
+  private streamHead = 0;
+  private streamTail = 0;
+  private streamOn = false;
+  private lip = new THREE.Vector3();
+  speed = 1;
+  sparkle = 0;
+
+  constructor() {
+    const geo = new THREE.CylinderGeometry(1, 1, 1, 12, 16, true);
+    geo.translate(0, -0.5, 0);
+    this.stream = new THREE.Mesh(
+      geo,
+      new THREE.ShaderMaterial({
+        vertexShader: streamVertex,
+        fragmentShader: streamFragment,
+        uniforms: {
+          uColor: { value: new THREE.Color() },
+          uTime: { value: 0 },
+          uWidth: { value: 0.045 },
+          uHead: { value: 0 },
+          uTail: { value: 0 },
+          uSparkle: { value: 0 },
+        },
+      }),
+    );
+    this.stream.visible = false;
+    this.stream.frustumCulled = false;
+  }
+
+  get busy(): boolean {
+    return this.phase !== 'idle';
+  }
+
+  get pouringPair(): [number, number] | null {
+    return this.src && this.dst ? [this.src.index, this.dst.index] : null;
+  }
+
+  private durations() {
+    const s = this.speed;
+    return { approach: 0.3 * s, beat: 0.34 * s, ret: 0.26 * s };
+  }
+
+  start(src: TubeView, dst: TubeView, first: PourBeat, cb: PourCallbacks): void {
+    this.src = src;
+    this.dst = dst;
+    this.cb = cb;
+    this.phase = 'approach';
+    this.t = 0;
+    this.fromPos.copy(src.group.position);
+    this.tiltFrom = src.group.rotation.z;
+    this.beat = first;
+    this.srcUnitsStart = src.units;
+    this.dstUnitsStart = dst.units;
+    this.streamHead = 0;
+    this.streamTail = 0;
+    this.streamOn = false;
+    src.setRenderOrder(50);
+    this.stream.renderOrder = 12; // after the destination liquid, before its front glass
+    this.computePose(this.srcUnitsStart);
+  }
+
+  /** Pour pose: the source's down-hill lip hovers just above the destination mouth. */
+  private computePose(units: number): void {
+    const src = this.src!, dst = this.dst!;
+    const dir = dst.home.x >= src.home.x ? 1 : -1; // tip toward the destination
+    let tilt = pourTilt(src.shape, Math.max(0.5, units));
+    tilt = THREE.MathUtils.clamp(tilt, (58 * Math.PI) / 180, (118 * Math.PI) / 180);
+    const phi = -dir * tilt; // rotation.z
+    const mouth = new THREE.Vector3(dst.home.x, dst.home.y + dst.shape.height, dst.home.z);
+    const lipLocal = new THREE.Vector3(dir * src.shape.innerRadius, src.shape.height, 0);
+    const rotated = lipLocal.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), phi);
+    const desiredLip = new THREE.Vector3(mouth.x - dir * dst.shape.innerRadius * 0.35, mouth.y + 0.18, mouth.z + 0.12);
+    this.poseBase.copy(desiredLip).sub(rotated);
+    this.pose.copy(this.poseBase);
+    this.poseTilt = phi;
+    this.lip.copy(desiredLip);
+  }
+
+  cancel(): void {
+    if (this.src) {
+      this.src.group.position.copy(this.src.home);
+      this.src.group.rotation.z = 0;
+      this.src.setRenderOrder(0);
+    }
+    this.stream.visible = false;
+    this.phase = 'idle';
+    this.src = this.dst = null;
+    this.cb = null;
+  }
+
+  update(dt: number, time: number): void {
+    const u = this.stream.material.uniforms;
+    u.uTime.value = time;
+    u.uSparkle.value = this.sparkle;
+    if (this.phase === 'idle' || !this.src || !this.dst || !this.cb) return;
+    const src = this.src, dst = this.dst;
+    const D = this.durations();
+    this.t += dt;
+
+    if (this.phase === 'approach') {
+      const k = Math.min(1, this.t / D.approach);
+      const e = ease(k);
+      // Arc: lift first, then glide.
+      const lift = Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * 0.6;
+      src.group.position.lerpVectors(this.fromPos, this.pose, e);
+      src.group.position.y = THREE.MathUtils.lerp(this.fromPos.y, this.pose.y, e) + lift * (1 - e) * 0.9;
+      src.group.rotation.z = THREE.MathUtils.lerp(this.tiltFrom, this.poseTilt, easeOutBack(Math.max(0, (k - 0.25) / 0.75)));
+      if (k >= 1) {
+        this.phase = 'pour';
+        this.t = 0;
+        this.beginBeat();
+      }
+    } else if (this.phase === 'pour') {
+      const k = Math.min(1, this.t / D.beat);
+      const b = this.beat!;
+      // Source drains through the beat; destination fills slightly behind (fall time).
+      src.units = THREE.MathUtils.lerp(this.srcUnitsStart, b.sourceUnitsAfter, ease(k));
+      const kd = Math.max(0, (k - 0.15) / 0.85);
+      dst.units = THREE.MathUtils.lerp(this.dstUnitsStart, b.destUnitsAfter, ease(kd));
+      if (!this.impacted && k > 0.15) {
+        this.impacted = true;
+        dst.splash(0.6);
+        dst.startBubbles(1.2);
+        this.cb.onImpact?.();
+      }
+      dst.inflow = Math.min(1, dst.inflow + dt * 6);
+      // Keep the tilt tracking the draining volume so the lip stays wet.
+      this.computePose(src.units);
+      src.group.position.lerp(this.pose, Math.min(1, dt * 10));
+      src.group.rotation.z = THREE.MathUtils.lerp(src.group.rotation.z, this.poseTilt, Math.min(1, dt * 10));
+      this.streamHead = Math.min(1, this.streamHead + dt / (0.07 * this.speed));
+      if (k >= 1) {
+        this.cb.onBeatEnd?.();
+        const next = this.cb.nextBeat();
+        if (next) {
+          this.beat = next;
+          this.t = 0;
+          this.beginBeat();
+        } else {
+          this.phase = 'return';
+          this.t = 0;
+          this.fromPos.copy(src.group.position);
+          this.tiltFrom = src.group.rotation.z;
+        }
+      }
+    } else if (this.phase === 'return') {
+      const k = Math.min(1, this.t / D.ret);
+      const e = ease(k);
+      this.streamTail = Math.min(1, this.streamTail + dt / (0.08 * this.speed));
+      src.group.position.lerpVectors(this.fromPos, src.home, e);
+      src.group.position.y += Math.sin(k * Math.PI) * 0.15;
+      src.group.rotation.z = THREE.MathUtils.lerp(this.tiltFrom, 0, ease(Math.min(1, k * 1.3)));
+      if (k >= 1) {
+        src.group.position.copy(src.home);
+        src.group.rotation.z = 0;
+        src.setRenderOrder(0);
+        this.phase = 'idle';
+        this.stream.visible = false;
+        const cb = this.cb;
+        this.src = this.dst = null;
+        this.cb = null;
+        cb.onFinished();
+        return;
+      }
+    }
+    this.updateStream(src, dst);
+  }
+
+  private beginBeat(): void {
+    const src = this.src!, dst = this.dst!, b = this.beat!;
+    this.srcUnitsStart = src.units;
+    this.dstUnitsStart = dst.units;
+    this.impacted = false;
+    dst.blendTo(b.destColorAfter, b.sourceColor, 1);
+    this.stream.material.uniforms.uColor.value.setRGB(b.sourceColor[0], b.sourceColor[1], b.sourceColor[2], THREE.SRGBColorSpace);
+    if (!this.streamOn) {
+      this.streamOn = true;
+      this.streamHead = 0;
+      this.streamTail = 0;
+      this.cb?.onStreamStart?.();
+    }
+  }
+
+  private updateStream(src: TubeView, dst: TubeView): void {
+    if (!this.streamOn) {
+      this.stream.visible = false;
+      return;
+    }
+    // Lip in world space (down-hill side of the tipped tube).
+    const dir = dst.home.x >= src.home.x ? 1 : -1;
+    src.group.updateMatrixWorld();
+    const lip = new THREE.Vector3(dir * src.shape.innerRadius * 0.95, src.shape.height + 0.02, 0).applyMatrix4(src.group.matrixWorld);
+    const bottom = Math.min(lip.y - 0.05, dst.surfaceWorldY());
+    const len = Math.max(0.05, lip.y - bottom);
+    this.stream.position.set(lip.x, lip.y, lip.z);
+    this.stream.scale.set(1, len, 1);
+    const u = this.stream.material.uniforms;
+    u.uHead.value = this.streamHead;
+    u.uTail.value = this.streamTail;
+    this.stream.visible = this.streamTail < 1;
+  }
+}

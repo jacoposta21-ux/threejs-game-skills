@@ -2,32 +2,25 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#111312" />
-    <link rel="icon" href="data:," />
-    <title>Three.js Vite Game</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d2a" />
+    <meta name="description" content="Perfect Hue — a relaxing colour mixing puzzle. Pour and blend real pigments to match the target colour." />
+    <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+    <title>Perfect Hue – Color Mixing Puzzle</title>
   </head>
   <body>
-    <main id="app">
-      <canvas id="game-canvas" aria-label="Playable Three.js game canvas"></canvas>
-      <section id="hud" aria-live="polite">
-        <div class="hud-metric">
-          <span>Relays</span>
-          <strong><span id="score-value">0</span>/<span id="target-value">8</span></strong>
-        </div>
-        <div class="hud-metric">
-          <span>Time</span>
-          <strong id="timer-value">00:00</strong>
-        </div>
-        <div id="status-line">Collect relays</div>
-      </section>
-      <div id="touch-controls" aria-hidden="true">
-        <div id="touch-stick">
-          <div id="touch-knob"></div>
-        </div>
-        <button id="dash-button" type="button">Dash</button>
+    <canvas id="game-canvas" aria-label="Perfect Hue game board"></canvas>
+    <div id="ui"></div>
+    <div id="loading">
+      <div style="display:flex;gap:6px">
+        <span style="width:20px;height:28px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:linear-gradient(#ff6b6b,#e8304a)"></span>
+        <span style="width:20px;height:28px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:linear-gradient(#ffe86b,#ffc400)"></span>
+        <span style="width:20px;height:28px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:linear-gradient(#6bb8ff,#2a6ff0)"></span>
       </div>
-    </main>
+      <div style="font:900 2rem ui-rounded,system-ui,sans-serif;color:#fff;letter-spacing:.02em">Perfect Hue</div>
+      <div class="load-bar"><span id="load-bar"></span></div>
+    </div>
+    <noscript>Perfect Hue needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

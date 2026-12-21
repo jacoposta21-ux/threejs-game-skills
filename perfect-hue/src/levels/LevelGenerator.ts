@@ -156,7 +156,7 @@ function attemptLevel(rng: Rng, opts: GenerateOptions): LevelDef | null {
     const roll = rng.next();
     if (shareable && sharedLeft !== null) {
       // Reuse an intermediate mixture prepared for an earlier target, then tweak it.
-      const m = sharedLeft;
+      const m: number = sharedLeft;
       const take = Math.min(tubes[m].level, rng.int(Math.max(1, V - 2), V - 1));
       pour(m, tIdx, take);
       const extra = chosen.filter((i) => !isBlack(i) || V - take <= 1);
