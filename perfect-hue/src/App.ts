@@ -586,6 +586,19 @@ export class App {
         void paused;
         return { state: name };
       },
+      /** Read-only snapshot for e2e tests: rules state plus tube hit boxes in CSS px. */
+      snapshot: () => ({
+        screen: this.screen,
+        mode: this.ctrl.mode,
+        level: this.ctrl.level?.id ?? null,
+        moves: this.ctrl.moves,
+        complete: this.ctrl.complete,
+        busy: this.ctrl.busy,
+        selected: this.ctrl.selected,
+        tubes: this.screen === 'game' ? this.ctrl.state.tubes.map((t, i) => ({ comp: t.comp.slice(), capacity: t.capacity, rect: this.scene.tubeScreenRect(i) })) : [],
+        solution: this.ctrl.level?.solution ?? [],
+        unlocked: this.save.data.campaign.unlocked,
+      }),
       app: this,
     };
   }

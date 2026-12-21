@@ -64,6 +64,7 @@ html, body {
 #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 #ui > * { pointer-events: auto; }
+#ui > .screen:not(.show), #ui > .modal:not(.open), #ui > .hud.screen { pointer-events: none; }
 button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; }
 button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .icon { display: inline-flex; width: 1.3em; height: 1.3em; }
@@ -125,9 +126,9 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold);
 .screen {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
   padding: calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal));
-  opacity: 0; transition: opacity 0.3s ease; pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0s linear 0.3s; pointer-events: none;
 }
-.screen.show { opacity: 1; pointer-events: auto; }
+.screen.show { opacity: 1; visibility: visible; transition: opacity 0.3s ease; pointer-events: auto; }
 .screen.dim { background: radial-gradient(circle at 50% 40%, rgba(10, 6, 40, 0.25), rgba(5, 3, 20, 0.72)); }
 body.light .screen.dim { background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.2), rgba(230, 220, 250, 0.75)); }
 .screen-header { width: 100%; max-width: 980px; display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
@@ -198,6 +199,12 @@ body.light .screen.dim { background: radial-gradient(circle at 50% 40%, rgba(255
 .acc-chip .ring { width: 28px; height: 28px; border-radius: 50%; position: relative; flex-shrink: 0; }
 .acc-chip .ring::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--mix, transparent); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.6); }
 .acc-chip .vol { font-weight: 800; color: var(--ink-soft); font-size: 0.72rem; }
+.labels.compact .acc-chip { padding: 3px; gap: 0; }
+.labels.compact .acc-chip .ring::after { background: var(--mix, var(--tgt, transparent)); }
+.labels.compact .acc-chip > :not(.ring) { display: none; }
+.labels.tight .tube-label { font-size: 0.62rem; letter-spacing: -0.02em; }
+.labels.tight .acc-chip .ring { width: 22px; height: 22px; }
+.labels.tight .acc-chip .ring::after { inset: 4px; }
 .acc-chip.ok { box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(255, 211, 110, 0.5); }
 .comp-chip { display: flex; height: 8px; width: 44px; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,0.35); }
 .comp-chip span { height: 100%; }
@@ -345,3 +352,9 @@ body.rm *, body.rm *::before, body.rm *::after { animation-duration: 0.001s !imp
 @media (max-aspect-ratio: 6/5) {
   .menu-screen .menu-main { margin: 1vh 0 0; }
 }
+/* Short landscape phones: lab panel shares the bottom row with undo so tubes keep their height. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body[data-mode='lab'] .hud-bottom { justify-content: flex-start; }
+  body[data-mode='lab'] .lab-panel { left: auto; transform: none; right: calc(12px + var(--sar)); bottom: calc(10px + var(--sab)); max-width: min(62vw, 520px); }
+}
+.labels.tight .units-chip .cap { display: none; }

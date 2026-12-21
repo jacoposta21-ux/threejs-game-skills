@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './tests',
+  testDir: './tests/e2e',
   // One worker: parallel headless WebGL contexts contend for the GPU, and the
   // frame-time collapse makes game time drift from wall time, flaking timed
   // gameplay phases and screenshot baselines.
@@ -11,6 +11,9 @@ export default defineConfig({
     timeout: 5_000,
   },
   use: {
+    // Set PW_CHROMIUM to a preinstalled Chromium binary when the pinned
+    // Playwright browser download is unavailable (e.g. sandboxed CI images).
+    launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
     baseURL: 'http://127.0.0.1:5188',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -44,6 +47,14 @@ export default defineConfig({
       name: 'mobile-chrome',
       use: {
         ...devices['iPhone 13'],
+        defaultBrowserType: 'chromium',
+        channel: 'chromium',
+      },
+    },
+    {
+      name: 'mobile-landscape',
+      use: {
+        ...devices['iPhone 13 landscape'],
         defaultBrowserType: 'chromium',
         channel: 'chromium',
       },

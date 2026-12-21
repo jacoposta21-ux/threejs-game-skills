@@ -150,7 +150,7 @@ export class GameplayUI {
         lab.top.innerHTML = '';
         const target = ctrl.level.targets[t.target ?? 0];
         lab.top.append(
-          h('span', { class: 'ring', style: `background:conic-gradient(${ringCol} ${deg}deg, rgba(255,255,255,0.15) ${deg}deg);--mix:${rgb ? rgbToHex(rgb) : 'transparent'}` }),
+          h('span', { class: 'ring', style: `background:conic-gradient(${ringCol} ${deg}deg, rgba(255,255,255,0.15) ${deg}deg);${rgb ? `--mix:${rgbToHex(rgb)}` : `--tgt:${target.hex}`}` }),
           h('span', {}, units > 0 ? (this.settings.showNumbers ? formatAccuracy(acc) : st?.matched ? '✓' : '…') : h('span', { class: 'swatch', style: `display:inline-block;width:16px;height:16px;border-radius:5px;border-width:1px;vertical-align:middle;background:${target.hex}` })),
           h('span', { class: 'vol' }, `${units}/${t.capacity}`),
         );
@@ -172,12 +172,20 @@ export class GameplayUI {
         });
         lab.bottom.append(bar, h('div', { class: 'sym-row' }, sym.trim()));
       }
-      if (this.settings.showNumbers) lab.bottom.append(h('div', { class: 'units-chip' }, `${units}/${t.capacity}`));
+      if (this.settings.showNumbers) lab.bottom.append(h('div', { class: 'units-chip' }, `${units}`, h('span', { class: 'cap' }, `/${t.capacity}`)));
     });
   }
 
   /** Called every frame: keep labels pinned to their tubes. */
   updatePositions(): void {
+    // Measure on-screen tube pitch so labels shrink instead of overlapping on tight layouts.
+    let pitch = Infinity;
+    for (let i = 1; i < this.scene.tubes.length; i++) {
+      const a = this.scene.tubeScreenRect(i - 1), c = this.scene.tubeScreenRect(i);
+      if (Math.abs(a.bottomY - c.bottomY) < 4) pitch = Math.min(pitch, Math.abs(c.topX - a.topX));
+    }
+    this.labels.classList.toggle('compact', pitch < 96);
+    this.labels.classList.toggle('tight', pitch < 50);
     for (let i = 0; i < this.tubeLabels.length; i++) {
       if (!this.scene.tubes[i]) continue;
       const r = this.scene.tubeScreenRect(i);

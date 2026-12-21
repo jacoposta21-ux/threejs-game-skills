@@ -324,6 +324,9 @@ function computePixelMetrics(png) {
 // the full Chromium build in new headless mode against the real GPU.
 async function launchBrowser() {
   const { chromium } = await loadDependency('@playwright/test');
+  // Preinstalled Chromium (same env var as playwright.config.ts) for images
+  // where the pinned Playwright browser download is unavailable.
+  if (process.env.PW_CHROMIUM) return chromium.launch({ executablePath: process.env.PW_CHROMIUM });
   try {
     return await chromium.launch({ channel: 'chromium' });
   } catch {
