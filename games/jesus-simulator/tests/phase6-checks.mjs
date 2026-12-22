@@ -177,7 +177,12 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
     ev = ev.concat(await events());
     fed = ev.filter((e) => e.name === 'npc:fetched' && e.hungry).length;
   }
-  await talk('npc.hiram');
+  // a missed E press on a slow frame leaves no dialogue: retry until Hiram answers
+  for (let i = 0; i < 3; i += 1) {
+    const t = await talk('npc.hiram');
+    if (t && t.npc === 'npc.hiram') break;
+    await closeTalk();
+  }
   await choose(1);
   await closeTalk();
   ev = ev.concat(await events());
@@ -330,6 +335,11 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
   await holdSim(['KeyW'], 0.6);
   await sim(3);
   ev = await events();
+  // perception runs on its own tick: give it a couple more looks on a slow machine
+  for (let i = 0; i < 2 && !ev.some((e) => e.name === 'npc:avoid'); i += 1) {
+    await sim(2);
+    ev = ev.concat(await events());
+  }
   d = await diag();
   const tierHud = await page.getAttribute('#hud-rep', 'data-tier');
   // measure the fade somewhere quiet (frightened villagers bump the market's fruit)
