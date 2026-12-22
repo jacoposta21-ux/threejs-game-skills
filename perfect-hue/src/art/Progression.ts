@@ -94,6 +94,18 @@ export function unlockedPigments(arts: readonly ArtworkDef[], all: Record<string
   return PIGMENT_UNLOCK_ORDER.slice(0, unlockedCount(order));
 }
 
+/**
+ * Stars for a painting, tied to the existing criteria: none until it is complete;
+ * a valid completion (every colour at or above its pass mark) earns at least one;
+ * two for a 98 %+ average; three exactly when the work is Mastered (every colour 99 %+),
+ * so the stars and the Mastered state can never disagree.
+ */
+export function paintingStars(a: ArtworkDef, p: ArtProgress | undefined): number {
+  if (!isComplete(a, p)) return 0;
+  if (isMastered(a, p)) return 3;
+  return averageAccuracy(a, p) >= 98 - 1e-9 ? 2 : 1;
+}
+
 export function gradeFor(acc: number): string {
   if (acc >= EXCELLENT - 1e-9) return 'Excellent';
   if (acc >= GREAT) return 'Great';

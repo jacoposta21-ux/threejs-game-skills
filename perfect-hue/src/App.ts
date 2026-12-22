@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { viewport, watchViewport } from './ui/viewport';
 import { SceneManager, type Quality } from './rendering/SceneManager';
 import { GameController, type Mode } from './core/GameController';
 import { InputManager } from './core/InputManager';
@@ -19,6 +20,7 @@ import { exportPng } from './art/ArtworkRenderer';
 import {
   artStatus, averageAccuracy, completedCount, isComplete, isMastered, nextArtwork, restoredGroups, restoredPercent, unlockedPigments,
   type ArtProgress,
+  paintingStars,
 } from './art/Progression';
 import { RestoreScreen, type ChipState } from './ui/RestoreScreen';
 import { MainMenu } from './ui/MainMenu';
@@ -174,6 +176,11 @@ export class App {
     const relayout = () => requestAnimationFrame(() => this.layout());
     window.addEventListener('resize', relayout);
     window.addEventListener('orientationchange', () => setTimeout(relayout, 250));
+    // Browser / CrazyGames bars change the visible height: follow the real viewport.
+    watchViewport(() => {
+      this.scene.resize();
+      relayout();
+    });
     window.addEventListener('pagehide', () => {
       this.flushJar();
       this.save.save(true);
@@ -288,7 +295,8 @@ export class App {
 
   private fitMenuScene(): void {
     const r = this.menu.col.getBoundingClientRect();
-    const W = window.innerWidth, H = window.innerHeight;
+    const { w: W, h: H } = viewport();
+    this.scene.anchorBottom = false;
     if (W / H > 1.15) {
       // A few pigment jars stand on the work table in front of the menu.
       const e = this.menu.easel.getBoundingClientRect();
@@ -608,7 +616,7 @@ export class App {
     this.audio.levelComplete(3);
     this.paintingsSinceAd++;
     const next = nextArtwork(ARTWORKS, this.save.data.restoration, '');
-    await this.restore.playFinale(a, averageAccuracy(a, p), !!next, () => this.alive(sid), isMastered(a, p));
+    await this.restore.playFinale(a, averageAccuracy(a, p), !!next, () => this.alive(sid), isMastered(a, p), paintingStars(a, p));
   }
 
   /** After a finished painting: a natural break where a midgame ad may play. */

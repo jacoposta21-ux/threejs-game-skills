@@ -84,7 +84,7 @@ export class PouringAnimation {
         uniforms: {
           uColor: { value: new THREE.Color() },
           uTime: { value: 0 },
-          uWidth: { value: 0.045 },
+          uWidth: { value: 0.07 }, // a ribbon of thick paint, not a thread of water
           uHead: { value: 0 },
           uTail: { value: 0 },
           uFlow: { value: 1 },

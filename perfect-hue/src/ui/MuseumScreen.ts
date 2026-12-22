@@ -2,7 +2,10 @@ import { h, svg, ICONS } from './dom';
 import { Modal } from './Modal';
 import type { ArtworkDef } from '../art/ArtworkTypes';
 import { ARTWORKS, HALLS, artUrl } from '../art/ArtworkDB';
-import { artStatus, restoredPercent, averageAccuracy, type ArtProgress, type ArtStatus } from '../art/Progression';
+import { artStatus, restoredPercent, averageAccuracy, paintingStars, type ArtProgress, type ArtStatus } from '../art/Progression';
+import lampUrl from '../assets/atelier/picture-light.webp';
+import starOnUrl from '../assets/atelier/star-on.webp';
+import starOffUrl from '../assets/atelier/star-off.webp';
 import { formatAccuracy } from '../colors/ColorAccuracy';
 import { PIGMENTS } from '../colors/Pigments';
 import { progressThumbUrl } from './ProgressThumb';
@@ -101,6 +104,20 @@ export class MuseumScreen {
     });
     this.root.append(this.viewer);
     parent.append(this.root);
+    // Swipe the wall sideways to walk to the next hall (touch).
+    let sx = 0, sy = 0, sid = -1;
+    this.body.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      sx = e.clientX;
+      sy = e.clientY;
+      sid = e.pointerId;
+    });
+    this.body.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== sid) return;
+      sid = -1;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.5) this.goHall(this.hallAt + (dx < 0 ? 1 : -1));
+    });
   }
 
   open(progress: Record<string, ArtProgress>, focusId?: string): void {
@@ -181,10 +198,10 @@ export class MuseumScreen {
     const restored = works.filter(isDone).length;
     const wall = h('div', { class: 'wall' });
     for (const a of works) wall.append(this.card(a));
-    const prev = h('button', { class: 'hall-arrow prev icon-btn', 'aria-label': 'Previous hall', onClick: () => this.goHall(this.hallAt - 1) }, svg(ICONS.back));
-    const next = h('button', { class: 'hall-arrow next icon-btn', 'aria-label': 'Next hall', onClick: () => this.goHall(this.hallAt + 1) }, svg(ICONS.chev));
-    this.body.append(h('section', { class: `hall tone-${this.hallAt % 4}` },
-      h('div', { class: 'hall-head' }, prev, h('h2', {}, hall), h('span', { class: 'meta' }, `${restored} / ${works.length} restored`), next),
+    // Halls are chosen from the tabs (or by swiping the wall): the hall name is a brass sign, not a second navigator.
+    wall.classList.add(works.length <= 3 ? 'few' : works.length <= 6 ? 'some' : 'many');
+    this.body.append(h('section', { class: `hall gallery-hall tone-${this.hallAt % 4}` },
+      h('div', { class: 'hall-sign' }, h('h2', {}, hall), h('span', { class: 'meta' }, `${restored} / ${works.length} restored`)),
       wall));
   }
 
@@ -193,13 +210,19 @@ export class MuseumScreen {
     const p = this.progress[a.id];
     const pct = restoredPercent(a, p);
     const badge = st === 'in-progress' ? `In progress · ${pct}%` : STATUS_TEXT[st];
-    const b = h('button', { class: `art-card st-${st}`, 'data-id': a.id, 'aria-label': `${a.title}, ${a.artist}. ${badge}`, onClick: () => this.detail(a) },
-      h('span', { class: 'hang', 'aria-hidden': 'true' }),
+    const n = paintingStars(a, p);
+    const done = st === 'restored' || st === 'mastered';
+    const starRow = done ? h('span', { class: 'pl-stars', 'aria-hidden': 'true' },
+      ...[0, 1, 2].map((i) => h('img', { src: i < n ? starOnUrl : starOffUrl, alt: '', draggable: 'false' }))) : null;
+    const b = h('button', { class: `art-card st-${st}`, 'data-id': a.id, 'aria-label': `${a.title}, ${a.artist}. ${badge}${done ? `, ${n} of 3 stars` : ''}`, onClick: () => this.detail(a) },
+      // Each work has its own brass picture light and pool of warm light on the wall.
+      h('span', { class: 'pl-glow', 'aria-hidden': 'true' }),
+      h('img', { class: 'pl-lamp', src: lampUrl, alt: '', 'aria-hidden': 'true', draggable: 'false' }),
       artThumb(a, st, pct, p),
       h('div', { class: 'art-card-text' },
         h('div', { class: 'ac-title' }, st === 'locked' ? 'Awaiting restoration' : a.title),
         h('div', { class: 'ac-sub' }, st === 'locked' ? `No. ${a.order + 1}` : `${a.artist} · ${a.year}`),
-        h('div', { class: `ac-badge b-${st}` }, st === 'mastered' ? svg(ICONS.star) : st === 'restored' ? svg(ICONS.check) : null, badge)));
+        h('div', { class: 'pl-foot' }, starRow, h('span', { class: `ac-badge b-${st}` }, badge))));
     return b;
   }
 

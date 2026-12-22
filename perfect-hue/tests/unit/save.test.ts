@@ -287,4 +287,33 @@ describe('save system v4', () => {
     expect(JSON.parse(cloud.get(SAVE_KEY)!).restoration.ok.groups).toEqual({ '0': 99, '1': 99 });
     expect(JSON.parse(st.getItem(SAVE_KEY + '.before-cloud')!).restoration.ok.groups).toEqual({ '0': 91 });
   });
+
+  it('neutralises anomalous saves: future timestamps, bad dates, duplicate ids, control characters, inconsistent counters', () => {
+    const future = Date.now() + 365 * 864e5;
+    const d = sanitize({
+      version: 5,
+      meta: { savedAt: future, rev: 3, lineage: 'abcdef12' },
+      restoration: {
+        ok: { groups: { 0: 95, 1: 96, 2: 97, 3: 98 }, jars: {}, started: 'yesterday-ish', completed: 'not a date' },
+        'starry-night': { groups: { 0: 95 }, jars: {}, completed: '2026-01-01T00:00:00Z' },
+      },
+      creations: [
+        { id: 'x1', art: 'ok', name: 'Mine\u0007\u2028 ', tints: {}, date: '9999-01-01' },
+        { id: 'x1', art: 'ok', name: '', tints: {} },
+        { id: '<img onerror=1>', art: 'ok', tints: {} },
+      ],
+      stats: { colorsRestored: 1, paintingsCompleted: 0 },
+    }, CAT);
+    expect(d.meta.savedAt).toBeLessThanOrEqual(Date.now() + 864e5);
+    expect(d.restoration.ok.started).toBe(new Date(0).toISOString());
+    expect(d.restoration.ok.completed).toBe(new Date(0).toISOString()); // complete, so it keeps a (neutral) date
+    expect(d.restoration['starry-night'].completed).toBeUndefined(); // not complete: no completion date
+    expect(new Set(d.creations.map((c) => c.id)).size).toBe(3);
+    expect(d.creations.every((c) => /^[A-Za-z0-9_-]+$/.test(c.id))).toBe(true);
+    expect(d.creations[0].name).toBe('Mine');
+    expect(d.creations[1].name).toBe('Untitled');
+    expect(d.creations[0].date).toBe(new Date(0).toISOString());
+    expect(d.stats.colorsRestored).toBe(5);
+    expect(d.stats.paintingsCompleted).toBe(1);
+  });
 });

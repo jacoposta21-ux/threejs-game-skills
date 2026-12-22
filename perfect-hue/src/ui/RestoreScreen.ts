@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import starOnUrl from '../assets/atelier/star-on.webp';
+import starOffUrl from '../assets/atelier/star-off.webp';
+import { viewport } from './viewport';
 import { h, svg, ICONS } from './dom';
 import type { ArtworkDef } from '../art/ArtworkTypes';
 import { ArtworkRenderer } from '../art/ArtworkRenderer';
@@ -92,6 +95,9 @@ export class RestoreScreen {
   private tagEls: HTMLDivElement[] = [];
   private btnUndo: HTMLButtonElement;
   private btnReset: HTMLButtonElement;
+  private btnMore = h('button', { class: 'chip-toggle more-btn', 'aria-label': 'More tools', title: 'More tools', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, svg(ICONS.more)) as HTMLButtonElement;
+  private moreMenu = h('div', { class: 'more-menu', role: 'menu', 'aria-label': 'More tools' });
+  private moreWrap = h('div', { class: 'more-wrap' });
   private btnApply: HTMLButtonElement;
   private btnPreview: HTMLButtonElement;
   private btnHint: HTMLButtonElement;
@@ -112,8 +118,8 @@ export class RestoreScreen {
     const back = h('button', { class: 'icon-btn', 'aria-label': 'Back to museum', title: 'Museum', onClick: () => hooks.back() }, svg(ICONS.back));
     const info = h('button', { class: 'icon-btn', 'aria-label': 'About this painting', title: 'About this painting', onClick: () => hooks.info() }, svg(ICONS.info));
     const head = h('header', { class: 'art-head' }, back);
-    const zoomOut = h('button', { class: 'tool', 'aria-label': 'Zoom out', title: 'Zoom out', onClick: () => this.renderer.setZoom(this.renderer.zoom / 1.5) }, svg(ICONS.minus));
-    const zoomIn = h('button', { class: 'tool', 'aria-label': 'Zoom in', title: 'Zoom in', onClick: () => this.renderer.setZoom(this.renderer.zoom * 1.5) }, svg(ICONS.plus));
+    const zoomOut = h('button', { class: 'tool', 'aria-label': 'Zoom out', title: 'Zoom out', onClick: () => this.renderer.setZoom(this.renderer.zoom / 1.5) }, svg(ICONS.zoomOut));
+    const zoomIn = h('button', { class: 'tool', 'aria-label': 'Zoom in', title: 'Zoom in', onClick: () => this.renderer.setZoom(this.renderer.zoom * 1.5) }, svg(ICONS.zoomIn));
     const fit = h('button', { class: 'tool', 'aria-label': 'Fit painting', title: 'Fit', onClick: () => this.renderer.resetView() }, svg(ICONS.fit));
     const compare = h('button', { class: 'tool tool-wide', 'aria-label': 'Hold to compare with the original', title: 'Hold to see the original' }, svg(ICONS.eye), h('span', {}, 'Original'));
     const hold = (on: boolean) => {
@@ -128,6 +134,8 @@ export class RestoreScreen {
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) compare.addEventListener(ev, () => hold(false));
     compare.addEventListener('keydown', (e) => (e.key === ' ' || e.key === 'Enter') && hold(true));
     compare.addEventListener('keyup', () => hold(false));
+    zoomOut.classList.add('zoom-step');
+    zoomIn.classList.add('zoom-step');
     const tools = h('div', { class: 'art-tools' }, compare, h('span', { class: 'grow' }), zoomOut, zoomIn, fit, info);
     head.append(tools);
     this.frame.append(this.renderer.canvas);
@@ -143,20 +151,42 @@ export class RestoreScreen {
       h('span', { class: 'easel-leg r', 'aria-hidden': 'true' }),
       h('span', { class: 'easel-leg b', 'aria-hidden': 'true' }),
       this.frame, this.ledge);
-    this.stage.append(this.easel);
+    const motes = h('div', { class: 'finale-motes', 'aria-hidden': 'true' });
+    for (let i = 0; i < 14; i++) motes.append(h('i', { style: `--x:${(8 + ((i * 37) % 84)).toFixed(0)}%;--d:${(i * 0.53) % 4}s;--s:${0.6 + ((i * 7) % 5) * 0.12}` }));
+    this.stage.append(h('div', { class: 'finale-light', 'aria-hidden': 'true' }), motes, this.easel);
     this.artPanel.append(head, this.stage, this.palette);
     this.bindCanvas();
 
     this.btnUndo = h('button', { class: 'btn', 'aria-label': 'Undo', title: 'Undo last pour', onClick: () => hooks.undo() }, svg(ICONS.undo), h('span', {}, 'Undo'));
-    this.btnReset = h('button', { class: 'btn', 'aria-label': 'Reset', title: 'Empty the jar', onClick: () => hooks.reset() }, svg(ICONS.drain), h('span', {}, 'Reset'));
-    this.btnPreview = h('button', { class: 'chip-toggle', 'aria-pressed': 'true', 'aria-label': 'Live preview', title: 'Preview the mix on the painting', onClick: () => {
+    this.btnReset = h('button', { class: 'menu-item', role: 'menuitem', 'aria-label': 'Reset', title: 'Empty the jar', onClick: () => {
+      this.closeMore();
+      hooks.reset();
+    } }, svg(ICONS.drain), h('span', {}, 'Empty the jar'));
+    this.btnPreview = h('button', { class: 'menu-item', role: 'menuitemcheckbox', 'aria-checked': 'true', 'aria-label': 'Live preview', title: 'Preview the mix on the painting', onClick: () => {
       this.previewOn = !this.previewOn;
-      this.btnPreview.setAttribute('aria-pressed', String(this.previewOn));
+      this.btnPreview.setAttribute('aria-checked', String(this.previewOn));
       hooks.togglePreview(this.previewOn);
-    } }, svg(ICONS.eye), h('span', {}, 'Live preview'));
-    this.btnHint = h('button', { class: 'chip-toggle hint-btn', 'aria-label': 'Hint', title: 'Free hint: each press tells a little more', onClick: () => hooks.hint() }, svg(ICONS.info), h('span', { class: 'lbl' }, 'Hint'));
+    } }, svg(ICONS.preview), h('span', {}, 'Live preview'), h('span', { class: 'switch', 'aria-hidden': 'true' }));
+    this.btnHint = h('button', { class: 'chip-toggle hint-btn', 'aria-label': 'Hint', title: 'Free hint: each press tells a little more', onClick: () => hooks.hint() }, svg(ICONS.hint), h('span', { class: 'lbl' }, 'Hint'));
     this.btnApply = h('button', { class: 'btn primary', onClick: () => hooks.apply() }, svg(ICONS.brush), h('span', { class: 'apply-text' }, 'Restore'));
-    this.actions.append(this.btnUndo, this.btnReset, this.btnPreview, this.btnHint, h('span', { class: 'grow' }), this.btnApply);
+    // Secondary tools live behind one "More" button: Undo and Hint stay one tap away,
+    // RESTORE dominates the bar.
+    this.moreMenu.append(this.btnReset, this.btnPreview);
+    this.btnMore.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.moreWrap.classList.contains('open') ? this.closeMore() : this.openMore();
+    });
+    this.moreWrap.append(this.btnMore, this.moreMenu);
+    document.addEventListener('pointerdown', (e) => {
+      if (this.moreWrap.classList.contains('open') && !this.moreWrap.contains(e.target as Node)) this.closeMore();
+    });
+    this.moreWrap.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        this.closeMore();
+        this.btnMore.focus();
+      }
+    });
+    this.actions.append(this.btnUndo, this.btnHint, this.moreWrap, h('span', { class: 'grow' }), this.btnApply);
     const bar = h('span', { class: 'match-bar' }, this.matchFill, this.matchPass);
     this.btnReserve.addEventListener('click', () => hooks.reserve());
     this.score.append(this.matchNum, this.matchGrade, bar, this.advice, this.hintText, this.btnReserve);
@@ -264,6 +294,7 @@ export class RestoreScreen {
     this.finale = false;
     this.selected = null;
     this.root.classList.remove('finale', 'admire');
+    this.stage.classList.remove('lit');
     this.scene.setPropsVisible(true);
     this.root.classList.toggle('studio', mode === 'studio');
     this.card.innerHTML = '';
@@ -290,7 +321,7 @@ export class RestoreScreen {
       return b;
     });
     this.chipColors = a.groups.map((g) => g.target);
-    this.btnPreview.setAttribute('aria-pressed', String(this.previewOn));
+    this.btnPreview.setAttribute('aria-checked', String(this.previewOn));
   }
 
   /** Palette chip states (restore) or current colours (studio). */
@@ -412,28 +443,39 @@ export class RestoreScreen {
     const target = anchor === 'palette' ? this.palette : anchor === 'apply' ? this.btnApply : anchor === 'score' ? this.labTop : anchor === 'lab' ? this.tags : null;
     if (!target) return;
     const r = target.getBoundingClientRect();
-    const W = window.innerWidth;
+    const W = viewport().w;
     const w = Math.min(320, W - 24);
     s.width = `${w}px`;
     s.left = `${Math.max(12, Math.min(W - w - 12, r.left + r.width / 2 - w / 2))}px`;
-    if (anchor === 'apply') s.bottom = `${window.innerHeight - r.top + 12}px`;
+    if (anchor === 'apply') s.bottom = `${viewport().h - r.top + 12}px`;
     else if (anchor === 'lab') s.top = `${Math.max(12, r.top + 8)}px`;
     else s.top = `${r.bottom + 10}px`;
-    if (anchor === 'palette' && r.bottom + 90 > window.innerHeight) {
+    if (anchor === 'palette' && r.bottom + 90 > viewport().h) {
       s.top = '';
-      s.bottom = `${window.innerHeight - r.top + 10}px`;
+      s.bottom = `${viewport().h - r.top + 10}px`;
     }
+  }
+
+  private openMore(): void {
+    this.moreWrap.classList.add('open');
+    this.btnMore.setAttribute('aria-expanded', 'true');
+    (this.moreMenu.querySelector('button:not([disabled])') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+  }
+
+  private closeMore(): void {
+    this.moreWrap.classList.remove('open');
+    this.btnMore.setAttribute('aria-expanded', 'false');
   }
 
   // ------------------------------------------------------------ layout
   get portrait(): boolean {
-    return window.innerWidth / window.innerHeight < 0.95;
+    return viewport().w / viewport().h < 0.95;
   }
 
   /** Size the painting panel, fit the frame to the painting's aspect and hand the rest to the 3D lab. */
   layout(): void {
     if (!this.art || this.root.style.display === 'none') return;
-    const W = window.innerWidth, H = window.innerHeight;
+    const { w: W, h: H } = viewport();
     const portrait = this.portrait;
     this.root.classList.toggle('portrait', portrait);
     this.root.classList.toggle('compact', !portrait && H < 560);
@@ -446,7 +488,14 @@ export class RestoreScreen {
       rs.setProperty('--art-h', `${admire || !portrait ? H : Math.max(H * 0.5, H - 330)}px`);
     } else if (portrait) {
       rs.setProperty('--art-w', `${W}px`);
-      rs.setProperty('--art-h', `${Math.round(H * (H > 760 ? 0.52 : H < 700 && this.art.groups.length > 8 ? 0.54 : 0.5))}px`);
+      // The station needs: comparison panel + jars at a touch-friendly size + bottom bar.
+      // Everything else goes to the painting, so no empty band is left between panel and jars.
+      const labTopH = this.labTop.offsetHeight || 96;
+      const barH = this.actions.offsetHeight || 56;
+      const jarsH = this.scene.stationHeightFor(W - 16);
+      const need = labTopH + 12 + jarsH + 30 + barH + 10;
+      const lo = H * (H < 700 && this.art.groups.length > 8 ? 0.54 : 0.5), hi = H * 0.62;
+      rs.setProperty('--art-h', `${Math.round(Math.max(lo, Math.min(hi, H - need)))}px`);
     } else {
       rs.setProperty('--art-w', `${Math.round(W * (W < 900 ? 0.57 : 0.62))}px`);
       rs.setProperty('--art-h', `${H}px`);
@@ -477,15 +526,41 @@ export class RestoreScreen {
     this.frame.style.setProperty('--frame', `${pad}px`);
     this.renderer.resize(cw, ch);
     if (this.finale) return;
+    // Portrait: the comparison panel rests right above the jars (one station block);
+    // any slack the width-limited painting leaves goes between easel and station.
+    this.labTop.style.top = '';
+    if (portrait) {
+      const artH = parseFloat(rs.getPropertyValue('--art-h')) || H * 0.5;
+      const actTop = this.actions.getBoundingClientRect().top;
+      const jarsH = this.scene.stationHeightFor(W - 16);
+      const want = actTop - 24 - jarsH - 6 - this.labTop.offsetHeight - artH;
+      this.labTop.style.top = `${Math.round(Math.max(4, want))}px`;
+    }
     const top = this.labTop.getBoundingClientRect();
     const act = this.actions.getBoundingClientRect();
     const lab = this.labPanel.getBoundingClientRect();
-    this.scene.setInsets({
+    const insets = {
       top: top.bottom + 10,
       bottom: H - act.top + (portrait ? 24 : 34),
       left: lab.left + 12,
       right: W - lab.right + 12,
-    });
+    };
+    this.scene.anchorBottom = portrait;
+    this.scene.setInsets(insets);
+    if (portrait) {
+      // Close any band left between the panel and the jars by sliding the panel down.
+      // The station is width-limited and rests on the bottom of its box, so moving the
+      // panel does not change its framing. The label band above the jars is empty space.
+      const n = this.ctrl.state?.tubes.length ?? 0;
+      let stationTop = this.scene.stationScreenTop();
+      // Never cover a dispenser's touch area.
+      for (let i = 0; i < n; i++) stationTop = Math.min(stationTop, this.scene.tubeScreenRect(i).y);
+      const slack = stationTop - 4 - top.bottom;
+      if (slack > 4) {
+        const cur = parseFloat(this.labTop.style.top) || 4;
+        this.labTop.style.top = `${Math.round(cur + slack)}px`;
+      }
+    }
     if (this.coach.classList.contains('on')) this.placeCoach(this.coach.dataset.anchor || null);
   }
 
@@ -542,7 +617,7 @@ export class RestoreScreen {
   }
 
   // ------------------------------------------------------------ finale
-  async playFinale(a: ArtworkDef, avg: number, hasNext: boolean, alive: () => boolean = () => true, mastered = false): Promise<void> {
+  async playFinale(a: ArtworkDef, avg: number, hasNext: boolean, alive: () => boolean = () => true, mastered = false, starCount?: number): Promise<void> {
     this.finale = true;
     this.coachText(null);
     this.root.classList.add('finale');
@@ -559,6 +634,8 @@ export class RestoreScreen {
     this.layout();
     await wait(500);
     if (!alive()) return;
+    // Warm gallery light falls on the restored painting, with slow golden motes.
+    this.stage.classList.add('lit');
     await this.renderer.beforeAfter();
     if (!alive()) return;
     this.card.innerHTML = '';
@@ -568,10 +645,11 @@ export class RestoreScreen {
     } }, svg(ICONS.eye), 'Admire');
     const museum = h('button', { class: 'btn', onClick: () => this.hooks.museum() }, svg(ICONS.museum), 'Museum');
     const next = hasNext ? h('button', { class: 'btn primary', onClick: () => this.hooks.next() }, 'Next painting', svg(ICONS.next)) : null;
-    // Stars use the game's existing accuracy bands (95 / 98 / 99.9 %) on the average match.
-    const stars = starsFor(avg);
+    // Stars come from paintingStars(): a valid completion earns at least one, three exactly when Mastered.
+    const stars = starCount ?? (mastered ? 3 : Math.max(1, Math.min(2, starsFor(avg))));
     const starRow = h('div', { class: 'finale-stars', role: 'img', 'aria-label': `${stars} of 3 stars` });
-    for (let i = 0; i < 3; i++) starRow.append(svg(ICONS.star, `icon fstar${i < stars ? ' on' : ''}`));
+    // Rendered gold / cream stars (3D sprites from the prop pipeline) pop in one by one.
+    for (let i = 0; i < 3; i++) starRow.append(h('img', { class: `fstar${i < stars ? ' on' : ''}`, src: i < stars ? starOnUrl : starOffUrl, alt: '', draggable: 'false' }));
     const n = a.groups.length;
     if (mastered) this.card.append(h('div', { class: 'finale-kicker' }, 'Mastered · every colour 99%+'));
     this.card.append(
@@ -601,6 +679,7 @@ export class RestoreScreen {
   /** Leaving the workspace: drop finale state so nothing from it lingers. */
   leave(): void {
     this.finale = false;
+    this.stage.classList.remove('lit');
     this.card.classList.remove('on');
     this.card.innerHTML = '';
     this.root.classList.remove('finale', 'admire');

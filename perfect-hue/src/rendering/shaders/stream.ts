@@ -32,11 +32,14 @@ ${NOISE_GLSL}
 void main() {
   float y = 1.0 - vUv.y;
   if (y > uHead || y < uTail) discard;
-  float flow = ph_noise(vec3(vUv.x * 6.0, y * 8.0 - uTime * 9.0, 0.0));
-  vec3 col = uColor * (0.9 + flow * 0.25);
-  // Core highlight running down the stream.
-  float core = smoothstep(0.35, 0.5, vUv.x) * smoothstep(0.65, 0.5, vUv.x);
-  col += vec3(1.0) * core * 0.18;
+  // Thick paint ribbon: rounded shading across it (darker flanks), slow folds sliding
+  // down it, and a satin highlight from the window on its left side.
+  float folds = ph_noise(vec3(vUv.x * 3.0, y * 5.0 - uTime * 5.0, 0.0));
+  vec3 col = uColor * mix(0.66, 1.06, vEdge) * (0.94 + folds * 0.12);
+  float sheen = smoothstep(0.7, 0.95, vEdge) * smoothstep(0.2, 0.42, vUv.x) * smoothstep(0.62, 0.45, vUv.x);
+  col = mix(col, vec3(1.0, 0.97, 0.9), sheen * 0.32);
+  // The neck at the lip is a touch lighter (paint stretching as it leaves the jar).
+  col = mix(col, col * 1.12 + 0.02, smoothstep(0.12, 0.0, y));
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }

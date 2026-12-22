@@ -89,7 +89,9 @@ export class TubeView {
       uOpacity: { value: back ? 0.08 : 0.12 },
       uBack: { value: back },
       uMarks: { value: marks },
-      uMarkCount: { value: Math.min(16, s.markHeights.length) },
+      // Pigment jars are plain glass; only the mixing vessel carries measuring marks.
+      uMarkCount: { value: s.spec.id === 'jar' ? 0 : Math.min(16, s.markHeights.length) },
+      uBase: { value: s.spec.base ?? s.spec.thickness },
       uMarkAlpha: { value: 0.6 },
       uMarkColor: { value: style.ink.clone() },
       uFrost: { value: style.frost },
@@ -220,10 +222,11 @@ export class TubeView {
       u.uMarkColor.value.copy(style.ink);
     }
     this.ink.copy(style.ink);
-    this.rim.material.color.copy(style.dark ? new THREE.Color(1, 1, 1) : style.ink).lerp(style.wall, style.dark ? 0.3 : 0.55);
-    this.rim.material.opacity = style.dark ? 0.45 : 0.55;
+    // Thick glass lip: bright, slightly green like real soda-lime glass seen edge-on.
+    this.rim.material.color.set(style.dark ? 0xd8e6dc : 0xf4fbf4);
+    this.rim.material.opacity = style.dark ? 0.45 : 0.5;
     (this.shadow.material as THREE.MeshBasicMaterial).color.copy(style.shadow);
-    this.shadowBase = style.dark ? 0.6 : 0.34;
+    this.shadowBase = style.dark ? 0.66 : 0.5;
     this.liquid.material.uniforms.uStyle.value = style.mixStyle;
     this.mixRate = style.mixSpeed;
   }

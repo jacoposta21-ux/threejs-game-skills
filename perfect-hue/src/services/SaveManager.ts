@@ -88,6 +88,21 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 const ID = /^[a-z0-9-]{1,48}$/;
 const HEX = /^#[0-9A-F]{6}$/i;
 const GKEY = /^\d{1,2}$/;
+const CID = /^[A-Za-z0-9_-]{1,40}$/;
+/** An ISO-like date string that parses and is not absurd (2000 .. now + 1 day); else the fallback. */
+function date(v: unknown, d: string): string {
+  if (typeof v !== 'string' || v.length > 40) return d;
+  const t = Date.parse(v);
+  return Number.isFinite(t) && t >= 946684800000 && t <= Date.now() + 864e5 ? v : d;
+}
+/** Printable text only (no control characters), trimmed and bounded. */
+function text(v: unknown, d: string, max: number): string {
+  if (typeof v !== 'string') return d;
+  // eslint-disable-next-line no-control-regex
+  const t = v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '').trim().slice(0, max);
+  return t || d;
+}
+const MAX_WORKS = 200;
 
 /** Sanitise one jar (pigment units). Returns null if empty or impossible. */
 function cleanJar(a: unknown, capacity: number, kit?: readonly number[]): number[] | null {
@@ -132,21 +147,24 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
   };
   const m = obj(r.meta);
   d.meta = {
-    savedAt: num(m.savedAt, 0, 0, 1e14),
+    // A timestamp from the future (clock skew or tampering) must not win every later conflict.
+    savedAt: Math.min(num(m.savedAt, 0, 0, 1e14), Date.now() + 864e5),
     rev: Math.floor(num(m.rev, 0, 0, 1e12)),
     lineage: typeof m.lineage === 'string' && /^[a-z0-9]{6,40}$/.test(m.lineage) ? m.lineage : d.meta.lineage,
   };
   if (typeof r.version !== 'number' || r.version < 4) return d;
   const cap = catalog?.jarCapacity ?? 16;
+  let works = 0;
   for (const [id, v] of Object.entries(obj(r.restoration))) {
-    if (!ID.test(id)) continue;
+    if (!ID.test(id) || Object.prototype.hasOwnProperty.call(d.restoration, id)) continue;
+    if (++works > MAX_WORKS) break;
     const nGroups = catalog ? catalog.groups[id] : 64;
     if (nGroups === undefined) continue; // painting no longer in the catalogue
     const okGroup = (k: string) => GKEY.test(k) && +k < nGroups;
     const kit = catalog?.pigments?.[id];
     const pass = catalog?.pass?.[id] ?? 0;
     const o = obj(v);
-    const p: ArtProgress = { groups: {}, jars: {}, current: 0, started: str(o.started, new Date(0).toISOString()).slice(0, 40) };
+    const p: ArtProgress = { groups: {}, jars: {}, current: 0, started: date(o.started, new Date(0).toISOString()) };
     const cur = Math.floor(num(o.current, 0, 0, 63));
     p.current = cur < nGroups ? cur : 0;
     // A restored colour must have reached the painting's pass mark (and at most 100 %).
@@ -158,19 +176,26 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
     }
     const res = cleanJar(o.reserve, cap, kit);
     if (res) p.reserve = res;
-    if (typeof o.completed === 'string' && (!catalog || Object.keys(p.groups).length === nGroups)) p.completed = o.completed.slice(0, 40);
+    // "completed" only stands when every colour is really restored; a full painting without the date gets one.
+    const full = catalog ? Object.keys(p.groups).length === nGroups : true;
+    if (full && typeof o.completed === 'string') p.completed = date(o.completed, new Date(0).toISOString());
+    else if (catalog && full) p.completed = new Date(0).toISOString();
     d.restoration[id] = p;
   }
   const last = str(r.lastArt, '');
   d.lastArt = ID.test(last) && (!catalog || catalog.groups[last] !== undefined) ? last : '';
   if (Array.isArray(r.creations)) {
+    const seen = new Set<string>();
     for (const c of r.creations.slice(0, 200)) {
       const o = obj(c);
       const art = str(o.art, '');
       if (!ID.test(art) || (catalog && catalog.groups[art] === undefined)) continue;
       const tints: Record<string, string> = {};
       for (const [k, v] of Object.entries(obj(o.tints))) if (GKEY.test(k) && (!catalog || +k < catalog.groups[art]) && typeof v === 'string' && HEX.test(v)) tints[k] = v.toUpperCase();
-      d.creations.push({ id: str(o.id, `c-${d.creations.length}`).slice(0, 40), art, name: str(o.name, 'Untitled').slice(0, 40), tints, date: str(o.date, new Date(0).toISOString()).slice(0, 40) });
+      let cid = typeof o.id === 'string' && CID.test(o.id) ? o.id : `c-${d.creations.length}`;
+      while (seen.has(cid)) cid = `${cid.slice(0, 34)}-${d.creations.length}`;
+      seen.add(cid);
+      d.creations.push({ id: cid, art, name: text(o.name, 'Untitled', 40), tints, date: date(o.date, new Date(0).toISOString()) });
     }
   }
   const st = obj(r.stats);
@@ -181,6 +206,11 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
     hintsUsed: Math.floor(num(st.hintsUsed, 0, 0, 1e7)),
     paintingsCompleted: Math.floor(num(st.paintingsCompleted, 0, 0, 1e5)),
   };
+  // Counters can never be below what the progress itself proves.
+  const restoredNow = Object.values(d.restoration).reduce((n, p) => n + Object.keys(p.groups).length, 0);
+  const completedNow = Object.values(d.restoration).filter((p) => p.completed).length;
+  d.stats.colorsRestored = Math.max(d.stats.colorsRestored, restoredNow);
+  d.stats.paintingsCompleted = Math.max(d.stats.paintingsCompleted, completedNow);
   return d;
 }
 

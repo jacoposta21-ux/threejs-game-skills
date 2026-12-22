@@ -24,6 +24,10 @@ export interface ShapeSpec {
   /** World height of one liquid unit (defaults to UNIT_HEIGHT): squat jars use less. */
   unitHeight?: number;
   headroom?: number;
+  /** Glass floor thickness (defaults to the wall thickness): heavy-bottomed jars. */
+  base?: number;
+  /** Pouring spout on the rim (vessel): angle around the axis (rad), size. */
+  spout?: { angle: number; size: number };
 }
 
 export const SHAPES: Record<ShapeId, ShapeSpec> = {
@@ -32,8 +36,8 @@ export const SHAPES: Record<ShapeId, ShapeSpec> = {
   round: { id: 'round', name: 'Rounded Vial', radius: 0.36, thickness: 0.04, bottom: 'flat', cornerRadius: 0.16, lipFlare: 0.05 },
   beaker: { id: 'beaker', name: 'Lab Beaker', radius: 0.4, thickness: 0.035, bottom: 'flat', cornerRadius: 0.07, lipFlare: 0.07 },
   // Atelier: squat pigment jars on the rack and a wide glass mixing vessel.
-  jar: { id: 'jar', name: 'Pigment Jar', radius: 0.47, thickness: 0.04, bottom: 'flat', cornerRadius: 0.16, lipFlare: 0.05, unitHeight: 0.092, headroom: 0.2 },
-  vessel: { id: 'vessel', name: 'Mixing Vessel', radius: 0.62, thickness: 0.04, bottom: 'flat', cornerRadius: 0.14, lipFlare: 0.08, unitHeight: 0.105, headroom: 0.26 },
+  jar: { id: 'jar', name: 'Pigment Jar', radius: 0.47, thickness: 0.055, bottom: 'flat', cornerRadius: 0.16, lipFlare: 0.06, unitHeight: 0.092, headroom: 0.17, base: 0.12 },
+  vessel: { id: 'vessel', name: 'Mixing Vessel', radius: 0.62, thickness: 0.05, bottom: 'flat', cornerRadius: 0.14, lipFlare: 0.08, unitHeight: 0.105, headroom: 0.26, base: 0.1, spout: { angle: Math.PI * 0.9, size: 0.2 } },
 };
 
 export const UNIT_HEIGHT = 0.21; // world height of one liquid unit in the cylindrical part
@@ -76,6 +80,9 @@ function profile(spec: ShapeSpec, r: number, height: number, segments = 14): THR
       pts.push(new THREE.Vector2(r - c + Math.cos(a) * c, c + Math.sin(a) * c));
     }
   }
+  // Extra rings near the top so a spout can bend the lip smoothly.
+  const y0 = pts[pts.length - 1].y;
+  for (const f of [0.55, 0.78, 0.88, 0.94, 0.98]) { const y = height - (height - y0) * (1 - f); if (y > y0 + 0.01) pts.push(new THREE.Vector2(r, y)); }
   pts.push(new THREE.Vector2(r, height));
   return pts;
 }
@@ -105,6 +112,28 @@ function halton(i: number, b: number): number {
   return r;
 }
 
+/**
+ * Pull the top of the glass out and up around one angle into a pouring lip.
+ * Only the upper band moves, far above any liquid, so volume tables are unaffected.
+ */
+function addSpout(g: THREE.BufferGeometry, sp: { angle: number; size: number }, height: number, R: number): void {
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const band = THREE.MathUtils.smoothstep(y, height - R * 0.45, height + 0.05);
+    if (band <= 0) continue;
+    let d = Math.atan2(z, x) - sp.angle;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    const w = Math.exp(-(d * d) / 0.09) * band;
+    const r = Math.hypot(x, z);
+    if (r < 1e-4) continue;
+    const k = (r + w * sp.size) / r;
+    p.setXYZ(i, x * k, y + w * sp.size * 0.35, z * k);
+  }
+  p.needsUpdate = true;
+  g.computeVertexNormals();
+}
+
 const cache = new Map<string, TubeShape>();
 
 export function getTubeShape(id: ShapeId, capacity: number): TubeShape {
@@ -116,29 +145,31 @@ export function getTubeShape(id: ShapeId, capacity: number): TubeShape {
   const ri = R - spec.thickness;
   // Height so that the cylindrical part above the bottom holds `capacity` units
   // with the same unit height in every tube (bottoms hold a little more).
+  const base = spec.base ?? spec.thickness;
   const bottomH = spec.bottom === 'round' ? ri : Math.min(spec.cornerRadius, ri * 0.9);
-  const maxFillY = spec.thickness + bottomH + capacity * (spec.unitHeight ?? UNIT_HEIGHT) - bottomH * 0.55;
+  const maxFillY = base + bottomH + capacity * (spec.unitHeight ?? UNIT_HEIGHT) - bottomH * 0.55;
   const height = maxFillY + (spec.headroom ?? HEADROOM);
 
   const outer = new THREE.LatheGeometry(profile(spec, R, height), 40);
-  const innerPts = profile(spec, ri, height).map((p) => new THREE.Vector2(p.x, p.y + spec.thickness));
+  const innerPts = profile(spec, ri, height).map((p) => new THREE.Vector2(p.x, p.y + base));
   innerPts[innerPts.length - 1].y = height;
   const inner = new THREE.LatheGeometry(innerPts, 40);
-  const liquidPts = profile(spec, ri - 0.004, height - spec.thickness).map((p) => new THREE.Vector2(p.x, p.y + spec.thickness + 0.002));
+  const liquidPts = profile(spec, ri - 0.004, height - base).map((p) => new THREE.Vector2(p.x, p.y + base + 0.002));
   const liquid = new THREE.LatheGeometry(liquidPts, 32);
   const rim = new THREE.TorusGeometry(R - spec.thickness * 0.5 + spec.lipFlare * 0.3, spec.thickness * 0.75 + spec.lipFlare * 0.25, 10, 40);
   rim.rotateX(Math.PI / 2);
   rim.translate(0, height, 0);
+  if (spec.spout) for (const g of [outer, inner, rim]) addSpout(g, spec.spout, height, R);
 
   // Volume samples inside the inner cavity (local coords, bottom at y=0).
   const pts: number[] = [];
   let tries = 0;
-  const yMin = spec.thickness, yMax = height;
+  const yMin = base, yMax = height;
   while (pts.length < SAMPLES * 2 && tries < SAMPLES * 20) {
     tries++;
     const u = halton(tries, 2), v = halton(tries, 3), w = halton(tries, 5);
     const x = (u * 2 - 1) * ri, z = (v * 2 - 1) * ri, y = yMin + w * (yMax - yMin);
-    const rr = innerRadiusAt(spec, ri, y - spec.thickness);
+    const rr = innerRadiusAt(spec, ri, y - base);
     if (x * x + z * z <= rr * rr) pts.push(x, y);
     // z only matters for the radius test: rotation is about Z so heights use x,y.
   }

@@ -8,7 +8,21 @@ import type { ArtProgress } from '../art/Progression';
  * uses. Built from the work's own thumbnail and colour-group mask, on demand
  * (menu easel and in-progress museum frames only), and cached per state.
  */
+/** Bounded LRU: each entry owns one object URL, revoked when it is evicted or superseded. */
+export const THUMB_CACHE_LIMIT = 12;
 const cache = new Map<string, Promise<string>>();
+
+function drop(key: string): void {
+  const hit = cache.get(key);
+  cache.delete(key);
+  // Revoked after a short delay so an <img> still decoding it is not cut off.
+  hit?.then((u) => { if (u.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(u), 4000); }, () => {});
+}
+
+/** Number of cached thumbnails (for tests). */
+export function thumbCacheSize(): number {
+  return cache.size;
+}
 
 function img(url: string): Promise<HTMLImageElement> {
   return new Promise((res, rej) => {
@@ -24,7 +38,13 @@ export function progressThumbUrl(a: ArtworkDef, p: ArtProgress | undefined): Pro
   const done = a.groups.map((_g, i) => (p && p.groups[i] !== undefined ? 1 : 0));
   const key = `${a.id}:${done.join('')}`;
   let hit = cache.get(key);
-  if (!hit) {
+  if (hit) {
+    // Most recently used goes to the end.
+    cache.delete(key);
+    cache.set(key, hit);
+  } else {
+    // An older state of the same work is never shown again: release it now.
+    for (const k of [...cache.keys()]) if (k.startsWith(`${a.id}:`)) drop(k);
     hit = (async () => {
       const [thumb, labels] = await Promise.all([img(artUrl(a, 'thumb.webp')), img(artUrl(a, 'labels.png'))]);
       const w = thumb.naturalWidth, h = thumb.naturalHeight;
@@ -55,6 +75,7 @@ export function progressThumbUrl(a: ArtworkDef, p: ArtProgress | undefined): Pro
     })();
     hit.catch(() => cache.delete(key));
     cache.set(key, hit);
+    while (cache.size > THUMB_CACHE_LIMIT) drop(cache.keys().next().value as string);
   }
   return hit;
 }

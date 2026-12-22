@@ -73,6 +73,8 @@ export class SceneManager {
   contextLost = false;
   private shapeId: ShapeId = 'classic';
   private insets: Insets = { top: 0, bottom: 0, left: 0, right: 0 };
+  /** Portrait lab: sit the station on the bottom of its box instead of centring it. */
+  anchorBottom = false;
   private bounds = new THREE.Box3();
   private time = 0;
   private lastFrame = performance.now();
@@ -299,6 +301,36 @@ export class SceneManager {
     this.fitCamera();
   }
 
+  /**
+   * Pixel height the pigment station needs when given `widthPx` of width, using the
+   * row split the layout would choose for a tall-enough box (portrait phones).
+   */
+  stationHeightFor(widthPx: number): number {
+    const n = this.tubes.length;
+    if (!n) return 0;
+    const saved = this.spread;
+    this.spread = 1;
+    const order = this.tubes.map((_t, i) => i);
+    // Keep each dispenser at least ~52px wide: as many per row as fit.
+    const perMax = Math.max(2, Math.floor(widthPx / 58));
+    const r = Math.min(3, Math.ceil(n / perMax));
+    const per = Math.ceil(n / r);
+    const rows: number[][] = [];
+    for (let k = 0; k < r; k++) rows.push(order.slice(k * per, (k + 1) * per));
+    const size = this.measure(rows.filter((x) => x.length), false);
+    this.spread = saved;
+    // Perspective and labels: ~12% on top of the flat measure.
+    return (widthPx * size.h) / size.w * 1.12;
+  }
+
+  /** Screen y (CSS px) of the top of the pigment station as currently framed. */
+  stationScreenTop(): number {
+    if (this.bounds.isEmpty()) return 0;
+    const { h } = this.viewSize();
+    const v = new THREE.Vector3(0, this.bounds.max.y, 0).project(this.camera);
+    return (-v.y * 0.5 + 0.5) * h;
+  }
+
   private spread = 1;
   private spacing(): number {
     return (this.tubes[0].shape.spec.radius * 2 + 0.42) * this.spread;
@@ -440,7 +472,13 @@ export class SceneManager {
     const dist = (Math.max(needH, needW) / 2 / Math.tan(vFov / 2)) * 1.04;
     this.camera.position.set(center.x, center.y + dist * ELEVATION, dist);
     this.camera.lookAt(center.x, center.y, 0);
-    const dy = (this.insets.top - this.insets.bottom) / 2;
+    let dy = (this.insets.top - this.insets.bottom) / 2;
+    if (this.anchorBottom) {
+      // Width-limited station: rest it on the bottom of its box (on the table, by the controls).
+      const visibleH = 2 * dist * Math.tan(vFov / 2);
+      const contentPx = (size.y / visibleH) * h;
+      dy += Math.max(0, availH - contentPx) / 2;
+    }
     const dx = (this.insets.left - this.insets.right) / 2;
     this.camera.setViewOffset(w, h, -dx, -dy, w, h);
     this.camera.updateProjectionMatrix();

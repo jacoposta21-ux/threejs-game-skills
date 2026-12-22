@@ -79,25 +79,27 @@ void main() {
   vec3 col;
   if (gl_FrontFacing) {
     col = mixColor(vLocal);
-    // Volume shading: thicker centre richer, thin edges lighter and slightly translucent.
+    // Paint, not water: an opaque creamy body lit by the window (wrapped diffuse),
+    // a broad soft gloss, and a darker rim where the paint meets the glass.
+    vec3 L = normalize(vec3(-0.6, 0.55, 0.6));
     float facing = clamp(abs(dot(n, v)), 0.0, 1.0);
-    float edge = 1.0 - facing;
-    col *= mix(0.86, 1.04, facing);
-    col = mix(col, col * col * 1.15 + vec3(0.02), edge * 0.35);
-    // Depth gradient: slightly darker near the bottom.
+    float diff = clamp(dot(n, L) * 0.5 + 0.5, 0.0, 1.0);
+    col *= mix(0.7, 1.1, diff);
+    col = mix(col, col * 0.62, pow(1.0 - facing, 2.4) * 0.6);
+    // Depth: a touch darker toward the heavy glass floor.
     float y = clamp(vLocal.y / max(0.2, uPlane.w), 0.0, 1.0);
-    col *= mix(0.82, 1.0, smoothstep(0.0, 0.6, y));
-    // Gentle internal caustic movement.
-    float ca = ph_noise(vec3(vLocal.x * 6.0, vLocal.y * 5.0 - uTime * 0.7, vLocal.z * 6.0 + uTime * 0.3));
-    col *= 1.0 + (ca - 0.5) * 0.12 * uDetail;
-    // Glossy vertical highlights (stylised reflections of a softbox).
-    float nx = n.x;
-    float spec = smoothstep(0.62, 0.7, -nx) * smoothstep(0.88, 0.76, -nx);
-    float spec2 = smoothstep(0.42, 0.46, nx) * smoothstep(0.52, 0.47, nx);
-    col += vec3(1.0) * (spec * 0.28 + spec2 * 0.12);
-    // Bright band just under the surface (light transmitted through the meniscus).
-    float underSurface = smoothstep(-0.06, 0.0, h);
-    col = mix(col, col * 1.25 + 0.05, underSurface * 0.5);
+    col *= mix(0.86, 1.0, smoothstep(0.0, 0.5, y));
+    // Slow body texture of thick pigment (very subtle, no water caustics).
+    float body = ph_noise(vec3(vLocal.x * 4.0, vLocal.y * 3.0 - uTime * 0.12, vLocal.z * 4.0));
+    col *= 1.0 + (body - 0.5) * 0.07 * uDetail;
+    // Broad satin highlight from the window and a crisp glint.
+    vec3 H = normalize(L + v);
+    float nh = max(dot(n, H), 0.0);
+    col = mix(col, vec3(1.0, 0.97, 0.9), pow(nh, 14.0) * 0.3);
+    col += vec3(1.0, 0.96, 0.88) * pow(nh, 90.0) * 0.35;
+    // Paint creeping up the glass just under the surface (slightly lighter, wet).
+    float underSurface = smoothstep(-0.045, 0.0, h);
+    col = mix(col, col * 1.12 + 0.03, underSurface * 0.45);
   } else {
     // Surface: intersect the view ray with the fill plane for meniscus + ripples.
     vec3 ro = uCamLocal;
@@ -108,16 +110,21 @@ void main() {
     // Distance from the tube axis within the plane.
     float r = length(s.xz) / max(0.01, uRadius);
     vec3 base = mixColor(s);
-    col = mix(base, vec3(1.0), 0.16) * 1.08;
-    float men = smoothstep(0.72, 1.0, r);
-    col = mix(col, mix(base, vec3(1.0), 0.55), men * 0.7);
+    col = base * 1.06 + 0.02;
+    // Thick paint climbs the glass a little: a soft darker ring at the wall, a satin bevel inside it.
+    float men = smoothstep(0.78, 1.0, r);
+    col = mix(col, base * 0.78, men * 0.55);
+    col += vec3(1.0, 0.96, 0.88) * smoothstep(0.55, 0.78, r) * (1.0 - men) * 0.06;
+    // Gentle peaks of a freshly stirred paint surface.
+    float pk = ph_noise(vec3(s.x * 7.0, s.z * 7.0, uTime * 0.2));
+    col *= 1.0 + (pk - 0.5) * 0.08 * uDetail;
     // Concentric rings travel out from the impact point and fade; fine capillary shimmer on top.
     float rip = sin(r * 26.0 - uTime * 9.0) * exp(-r * 1.4);
     col += rip * 0.07 * uRipple;
     float cap = ph_noise(vec3(s.x * 18.0, s.z * 18.0, uTime * 1.5));
     col += (cap - 0.5) * 0.05 * uDetail * (0.3 + uRipple);
     // Soft specular glint on the surface.
-    col += vec3(1.0) * smoothstep(0.35, 0.0, length(s.xz - vec2(-0.35, -0.2) * uRadius) / max(0.01, uRadius)) * 0.25;
+    col += vec3(1.0, 0.96, 0.88) * smoothstep(0.42, 0.0, length(s.xz - vec2(-0.38, -0.25) * uRadius) / max(0.01, uRadius)) * 0.3;
   }
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>

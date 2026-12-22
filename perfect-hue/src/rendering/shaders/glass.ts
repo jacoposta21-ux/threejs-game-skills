@@ -33,6 +33,7 @@ uniform float uTopY;
 uniform vec3 uWall;
 uniform vec3 uWallLow;
 uniform float uDark;
+uniform float uBase;
 varying vec3 vLocal;
 varying vec3 vViewNormal;
 varying vec3 vViewPos;
@@ -41,7 +42,8 @@ vec3 studio(vec3 r) {
   // Room behind the camera: table below, wall at the horizon, softbox overhead, window strip at the side.
   vec3 c = mix(uWallLow * 0.72, uWall, smoothstep(-0.35, 0.3, r.y));
   c = mix(c, vec3(1.0), smoothstep(0.62, 0.9, r.y) * 0.85);
-  c = mix(c, vec3(1.0), smoothstep(0.8, 0.96, -r.x) * 0.45);
+  // The arched window (warm daylight) on the left of the room.
+  c = mix(c, vec3(1.0, 0.93, 0.78), smoothstep(0.72, 0.95, -r.x) * smoothstep(-0.2, 0.4, r.y) * 0.75);
   return c;
 }
 
@@ -57,16 +59,25 @@ void main() {
   vec3 edge = mix(uWallLow * mix(0.5, 1.6, uDark), refl, 0.25);
   vec3 col = mix(refl, edge, smoothstep(0.3, 1.0, fres));
   col = mix(col, uTint * col, 0.6);
-  float alpha = uOpacity * (0.3 + 0.7 * fres) + fres * mix(0.42, 0.32, uDark);
+  float alpha = uOpacity * (0.3 + 0.7 * fres) + fres * mix(0.5, 0.36, uDark);
+  // Wall thickness: seen edge-on near the silhouette the glass turns a faint green and denser.
+  float wallEdge = smoothstep(0.55, 0.95, fres);
+  col = mix(col, vec3(0.78, 0.9, 0.84), wallEdge * 0.35);
+  alpha += wallEdge * 0.08;
+  // Heavy glass floor: a thick, slightly green slab under the contents.
+  float floorGlass = 1.0 - smoothstep(uBase * 0.85, uBase + 0.01, vLocal.y);
+  col = mix(col, vec3(0.8, 0.92, 0.86), floorGlass * 0.55);
+  alpha += floorGlass * (0.22 + 0.25 * fres);
 
   if (uBack < 0.5) {
     // Vertical highlight streaks (reflections of tall softboxes).
     float nx = n.x;
-    float s1 = smoothstep(0.5, 0.58, -nx) * smoothstep(0.86, 0.72, -nx);
+    // Soft window reflection on the left shoulder, thin crisp glint on the right.
+    float s1 = smoothstep(0.42, 0.6, -nx) * smoothstep(0.9, 0.7, -nx);
     float s2 = smoothstep(0.30, 0.33, nx) * smoothstep(0.40, 0.35, nx);
     float topFade = smoothstep(uTopY, uTopY - 0.22, vLocal.y) * smoothstep(0.02, 0.32, vLocal.y);
-    col = mix(col, vec3(1.0), clamp((s1 * 0.9 + s2 * 0.5) * topFade, 0.0, 1.0));
-    alpha += (s1 * 0.5 + s2 * 0.26) * topFade;
+    col = mix(col, vec3(1.0, 0.97, 0.9), clamp((s1 * 0.75 + s2 * 0.6) * topFade, 0.0, 1.0));
+    alpha += (s1 * 0.38 + s2 * 0.3) * topFade;
 
     // Printed measurement marks on the left-front face.
     float ang = atan(vLocal.z, vLocal.x);

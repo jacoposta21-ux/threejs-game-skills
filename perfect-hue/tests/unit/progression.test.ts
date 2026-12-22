@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ARTWORKS } from '../../src/art/ArtworkDB';
-import { artStatus, averageAccuracy, completedCount, gradeFor, isComplete, isMastered, nextArtwork, restoredPercent, unlockedCount, unlockedPigments, type ArtProgress } from '../../src/art/Progression';
+import { paintingStars, artStatus, averageAccuracy, completedCount, gradeFor, isComplete, isMastered, nextArtwork, restoredPercent, unlockedCount, unlockedPigments, type ArtProgress } from '../../src/art/Progression';
 import { PIGMENT_COUNT } from '../../src/colors/Pigments';
 
 const fresh = (): ArtProgress => ({ groups: {}, jars: {}, current: 0, started: '2026-01-01' });
@@ -59,5 +59,25 @@ describe('museum progression', () => {
     expect(gradeFor(90)).toBe('Good');
     expect(gradeFor(95)).toBe('Great');
     expect(gradeFor(99)).toBe('Excellent');
+  });
+});
+
+describe('painting stars', () => {
+  const a = ARTWORKS[0];
+  const done = (acc: (g: number) => number): ArtProgress => { const p = fresh(); a.groups.forEach((_g, g) => (p.groups[g] = acc(g))); return p; };
+  it('give no stars before completion and at least one for any valid completion', () => {
+    const half = fresh(); half.groups[0] = 99.5;
+    expect(paintingStars(a, half)).toBe(0);
+    expect(paintingStars(a, done(() => a.pass))).toBe(1);
+    expect(paintingStars(a, done(() => 93))).toBe(1);
+  });
+  it('give three stars exactly when the work is Mastered', () => {
+    expect(paintingStars(a, done(() => 99))).toBe(3);
+    expect(isMastered(a, done(() => 99))).toBe(true);
+    // A 99.9 % average with one colour under 99 % is not Mastered, so not three stars.
+    const p = done((g) => (g === 0 ? 98.6 : 100));
+    expect(isMastered(a, p)).toBe(false);
+    expect(paintingStars(a, p)).toBe(2);
+    expect(paintingStars(a, done(() => 98.2))).toBe(2);
   });
 });
