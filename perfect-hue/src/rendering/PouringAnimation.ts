@@ -105,7 +105,9 @@ export class PouringAnimation {
 
   private durations() {
     const s = this.speed;
-    return { approach: 0.3 * s, beat: 0.34 * s, ret: 0.26 * s };
+    // A racked tube first rises out of its hole, so approach and return take a little longer.
+    const lift = this.src && this.src.liftClear > 0 ? 1 : 0;
+    return { approach: (0.3 + 0.2 * lift) * s, beat: 0.34 * s, ret: (0.26 + 0.2 * lift) * s };
   }
 
   start(src: TubeView, dst: TubeView, first: PourBeat, cb: PourCallbacks): void {
@@ -148,7 +150,7 @@ export class PouringAnimation {
     if (this.src) {
       this.src.group.position.copy(this.src.home);
       this.src.group.rotation.z = 0;
-      this.src.setRenderOrder(0);
+      this.src.setRenderOrder(this.src.homeOrder);
     }
     this.stream.visible = false;
     this.phase = 'idle';
@@ -166,12 +168,24 @@ export class PouringAnimation {
 
     if (this.phase === 'approach') {
       const k = Math.min(1, this.t / D.approach);
-      const e = ease(k);
-      // Arc: lift first, then glide.
-      const lift = Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * 0.6;
-      src.group.position.lerpVectors(this.fromPos, this.pose, e);
-      src.group.position.y = THREE.MathUtils.lerp(this.fromPos.y, this.pose.y, e) + lift * (1 - e) * 0.9;
-      src.group.rotation.z = THREE.MathUtils.lerp(this.tiltFrom, this.poseTilt, easeOutBack(Math.max(0, (k - 0.25) / 0.75)));
+      const L = src.liftClear;
+      const split = L > 0 ? 0.38 : 0;
+      if (k < split) {
+        // Straight up out of the rack: no tilt until the tube clears the crossbar.
+        const e = ease(k / split);
+        src.group.position.copy(this.fromPos);
+        src.group.position.y += L * e;
+        src.group.rotation.z = this.tiltFrom;
+      } else {
+        const kb = split > 0 ? (k - split) / (1 - split) : k;
+        const e = ease(kb);
+        const startY = this.fromPos.y + L;
+        // Arc: a little extra lift early in the glide, then settle on the pour pose.
+        const lift = Math.sin(Math.min(1, kb * 1.4) * Math.PI * 0.5) * (L > 0 ? 0.25 : 0.6);
+        src.group.position.lerpVectors(this.fromPos, this.pose, e);
+        src.group.position.y = THREE.MathUtils.lerp(startY, this.pose.y, e) + lift * (1 - e) * 0.9;
+        src.group.rotation.z = THREE.MathUtils.lerp(this.tiltFrom, this.poseTilt, easeOutBack(Math.max(0, (kb - 0.2) / 0.8)));
+      }
       if (k >= 1) {
         this.phase = 'pour';
         this.t = 0;
@@ -215,16 +229,27 @@ export class PouringAnimation {
       }
     } else if (this.phase === 'return') {
       const k = Math.min(1, this.t / D.ret);
-      const e = ease(k);
       this.streamTail = Math.min(1, this.streamTail + dt / (0.08 * this.speed));
       this.flow = Math.max(0.35, this.flow - dt * 4);
-      src.group.position.lerpVectors(this.fromPos, src.home, e);
-      src.group.position.y += Math.sin(k * Math.PI) * 0.15;
-      src.group.rotation.z = THREE.MathUtils.lerp(this.tiltFrom, 0, ease(Math.min(1, k * 1.3)));
+      const L = src.liftClear;
+      const split = L > 0 ? 0.62 : 1;
+      if (k < split) {
+        // Right the tube while gliding back above its own hole.
+        const kb = k / split, e = ease(kb);
+        src.group.position.lerpVectors(this.fromPos, src.home, e);
+        src.group.position.y = THREE.MathUtils.lerp(this.fromPos.y, src.home.y + L, e) + Math.sin(kb * Math.PI) * (L > 0 ? 0.1 : 0.15);
+        src.group.rotation.z = THREE.MathUtils.lerp(this.tiltFrom, 0, ease(Math.min(1, kb * 1.3)));
+      } else {
+        // ...then lower it back into the rack.
+        const e = ease((k - split) / (1 - split));
+        src.group.position.copy(src.home);
+        src.group.position.y += L * (1 - e);
+        src.group.rotation.z = 0;
+      }
       if (k >= 1) {
         src.group.position.copy(src.home);
         src.group.rotation.z = 0;
-        src.setRenderOrder(0);
+        src.setRenderOrder(src.homeOrder);
         this.phase = 'idle';
         this.stream.visible = false;
         const cb = this.cb;

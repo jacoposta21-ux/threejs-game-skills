@@ -4,7 +4,7 @@ import { viewport } from './viewport';
 import { h, svg, ICONS } from './dom';
 import type { ArtworkDef } from '../art/ArtworkTypes';
 import { ArtworkRenderer } from '../art/ArtworkRenderer';
-import type { SceneManager } from '../rendering/SceneManager';
+import { LABEL_PX, type SceneManager } from '../rendering/SceneManager';
 import type { GameController } from '../core/GameController';
 import { compTotal, UNIT } from '../core/Liquid';
 import { PIGMENTS } from '../colors/Pigments';
@@ -484,8 +484,9 @@ export class RestoreScreen {
       const labTopH = this.labTop.offsetHeight || 96;
       const barH = this.actions.offsetHeight || 56;
       const jarsH = this.scene.stationHeightFor(W - 16);
-      const need = labTopH + 12 + jarsH + 30 + barH + 10;
-      const lo = H * (H < 700 && this.art.groups.length > 8 ? 0.54 : 0.5), hi = H * 0.62;
+      const need = labTopH + 12 + jarsH + LABEL_PX + 18 + barH + 10;
+      // Short phones: the tall test-tube rack needs its room, the painting yields a little.
+      const lo = H * (H < 700 ? (this.art.groups.length > 8 ? 0.5 : 0.44) : 0.5), hi = H * 0.62;
       rs.setProperty('--art-h', `${Math.round(Math.max(lo, Math.min(hi, H - need)))}px`);
     } else {
       rs.setProperty('--art-w', `${Math.round(W * (W < 900 ? 0.57 : 0.62))}px`);
@@ -538,7 +539,7 @@ export class RestoreScreen {
       const artH = parseFloat(rs.getPropertyValue('--art-h')) || H * 0.5;
       const actTop = this.actions.getBoundingClientRect().top;
       const jarsH = this.scene.stationHeightFor(W - 16);
-      const want = actTop - 24 - jarsH - 6 - this.labTop.offsetHeight - artH;
+      const want = actTop - 14 - LABEL_PX - jarsH - 6 - this.labTop.offsetHeight - artH;
       this.labTop.style.top = `${Math.round(Math.max(4, want))}px`;
     }
     const top = this.labTop.getBoundingClientRect();
@@ -546,11 +547,12 @@ export class RestoreScreen {
     const lab = this.labPanel.getBoundingClientRect();
     const insets = {
       top: top.bottom + 10,
-      bottom: H - act.top + (portrait ? 24 : 34),
+      // The station stands on the table: its lowest label just above the controls.
+      bottom: H - act.top + (portrait ? 14 : 12) + LABEL_PX,
       left: lab.left + 12,
       right: W - lab.right + 12,
     };
-    this.scene.anchorBottom = portrait;
+    this.scene.anchorBottom = true;
     this.scene.setInsets(insets);
     if (portrait) {
       // Close any band left between the panel and the jars by sliding the panel down.
@@ -621,7 +623,8 @@ export class RestoreScreen {
       if (el.textContent !== text) el.textContent = text;
       el.classList.toggle('jar', isJar);
       // Touch the DOM only when something moved (this runs every lab frame).
-      const tf = `translate(${Math.round(r.topX)}px, ${Math.round(r.bottomY + 6)}px) translateX(-50%)`;
+      // Front tier and beaker: label on the rack's front edge / under the beaker; rear tier: above the tube.
+      const tf = r.tagAbove ? `translate(${Math.round(r.topX)}px, ${Math.round(r.bottomY)}px) translate(-50%, -100%)` : `translate(${Math.round(r.topX)}px, ${Math.round(r.bottomY + 6)}px) translateX(-50%)`;
       if (el.style.transform !== tf) el.style.transform = tf;
       const mw = `${Math.round(Math.max(56, r.w))}px`;
       if (el.style.maxWidth !== mw) el.style.maxWidth = mw;

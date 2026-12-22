@@ -11,7 +11,7 @@ import * as THREE from 'three';
  * volume conservation for any profile, at the cost of one table lookup per frame.
  */
 
-export type ShapeId = 'classic' | 'slim' | 'round' | 'beaker' | 'jar' | 'vessel';
+export type ShapeId = 'classic' | 'slim' | 'round' | 'beaker' | 'jar' | 'vessel' | 'testtube' | 'mixbeaker';
 
 export interface ShapeSpec {
   id: ShapeId;
@@ -37,6 +37,10 @@ export const SHAPES: Record<ShapeId, ShapeSpec> = {
   beaker: { id: 'beaker', name: 'Lab Beaker', radius: 0.4, thickness: 0.035, bottom: 'flat', cornerRadius: 0.07, lipFlare: 0.07 },
   // Atelier: squat pigment jars on the rack and a wide glass mixing vessel.
   jar: { id: 'jar', name: 'Pigment Jar', radius: 0.47, thickness: 0.055, bottom: 'flat', cornerRadius: 0.16, lipFlare: 0.06, unitHeight: 0.092, headroom: 0.17, base: 0.12 },
+  // Atelier station: tall open test tubes standing in a wooden rack, and a wide, low
+  // mixing beaker with a pouring lip in front of it.
+  testtube: { id: 'testtube', name: 'Test Tube', radius: 0.25, thickness: 0.022, bottom: 'round', cornerRadius: 0, lipFlare: 0.035, unitHeight: 0.15, headroom: 1.45 },
+  mixbeaker: { id: 'mixbeaker', name: 'Mixing Beaker', radius: 0.86, thickness: 0.04, bottom: 'flat', cornerRadius: 0.12, lipFlare: 0.05, unitHeight: 0.058, headroom: 0.34, base: 0.09, spout: { angle: 0.45, size: 0.22 } },
   vessel: { id: 'vessel', name: 'Mixing Vessel', radius: 0.62, thickness: 0.05, bottom: 'flat', cornerRadius: 0.14, lipFlare: 0.08, unitHeight: 0.105, headroom: 0.26, base: 0.1, spout: { angle: Math.PI * 0.9, size: 0.2 } },
 };
 

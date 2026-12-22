@@ -58,6 +58,7 @@ export class TubeView {
   private inflowColor = new THREE.Color();
   private bubbleTimer = 0;
   private ripple = 0;
+  private spin = 0;
   // Surface wobble spring.
   private wob = new THREE.Vector2();
   private wobV = new THREE.Vector2();
@@ -78,6 +79,12 @@ export class TubeView {
   private mixRate = 1;
   reducedMotion = false;
   detail = 1;
+  /** Height a racked tube rises straight up before it may tip (clears the rack's crossbar). */
+  liftClear = 0;
+  /** Contact shadow offset along x (the beaker's shadow falls away from the window). */
+  shadowShift = 0;
+  /** Render order at rest (rear tier, front tier, beaker): restored after a pour. */
+  homeOrder = 0;
 
   constructor(public readonly index: number, shapeId: ShapeId, capacity: number, public readonly isTarget: boolean, style: GlassStyle, shadowTex: THREE.Texture) {
     this.shape = getTubeShape(shapeId, capacity);
@@ -90,7 +97,7 @@ export class TubeView {
       uBack: { value: back },
       uMarks: { value: marks },
       // Pigment jars are plain glass; only the mixing vessel carries measuring marks.
-      uMarkCount: { value: s.spec.id === 'jar' ? 0 : Math.min(16, s.markHeights.length) },
+      uMarkCount: { value: s.spec.id === 'jar' || s.spec.id === 'testtube' || s.spec.id === 'mixbeaker' ? 0 : Math.min(16, s.markHeights.length) },
       uBase: { value: s.spec.base ?? s.spec.thickness },
       uMarkAlpha: { value: 0.6 },
       uMarkColor: { value: style.ink.clone() },
@@ -132,6 +139,7 @@ export class TubeView {
           uDetail: { value: 1 },
           uEmpty: { value: 1 },
           uStyle: { value: style.mixStyle },
+          uSpin: { value: 0 },
         },
       }),
     );
@@ -265,6 +273,7 @@ export class TubeView {
     this.mixT = 0;
     this.mixSpeed = this.reducedMotion ? 3 : (0.62 * this.mixRate) / durationScale;
     if (incoming) this.inflowColor.copy(linearColor(incoming));
+    this.spin = this.reducedMotion ? 0.2 : 1;
   }
 
   private easedMix(): number {
@@ -304,6 +313,7 @@ export class TubeView {
     this.mixT = Math.min(1.5, this.mixT + dt * this.mixSpeed);
     this.inflow = Math.max(0, this.inflow - dt * 1.6);
     this.ripple = Math.max(0, this.ripple - dt * 1.2);
+    this.spin = Math.max(0, this.spin - dt * 0.22);
 
     // Wobble spring driven by acceleration and rotation of the tube.
     if (dt > 0) {
@@ -337,6 +347,7 @@ export class TubeView {
     L.uTime.value = time;
     L.uSwirl.value = this.reducedMotion ? 0.2 : 1;
     L.uRipple.value = this.ripple + Math.abs(this.wob.x) * 2;
+    L.uSpin.value = this.spin;
     L.uDetail.value = this.detail;
     L.uEmpty.value = this.units <= 0.004 ? 1 : 0;
     this.group.updateMatrixWorld();
@@ -363,7 +374,7 @@ export class TubeView {
     const sm = this.shadow.material as THREE.MeshBasicMaterial;
     sm.opacity = this.shadowBase * Math.max(0.15, 1 - lift * 0.55);
     this.shadow.scale.x = this.shape.spec.radius * 4.2 * (1 + Math.min(0.6, Math.max(0, lift) * 0.4));
-    this.shadow.position.x = this.group.position.x;
+    this.shadow.position.x = this.group.position.x + this.shadowShift;
 
     this.updateBubbles(dt, d);
   }

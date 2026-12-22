@@ -4,6 +4,7 @@ import { PouringAnimation } from './PouringAnimation';
 import { ParticleSystem } from './ParticleSystem';
 import { backgroundVertex, backgroundFragment } from './shaders/background';
 import type { ShapeId } from './TubeShape';
+import { StationRack, type RackSpec, type RackTier } from './StationRack';
 import type { Palette, SupportKind } from '../services/Cosmetics';
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -28,10 +29,23 @@ export interface ScreenRect {
   topX: number;
   topY: number;
   bottomY: number;
+  /** Rear-tier tube: its label goes above it (bottomY is then the label anchor). */
+  tagAbove?: boolean;
+}
+
+interface Plan {
+  tiers: number;
+  pos: THREE.Vector3[];
+  pts: THREE.Vector3[];
+  rack: RackSpec;
+  tagBelow: boolean[];
+  pitch: number;
 }
 
 const FOV = 30;
-const ELEVATION = 0.16; // camera looks slightly down so liquid surfaces read
+/** Pixel height of a name label under the rack / beaker (callers reserve it in their bottom inset). */
+export const LABEL_PX = 26;
+const ELEVATION = 0.3; // radians: the camera looks down on the table, into the beaker
 
 function makeShadowTexture(): THREE.Texture {
   const c = document.createElement('canvas');
@@ -49,7 +63,7 @@ function makeShadowTexture(): THREE.Texture {
 }
 
 /**
- * Owns the WebGL renderer, camera, theme background, tube views, shelves,
+ * Owns the WebGL renderer, camera, theme background, tube views, the wooden rack,
  * pouring animation and particles. Lays tubes out in one or more rows and fits
  * the camera to the space left between the HUD insets.
  */
@@ -61,9 +75,9 @@ export class SceneManager {
   readonly particles = new ParticleSystem();
   tubes: TubeView[] = [];
   private bg: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private shelves = new THREE.Group();
   private tubeRoot = new THREE.Group();
   private shadowTex = makeShadowTexture();
+  private rack = new StationRack(this.shadowTex);
   private glass: GlassStyle = {
     tint: new THREE.Color(1, 1, 1), frost: 0, smoke: 0, wall: new THREE.Color('#F3EEE6'), wallLow: new THREE.Color('#E6DDCF'),
     dark: 0, ink: new THREE.Color('#2A2622'), shadow: new THREE.Color('#5A4A38'), mixStyle: 0, mixSpeed: 1,
@@ -75,7 +89,6 @@ export class SceneManager {
   private insets: Insets = { top: 0, bottom: 0, left: 0, right: 0 };
   /** Portrait lab: sit the station on the bottom of its box instead of centring it. */
   anchorBottom = false;
-  private bounds = new THREE.Box3();
   private time = 0;
   private lastFrame = performance.now();
   private running = true;
@@ -127,7 +140,7 @@ export class SceneManager {
     this.bg.frustumCulled = false;
     this.bg.renderOrder = -100;
     this.bg.visible = false;
-    this.scene.add(this.bg, this.particles.group, this.shelves, this.tubeRoot, this.pour.stream);
+    this.scene.add(this.bg, this.particles.group, this.rack.group, this.tubeRoot, this.pour.stream);
     this.pour.particles = this.particles;
 
     window.addEventListener('resize', () => this.resize());
@@ -178,21 +191,20 @@ export class SceneManager {
     this.support.top.set(top);
     this.support.front.set(front);
     this.support.grain = grain;
-    this.rebuildShelves();
+    this.rack.setColors(this.support.top, this.support.front);
   }
 
   private restyle(): void {
     for (const t of this.tubes) t.setStyle(this.glass);
-    this.rebuildShelves();
   }
 
   setShape(shape: ShapeId): void {
     this.shapeId = shape;
   }
 
-  /** Atelier set: pigment jars, and a larger mixing vessel for the last container. */
+  /** Atelier set ('jar'): open test tubes in the rack, a wide mixing beaker in front. */
   private shapeFor(mixing: boolean): ShapeId {
-    if (this.shapeId === 'jar') return mixing ? 'vessel' : 'jar';
+    if (this.shapeId === 'jar') return mixing ? 'mixbeaker' : 'testtube';
     return this.shapeId;
   }
 
@@ -212,37 +224,10 @@ export class SceneManager {
     for (const t of this.tubes) t.reducedMotion = on;
   }
 
-  /** Show or hide the shelf and its tubes (the background wall stays). */
+  /** Show or hide the station (rack, tubes, beaker); the DOM atelier stays. */
   setPropsVisible(v: boolean): void {
     this.tubeRoot.visible = v;
-    this.propsOn = v;
-    this.shelves.visible = v && !this.kitRacks;
-    this.onLayout?.();
-  }
-
-  /** The art kit's wooden racks (DOM, behind the canvas) replace the 3D shelves. */
-  kitRacks = true;
-  private propsOn = true;
-  /** Called after every layout / camera fit, e.g. to align the kit racks. */
-  onLayout: (() => void) | null = null;
-  private rackSpans: { x0: number; x1: number; baseY: number; rowH: number }[] = [];
-
-  /**
-   * Screen rectangles (CSS px) for the pigment racks: one per row, from the left edge
-   * of the first dispenser to the right edge of the last, standing on the row's base.
-   * `base` is the y where the dispensers' feet are; `rowH` the row pitch in pixels.
-   */
-  rackRects(): { left: number; right: number; base: number; rowH: number }[] {
-    if (!this.propsOn || !this.tubeRoot.visible || !this.tubes.length) return [];
-    const { w, h } = this.viewSize();
-    const pr = (x: number, y: number) => {
-      const v = new THREE.Vector3(x, y, 0).project(this.camera);
-      return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
-    };
-    return this.rackSpans.map((r) => {
-      const a = pr(r.x0, r.baseY), b = pr(r.x1, r.baseY), c = pr(r.x0, r.baseY + r.rowH);
-      return { left: a.x, right: b.x, base: a.y, rowH: a.y - c.y };
-    });
+    this.rack.group.visible = v;
   }
 
   setInsets(i: Insets): void {
@@ -278,12 +263,105 @@ export class SceneManager {
     return v;
   }
 
-  private rows: number[][] = [];
-  /** With many dispensers the mixing jar stands in its own column beside all rows. */
-  private sideJar = false;
-  private shelfSpans: { x: number; w: number; y: number }[] = [];
+  // ---------------------------------------------------------------- station layout
+  /** World positions chosen by the last layout, the points the camera must frame and the rack. */
+  private plan: Plan | null = null;
+  /** Rack pitch multiplier: when height is the limit the tubes spread into the spare width. */
+  private spread = 1;
+  private fitPts: THREE.Vector3[] = [];
+  private scratchCam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
 
-  /** Choose 1–3 rows (jar inline, or in a side column) to maximise container size. */
+  private isBeaker(i: number): boolean {
+    return this.tubes[i].shape.spec.id === 'mixbeaker' || (this.shapeId !== 'jar' && i === this.tubes.length - 1 && this.tubes.length > 1);
+  }
+
+  /**
+   * Arrange the station for `tiers` rows of holes: every pigment tube in one wooden
+   * rack standing on the table, the mixing beaker in front of the rack's left end.
+   */
+  private makePlan(tiers: number, spread: number): Plan {
+    const n = this.tubes.length;
+    const beaker = n > 1 ? [...Array(n).keys()].filter((i) => this.isBeaker(i)) : [];
+    const pig = [...Array(n).keys()].filter((i) => !beaker.includes(i));
+    const pos: THREE.Vector3[] = this.tubes.map(() => new THREE.Vector3());
+    const pts: THREE.Vector3[] = [];
+    const tagBelow: boolean[] = this.tubes.map(() => true);
+    const r = pig.length ? this.tubes[pig[0]].shape.spec.radius : 0.25;
+    const tubeH = pig.length ? Math.max(...pig.map((i) => this.tubes[i].shape.height)) : 2.3;
+    const pitch = r * 2 * 1.68 * spread;
+    const post = 0.17;
+    const rows: number[][] = tiers === 2 ? [pig.slice(0, Math.ceil(pig.length / 2)), pig.slice(Math.ceil(pig.length / 2))] : [pig];
+    const per = Math.max(1, ...rows.map((x) => x.length));
+    const innerW = per * pitch + (tiers === 2 ? pitch / 2 : 0);
+    const x0 = 0, x1 = innerW + post * 2;
+    const baseH = 0.13;
+    const rise = tiers === 2 ? 0.62 : 0;
+    const zFront = 0.36, zBack = tiers === 2 ? -1.02 : -0.36;
+    const tierSpecs: RackTier[] = [];
+    rows.forEach((row, t) => {
+      const z = t === 0 ? 0 : -0.66;
+      const floorY = baseH + (t === 0 ? 0 : rise);
+      const xs: number[] = [];
+      row.forEach((idx, k) => {
+        const x = x0 + post + pitch / 2 + k * pitch + (t === 1 ? pitch / 2 : 0);
+        xs.push(x);
+        // Tubes sit in a shallow recess of the plank.
+        pos[idx].set(x, floorY - 0.035, z);
+        const h = this.tubes[idx].shape.height;
+        pts.push(new THREE.Vector3(x - r, floorY, z), new THREE.Vector3(x + r, floorY + h + 0.32, z));
+        tagBelow[idx] = t === 0;
+        // Labels: on the front of the base (front tier) or above the tube (rear tier).
+        if (t === 1) pts.push(new THREE.Vector3(x, floorY + h + 0.62, z));
+      });
+      tierSpecs.push({ xs, z, floorY, barY: floorY - 0.035 + tubeH * 0.56 });
+    });
+    const postTop = Math.max(...tierSpecs.map((t) => t.barY)) + 0.16;
+    const rack: RackSpec = { x0, x1, zFront, zBack, tiers: tierSpecs, holeR: r + 0.02, postTop };
+    for (const x of [x0, x1]) for (const z of [zFront, zBack]) pts.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, postTop, z));
+    // (Name labels under the rack and the beaker are DOM: their room is reserved in px by the caller's insets.)
+    // The beaker stands on the table in front of the rack's left end.
+    beaker.forEach((idx, k) => {
+      const R = this.tubes[idx].shape.spec.radius;
+      const bx = x0 - R * 0.55 - k * R * 2.2, bz = zFront + R * 0.95;
+      pos[idx].set(bx, 0, bz);
+      const h = this.tubes[idx].shape.height;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(bx + sx * R * 1.12, 0, bz + sz * R), new THREE.Vector3(bx + sx * R * 1.12, h + 0.1, bz + sz * R));
+    });
+    return { tiers, pos, pts, rack, tagBelow, pitch };
+  }
+
+  /** Camera fit for a set of points: distance, look-at target and projected pixel box. */
+  private fitPoints(pts: THREE.Vector3[], w: number, h: number, availW: number, availH: number, cam: THREE.PerspectiveCamera): { dist: number; target: THREE.Vector3; box: { x0: number; y0: number; x1: number; y1: number } } {
+    const bb = new THREE.Box3().setFromPoints(pts);
+    const target = bb.getCenter(new THREE.Vector3());
+    cam.aspect = w / h;
+    cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+    const v = new THREE.Vector3();
+    const place = (d: number) => {
+      cam.position.set(target.x, target.y + Math.sin(ELEVATION) * d, target.z + Math.cos(ELEVATION) * d);
+      cam.lookAt(target);
+      cam.updateMatrixWorld();
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of pts) {
+        v.copy(p).project(cam);
+        const px = (v.x * 0.5 + 0.5) * w, py = (-v.y * 0.5 + 0.5) * h;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      return { x0, y0, x1, y1 };
+    };
+    let lo = 1, hi = 400;
+    for (let i = 0; i < 26; i++) {
+      const mid = (lo + hi) / 2;
+      const b = place(mid);
+      if (b.x1 - b.x0 <= availW && b.y1 - b.y0 <= availH) hi = mid;
+      else lo = mid;
+    }
+    const box = place(hi);
+    return { dist: hi, target, box };
+  }
+
+  /** Lay out the station: one or two tiers, whichever gives larger, finger-friendly tubes. */
   layout(): void {
     this.poke();
     const n = this.tubes.length;
@@ -291,196 +369,76 @@ export class SceneManager {
     const { w, h } = this.viewSize();
     const availW = Math.max(100, w - this.insets.left - this.insets.right);
     const availH = Math.max(100, h - this.insets.top - this.insets.bottom);
-    const aspect = availW / availH;
-    let best: { rows: number[][]; side: boolean; score: number } | null = null;
-    this.spread = 1;
-    // Targets prefer the last row; others fill earlier rows.
-    const order = this.tubes.map((_t, i) => i).sort((a, b) => Number(this.tubes[a].isTarget) - Number(this.tubes[b].isTarget));
-    for (const side of [false, true]) {
-      if (side && n < 5) continue;
-      const items = side ? order.slice(0, -1) : order;
-      for (let r = 1; r <= Math.min(3, items.length); r++) {
-        if (side && r === 1) continue;
-        const per = Math.ceil(items.length / r);
-        const rows: number[][] = [];
-        for (let k = 0; k < r; k++) rows.push(items.slice(k * per, (k + 1) * per));
-        if (rows.some((x) => x.length === 0)) continue;
-        if (side) rows[rows.length - 1].push(order[order.length - 1]);
-        const size = this.measure(rows, side);
-        // Scale factor that fits the content into the available aspect.
-        const scale = Math.min(aspect / size.w, 1 / size.h);
-        // Touch first: dispensers narrower than a comfortable finger lose.
-        const touchPx = this.spacing() * scale * availH;
-        const score = scale * Math.min(1, touchPx / 44) ** 2;
-        if (!best || score > best.score * 1.04) best = { rows, side, score };
+    const pigN = this.tubes.filter((_t, i) => !this.isBeaker(i)).length;
+    const score = (p: Plan) => {
+      const f = this.fitPoints(p.pts, w, h, availW, availH, this.scratchCam);
+      const scale = (f.box.x1 - f.box.x0) / Math.max(0.01, new THREE.Box3().setFromPoints(p.pts).getSize(new THREE.Vector3()).x);
+      const pitchPx = scale * p.pitch;
+      return { s: scale * Math.min(1, pitchPx / 44) ** 2, f, pitchPx };
+    };
+    let best = this.makePlan(1, 1);
+    let bestScore = score(best);
+    // One row reads best (as on a real rack); a second, raised row only when one row
+    // would make the tubes narrower than a finger.
+    if (pigN >= 4 && bestScore.pitchPx < 46) {
+      const two = this.makePlan(2, 1);
+      const s2 = score(two);
+      // A row narrower than ~30 px per tube is never acceptable on touch screens.
+      if (s2.s > bestScore.s * 1.08 || (bestScore.pitchPx < 30 && s2.pitchPx > bestScore.pitchPx)) {
+        best = two;
+        bestScore = s2;
       }
     }
-    this.rows = best!.rows;
-    this.sideJar = best!.side;
-    // When height is the limit, spread the dispensers into the spare width:
-    // same size, wider gaps, so every dispenser gets a broader touch area.
-    this.spread = 1;
-    const size = this.measure(this.rows, this.sideJar);
-    const room = (aspect * size.h) / size.w;
-    this.spread = Math.max(1, Math.min(1.6, room * 0.92));
-    this.placeRows();
-    this.rebuildShelves();
+    // Height-limited: widen the pitch (same tube size, broader touch areas).
+    const bw = bestScore.f.box.x1 - bestScore.f.box.x0;
+    if (bw < availW * 0.9) {
+      this.spread = Math.max(1, Math.min(1.45, (availW * 0.92) / bw));
+      best = this.makePlan(best.tiers, this.spread);
+    } else this.spread = 1;
+    this.plan = best;
+    best.pos.forEach((p, i) => {
+      const t = this.tubes[i];
+      t.setHome(p.x, p.y, p.z);
+      t.liftClear = this.isBeaker(i) ? 0 : best.rack.tiers[0].barY + 0.25 - p.y;
+      t.shadowShift = this.isBeaker(i) ? -t.shape.spec.radius * 0.3 : 0;
+      t.homeOrder = this.isBeaker(i) ? 2 : p.z < -0.1 ? 0 : 1;
+      t.setRenderOrder(t.homeOrder);
+    });
+    this.fitPts = best.pts;
+    this.rack.build(best.rack, this.support.top, this.support.front, this.glass.shadow);
+    this.rack.group.visible = this.tubeRoot.visible;
     this.fitCamera();
   }
 
   /**
-   * Pixel height the pigment station needs when given `widthPx` of width, using the
-   * row split the layout would choose for a tall-enough box (portrait phones).
+   * Pixel height the station needs when given `widthPx` of width (portrait phones,
+   * where the station is width-limited), with the tier count the layout would pick.
    */
   stationHeightFor(widthPx: number): number {
-    const n = this.tubes.length;
-    if (!n) return 0;
-    const saved = this.spread;
-    this.spread = 1;
-    const order = this.tubes.map((_t, i) => i);
-    // Keep each dispenser at least ~52px wide: as many per row as fit.
-    const perMax = Math.max(2, Math.floor(widthPx / 58));
-    const r = Math.min(3, Math.ceil(n / perMax));
-    const per = Math.ceil(n / r);
-    const rows: number[][] = [];
-    for (let k = 0; k < r; k++) rows.push(order.slice(k * per, (k + 1) * per));
-    const size = this.measure(rows.filter((x) => x.length), false);
-    this.spread = saved;
-    // Perspective and labels: ~12% on top of the flat measure.
-    return (widthPx * size.h) / size.w * 1.12;
+    if (!this.tubes.length) return 0;
+    const pigN = this.tubes.filter((_t, i) => !this.isBeaker(i)).length;
+    const H = widthPx * 4;
+    const measure = (p: Plan) => {
+      const f = this.fitPoints(p.pts, widthPx, H, widthPx, H, this.scratchCam);
+      const scale = (f.box.x1 - f.box.x0) / Math.max(0.01, new THREE.Box3().setFromPoints(p.pts).getSize(new THREE.Vector3()).x);
+      return { h: f.box.y1 - f.box.y0, pitchPx: scale * p.pitch };
+    };
+    const one = measure(this.makePlan(1, 1));
+    if (pigN >= 4 && one.pitchPx < 46) return measure(this.makePlan(2, 1)).h;
+    return one.h;
   }
 
-  /** Screen y (CSS px) of the top of the pigment station as currently framed. */
+  /** Screen y (CSS px) of the top of the station as currently framed. */
   stationScreenTop(): number {
-    if (this.bounds.isEmpty()) return 0;
-    const { h } = this.viewSize();
-    const v = new THREE.Vector3(0, this.bounds.max.y, 0).project(this.camera);
-    return (-v.y * 0.5 + 0.5) * h;
-  }
-
-  private spread = 1;
-  private spacing(): number {
-    return (this.tubes[0].shape.spec.radius * 2 + 0.42) * this.spread;
-  }
-
-  private rowHeight(row: number[], side: boolean, last: boolean): number {
-    const ids = side && last ? row.slice(0, -1) : row;
-    return Math.max(...ids.map((i) => this.tubes[i].shape.height)) + 1.05; // labels above/below
-  }
-
-  private measure(rows: number[][], side = false): { w: number; h: number } {
-    const sp = this.spacing();
-    let w = 0, h = 0;
-    rows.forEach((row, r) => {
-      const last = r === rows.length - 1;
-      w = Math.max(w, (side && last ? row.length - 1 : row.length) * sp);
-      h += this.rowHeight(row, side, last);
-    });
-    if (side) {
-      const jar = rows[rows.length - 1][rows[rows.length - 1].length - 1];
-      w += sp * 1.15;
-      h = Math.max(h, this.tubes[jar].shape.height + 1.05);
+    if (!this.fitPts.length) return 0;
+    const { w, h } = this.viewSize();
+    let top = Infinity;
+    const v = new THREE.Vector3();
+    for (const p of this.fitPts) {
+      v.copy(p).project(this.camera);
+      top = Math.min(top, (-v.y * 0.5 + 0.5) * h);
     }
-    return { w: w + 0.3, h };
-  }
-
-  private placeRows(): void {
-    const sp = this.spacing();
-    const side = this.sideJar;
-    const rows = this.rows;
-    const size = this.measure(rows, side);
-    const heights = rows.map((row, r) => this.rowHeight(row, side, r === rows.length - 1));
-    const per = Math.max(...rows.map((row, r) => (side && r === rows.length - 1 ? row.length - 1 : row.length)));
-    const blockW = side ? per * sp + sp * 1.15 : 0;
-    this.bounds.makeEmpty();
-    this.shelfSpans = [];
-    this.rackSpans = [];
-    // Stack rows from the bottom of the content box upwards.
-    let base = -size.h / 2;
-    for (let r = rows.length - 1; r >= 0; r--) {
-      const row = rows[r];
-      const last = r === rows.length - 1;
-      const baseY = base + 0.45; // room for the label under the tube
-      const disp = side && last ? row.slice(0, -1) : row;
-      const width = (disp.length - 1) * sp;
-      const x0 = side ? -blockW / 2 + sp / 2 + ((per - disp.length) * sp) / 2 : -width / 2;
-      disp.forEach((idx, k) => this.placeTube(idx, x0 + k * sp, baseY, sp));
-      if (disp.length) this.rackSpans.push({ x0: x0 - sp / 2, x1: x0 + (disp.length - 1) * sp + sp / 2, baseY, rowH: heights[r] });
-      let sx = side ? -blockW / 2 + (per * sp) / 2 : 0, sw = disp.length * sp + 0.5;
-      if (side && last) {
-        const jar = row[row.length - 1];
-        const jx = blockW / 2 - (sp * 1.15) / 2;
-        this.placeTube(jar, jx, baseY, sp);
-        const left = Math.min(x0 - sp / 2, jx - sp / 2) - 0.25, right = jx + sp / 2 + 0.25;
-        sx = (left + right) / 2;
-        sw = right - left;
-      }
-      this.shelfSpans.push({ x: sx, w: sw, y: baseY });
-      base += heights[r];
-    }
-  }
-
-  private placeTube(idx: number, x: number, baseY: number, sp: number): void {
-    this.tubes[idx].setHome(x, baseY, 0);
-    this.bounds.expandByPoint(new THREE.Vector3(x - sp / 2, baseY - 0.42, 0));
-    this.bounds.expandByPoint(new THREE.Vector3(x + sp / 2, baseY + this.tubes[idx].shape.height + 0.55, 0));
-  }
-
-  private rebuildShelves(): void {
-    for (const c of [...this.shelves.children]) {
-      this.shelves.remove(c);
-      const m = c as THREE.Mesh;
-      m.geometry.dispose();
-      (m.material as THREE.Material).dispose();
-    }
-    for (const span of this.shelfSpans) {
-      const y = span.y;
-      const width = span.w;
-      const geo = new THREE.BoxGeometry(width, 0.16, 1.1, 1, 1, 1);
-      const mat = new THREE.ShaderMaterial({
-        uniforms: {
-          uTop: { value: this.support.top.clone() },
-          uFront: { value: this.support.front.clone() },
-          uW: { value: width },
-          uGrain: { value: this.support.grain },
-          uSeed: { value: y * 3.1 },
-        },
-        vertexShader: /* glsl */ `varying vec3 vN; varying vec3 vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-        fragmentShader: /* glsl */ `uniform vec3 uTop; uniform vec3 uFront; uniform float uW; uniform float uGrain; uniform float uSeed; varying vec3 vN; varying vec3 vP;
-          float h1(float x){ return fract(sin(x * 127.1 + uSeed) * 43758.5); }
-          float n1(float x){ float i = floor(x); float f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
-          void main(){
-            bool top = vN.y > 0.5; bool front = vN.z > 0.5;
-            vec3 c = top ? uTop : (front ? uFront : uFront * 0.86);
-            float x = vP.x, z = vP.z;
-            // Material grain: 1 wood, 2 marble veins, 3 brushed metal.
-            if (uGrain > 0.5 && uGrain < 1.5) { float a = top ? z : vP.y * 6.0; float g = n1(a * 9.0 + n1(x * 0.6) * 3.0) * 0.6 + n1(a * 31.0 + x * 0.3) * 0.4; float rings = 0.5 + 0.5 * sin(a * 40.0 + n1(x * 0.9) * 6.0 + n1(x * 3.1) * 1.5); c *= 0.84 + g * 0.22 + rings * 0.08; }
-            else if (uGrain > 1.5 && uGrain < 2.5) { float v = abs(sin(x * 1.7 + z * 2.3 + n1(x * 2.0 + z) * 4.0)); c *= 1.0 - smoothstep(0.08, 0.0, v) * 0.12; }
-            else if (uGrain > 2.5) { c *= 0.95 + n1(z * 140.0 + x * 0.2) * 0.1; }
-            // Soft studio light: the top catches the softbox toward the back, a thin bright bevel on the front edge.
-            if (top) c *= mix(0.94, 1.06, smoothstep(0.55, -0.55, z));
-            if (front) { c *= mix(0.88, 1.0, smoothstep(-0.08, 0.08, vP.y)); c = mix(c, vec3(1.0), smoothstep(0.05, 0.08, vP.y) * 0.18); }
-            // Ends fade softly into the backdrop.
-            float edge = smoothstep(uW * 0.5, uW * 0.5 - 0.7, abs(x));
-            gl_FragColor = vec4(c, 1.0);
-            gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.97, 1.0 - edge);
-          #include <colorspace_fragment>
-          }`,
-      });
-      const shelf = new THREE.Mesh(geo, mat);
-      shelf.position.set(span.x, y - 0.085, 0.05);
-      shelf.renderOrder = -2;
-      this.shelves.add(shelf);
-    }
-    this.shelves.visible = this.propsOn && !this.kitRacks;
-  }
-
-  /** The backdrop sweep curves into the table just behind the lowest shelf. */
-  private updateHorizon(): void {
-    let low = -1;
-    if (this.rows.length && this.tubes.length) low = this.tubes[this.rows[this.rows.length - 1][0]].home.y;
-    const v = new THREE.Vector3(0, low, -0.5).project(this.camera);
-    this.bg.material.uniforms.uHorizon.value = THREE.MathUtils.clamp(v.y * 0.5 + 0.5, 0.05, 0.8);
+    return w > 0 ? top : 0;
   }
 
   private viewSize(): { w: number; h: number } {
@@ -492,29 +450,17 @@ export class SceneManager {
     this.camera.aspect = w / h;
     const availW = Math.max(80, w - this.insets.left - this.insets.right);
     const availH = Math.max(80, h - this.insets.top - this.insets.bottom);
-    if (this.bounds.isEmpty()) this.bounds.set(new THREE.Vector3(-2, -1, 0), new THREE.Vector3(2, 3, 0));
-    const size = this.bounds.getSize(new THREE.Vector3());
-    const center = this.bounds.getCenter(new THREE.Vector3());
-    const vFov = (FOV * Math.PI) / 180;
-    // Distance so the content fits the available pixel box.
-    const needH = size.y / (availH / h);
-    const needW = size.x / (availW / w) / this.camera.aspect;
-    const dist = (Math.max(needH, needW) / 2 / Math.tan(vFov / 2)) * 1.04;
-    this.camera.position.set(center.x, center.y + dist * ELEVATION, dist);
-    this.camera.lookAt(center.x, center.y, 0);
-    let dy = (this.insets.top - this.insets.bottom) / 2;
-    if (this.anchorBottom) {
-      // Width-limited station: rest it on the bottom of its box (on the table, by the controls).
-      const visibleH = 2 * dist * Math.tan(vFov / 2);
-      const contentPx = (size.y / visibleH) * h;
-      dy += Math.max(0, availH - contentPx) / 2;
-    }
-    const dx = (this.insets.left - this.insets.right) / 2;
-    this.camera.setViewOffset(w, h, -dx, -dy, w, h);
+    const pts = this.fitPts.length ? this.fitPts : [new THREE.Vector3(-2, 0, 0), new THREE.Vector3(2, 3, 0)];
+    const f = this.fitPoints(pts, w, h, availW, availH, this.camera);
+    const bw = f.box.x1 - f.box.x0, bh = f.box.y1 - f.box.y0;
+    const cx = (f.box.x0 + f.box.x1) / 2, cy = (f.box.y0 + f.box.y1) / 2;
+    const wantX = this.insets.left + availW / 2;
+    // Portrait: the width-limited station rests on the bottom of its box (on the table, by the controls).
+    const wantY = this.anchorBottom ? h - this.insets.bottom - bh / 2 : this.insets.top + availH / 2;
+    void bw;
+    this.camera.setViewOffset(w, h, cx - wantX, cy - wantY, w, h);
     this.camera.updateProjectionMatrix();
     this.bg.material.uniforms.uAspect.value = w / h;
-    this.updateHorizon();
-    this.onLayout?.();
   }
 
   resize(): void {
@@ -528,22 +474,32 @@ export class SceneManager {
   }
 
   // ---------------------------------------------------------------- queries
-  /** Screen-space rectangle of a tube at its home position (generous hit area). */
+  /**
+   * Screen-space rectangle of a container at its home position (generous hit area),
+   * plus where its name label goes: on the rack's front edge, or above a rear-tier tube.
+   */
   tubeScreenRect(i: number): ScreenRect {
     const t = this.tubes[i];
     const { w, h } = this.viewSize();
     const r = t.shape.spec.radius;
-    const project = (x: number, y: number) => {
-      const v = new THREE.Vector3(x, y, 0).project(this.camera);
+    const z = t.home.z;
+    const project = (x: number, y: number, zz = z) => {
+      const v = new THREE.Vector3(x, y, zz).project(this.camera);
       return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
     };
-    const bl = project(t.home.x - r, t.home.y);
-    const tr = project(t.home.x + r, t.home.y + t.shape.height);
+    const beaker = this.isBeaker(i);
+    const bl = project(t.home.x - r, t.home.y, beaker ? z + r : z);
+    const tr = project(t.home.x + r, t.home.y + t.shape.height, beaker ? z - r * 0.4 : z);
     const top = project(t.home.x, t.home.y + t.shape.height);
-    const bottom = project(t.home.x, t.home.y);
-    const sp = this.spacing();
-    const padX = (project(t.home.x + sp / 2, t.home.y).x - project(t.home.x + r, t.home.y).x) * 0.92;
-    return { x: bl.x - padX, y: tr.y - 24, w: tr.x - bl.x + padX * 2, h: bl.y - tr.y + 40, topX: top.x, topY: top.y, bottomY: bottom.y };
+    const below = this.plan?.tagBelow[i] ?? true;
+    // Front-tier labels sit on the front edge of the rack's base, under their tube.
+    const bottom = beaker ? project(t.home.x, 0, z + r) : below ? project(t.home.x, 0.02, this.plan?.rack.zFront ?? z) : project(t.home.x, t.home.y + t.shape.height + 0.4);
+    const pitch = this.plan?.pitch ?? r * 3;
+    const half = beaker ? r : Math.max(r, pitch / 2);
+    const padX = Math.max(0, (project(t.home.x + half, t.home.y).x - project(t.home.x + r, t.home.y).x) * 0.92);
+    // Touch area reaches a little above the rim (inside the framed box: see makePlan's points).
+    const y = beaker ? tr.y - 6 : project(t.home.x, t.home.y + t.shape.height + 0.28).y;
+    return { x: bl.x - padX, y, w: tr.x - bl.x + padX * 2, h: Math.max(bl.y, bottom.y) - y + (below ? LABEL_PX : 6), topX: top.x, topY: top.y, bottomY: bottom.y, tagAbove: !below };
   }
 
   hitTest(clientX: number, clientY: number): number {
@@ -553,9 +509,11 @@ export class SceneManager {
     for (let i = 0; i < this.tubes.length; i++) {
       const r = this.tubeScreenRect(i);
       // Generous touch target: slender tubes on phones still get a finger-sized hit area.
-      const px = Math.max(10, (48 - r.w) / 2), py = 18;
+      const px = Math.max(6, (44 - r.w) / 2), py = 14;
       if (x >= r.x - px && x <= r.x + r.w + px && y >= r.y - py && y <= r.y + r.h + py) {
-        const d = Math.abs(x - (r.x + r.w / 2));
+        // The beaker stands in front: inside its outline it always wins.
+        if (this.isBeaker(i) && x >= r.x && x <= r.x + r.w) return i;
+        const d = Math.abs(x - (r.x + r.w / 2)) + (y < r.topY ? (r.topY - y) * 0.15 : 0);
         if (d < bestD) {
           bestD = d;
           best = i;

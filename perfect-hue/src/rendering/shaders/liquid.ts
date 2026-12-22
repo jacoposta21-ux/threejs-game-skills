@@ -36,6 +36,7 @@ uniform float uRipple;
 uniform float uDetail;    // 0 low quality, 1 high
 uniform float uEmpty;
 uniform float uStyle;    // 0 silk, 1 marbling, 2 ink bloom
+uniform float uSpin;     // 1 right after a pour, decays: the stirred surface swirls
 varying vec3 vLocal;
 varying vec3 vViewNormal;
 varying vec3 vViewPos;
@@ -92,11 +93,13 @@ void main() {
     // Slow body texture of thick pigment (very subtle, no water caustics).
     float body = ph_noise(vec3(vLocal.x * 4.0, vLocal.y * 3.0 - uTime * 0.12, vLocal.z * 4.0));
     col *= 1.0 + (body - 0.5) * 0.07 * uDetail;
-    // Broad satin highlight from the window and a crisp glint.
+    // Broad satin highlight from the window, a crisp glint and a soft sheen at grazing
+    // angles: thick, slightly glossy paint pressed against the glass.
     vec3 H = normalize(L + v);
     float nh = max(dot(n, H), 0.0);
-    col = mix(col, vec3(1.0, 0.97, 0.9), pow(nh, 14.0) * 0.3);
-    col += vec3(1.0, 0.96, 0.88) * pow(nh, 90.0) * 0.35;
+    col = mix(col, vec3(1.0, 0.97, 0.9), pow(nh, 12.0) * 0.32);
+    col += vec3(1.0, 0.96, 0.88) * pow(nh, 80.0) * 0.42;
+    col += vec3(1.0, 0.97, 0.92) * pow(1.0 - facing, 3.0) * 0.08;
     // Paint creeping up the glass just under the surface (slightly lighter, wet).
     float underSurface = smoothstep(-0.045, 0.0, h);
     col = mix(col, col * 1.12 + 0.03, underSurface * 0.45);
@@ -118,6 +121,14 @@ void main() {
     // Gentle peaks of a freshly stirred paint surface.
     float pk = ph_noise(vec3(s.x * 7.0, s.z * 7.0, uTime * 0.2));
     col *= 1.0 + (pk - 0.5) * 0.08 * uDetail;
+    // Creamy swirl: spiral ridges of thick paint, turning while it is being mixed and
+    // slowly relaxing into a satin surface. Shading only: the colour stays the true mix.
+    float sa = atan(s.z, s.x);
+    float spiral = sin(sa * 2.0 + r * 11.0 - uTime * 1.6 * uSpin + ph_noise(vec3(s.x * 3.0, s.z * 3.0, uTime * 0.1)) * 2.5);
+    float ridge = smoothstep(0.55, 1.0, spiral) * (1.0 - men) * smoothstep(0.08, 0.3, r);
+    float amt = (0.35 + 0.65 * uSpin) * uDetail;
+    col = mix(col, col * 0.86, smoothstep(-1.0, -0.4, spiral) * 0.35 * amt * (1.0 - men));
+    col += vec3(1.0, 0.97, 0.9) * ridge * 0.13 * amt;
     // Concentric rings travel out from the impact point and fade; fine capillary shimmer on top.
     float rip = sin(r * 26.0 - uTime * 9.0) * exp(-r * 1.4);
     col += rip * 0.07 * uRipple;

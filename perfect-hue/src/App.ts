@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RackLayer } from './ui/RackLayer';
 import { viewport, watchViewport } from './ui/viewport';
 import { SceneManager, type Quality } from './rendering/SceneManager';
 import { GameController, type Mode } from './core/GameController';
@@ -98,7 +97,6 @@ export class App {
       pass: Object.fromEntries(ARTWORKS.map((a) => [a.id, a.pass])),
     });
     this.scene = new SceneManager(canvas);
-    new RackLayer(this.scene);
     this.ctrl = new GameController(this.scene, this.audio, {
       onStateChanged: () => this.onMixChanged(),
       onTargetMatched: () => this.audio.discovery(),

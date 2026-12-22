@@ -951,14 +951,6 @@ body.dark .art-foot .art-title, body.dark .art-foot .plq-count { color: #3A2A1D;
 .restore.portrait .art-foot .palette.many { flex-wrap: wrap; }
 .restore.compact .art-foot { padding: 3px 8px; border-image-width: 12px; }
 
-/* --- the pigment racks (behind the canvas, aligned in RackLayer.ts) --- */
-.at-racks { position: absolute; inset: 0; }
-.at-rack {
-  position: absolute; box-sizing: border-box; border-style: solid; border-color: transparent; border-top-width: 0; border-bottom-width: 0;
-  border-image: var(--kit-rack) 0 110 0 110 fill / 0 auto 0 auto stretch;
-}
-body.dark .at-rack { filter: brightness(0.65); }
-body[data-screen=museum] .at-racks, body[data-screen=studio] .at-racks { display: none; }
 /* Pigment name tags sit on the rack's front plank. */
 .ptag { background: linear-gradient(180deg, #FBF4E4, #EBDDBF); border-color: #B78F5A; border-radius: 9px; box-shadow: 0 2px 2px rgba(30, 16, 4, 0.35); }
 .restore.portrait .lab-top, .restore.compact .lab-top { padding: 6px 9px; border-image-width: 10px; }
