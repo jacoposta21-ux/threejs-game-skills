@@ -147,6 +147,8 @@ export class MissionManager {
         if (Math.hypot(player.x - at.x, player.z - at.z) > st.r) continue;
         if (st.onWater && !player.onWater) continue;
         this.advance(m.id);
+      } else if (st.kind === 'miracle') {
+        if (this.world.satisfied?.(st)) this.advance(m.id);
       } else if (st.kind === 'ride') {
         if (player.vehicle !== st.vehicle) continue;
         if (Math.hypot(player.x - st.x, player.z - st.z) <= st.r) this.advance(m.id);

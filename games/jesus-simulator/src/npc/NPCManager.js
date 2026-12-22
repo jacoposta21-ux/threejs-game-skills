@@ -921,7 +921,8 @@ export class NPCManager {
     const slots = this.npcs.filter((n) => n.follower).map((n) => n.follower.slot);
     let slot = 0;
     while (slots.includes(slot)) slot += 1;
-    npc.follower = { slot, waiting: false, wait: null };
+    this.joinSeq = (this.joinSeq || 0) + 1;
+    npc.follower = { slot, waiting: false, wait: null, since: this.joinSeq };
     if (npc.hidden) this.hide(npc, false);
     this.bus.emit('follower:joined', { entityId: npc.id, name: npc.name });
     return true;
@@ -929,6 +930,20 @@ export class NPCManager {
 
   followers() {
     return this.npcs.filter((n) => n.follower);
+  }
+
+  /** A follower goes back to everyday life (waves goodbye, then wanders as before). */
+  release(npc) {
+    if (!npc?.follower) return false;
+    npc.follower = null;
+    npc.holdStill = false;
+    npc.path = null;
+    npc.phase = 'none';
+    npc.step = null;
+    this.setOverride(npc, 'wave', 2, { lookAt: null });
+    this.say(npc, this.pickLine(['I\'ll go home and tell everyone!', 'Peace be with you, Rabbi!', 'Time I went home. Bless you!']), 2.6, 'smile');
+    this.bus.emit('follower:left', { entityId: npc.id, name: npc.name });
+    return true;
   }
 
   setFollowersWaiting(waiting) {

@@ -202,6 +202,7 @@ export function validateSave(raw) {
     ministry: raw.ministry && typeof raw.ministry === 'object' && !Array.isArray(raw.ministry) ? raw.ministry : null,
     followers: Array.isArray(raw.followers) ? raw.followers.filter((f) => f && typeof f.id === 'string' && f.id.startsWith('npc.')).slice(0, 12).map((f) => ({ id: f.id, waiting: !!f.waiting })) : [],
     miracleLevels: validLevels(raw.miracleLevels),
+    fed: Array.isArray(raw.fed) ? [...new Set(raw.fed.filter((id) => typeof id === 'string' && /^npc\.[a-z0-9.-]+$/i.test(id)))].slice(0, 12) : [],
     vehicles: Array.isArray(raw.vehicles) ? raw.vehicles.filter((v) => v && typeof v.id === 'string' && v.id.startsWith('vehicle.')).slice(0, 20).map((v) => ({ id: v.id, x: num(v.x, -SAVE_EXTENT, SAVE_EXTENT, 0), z: num(v.z, -SAVE_EXTENT, SAVE_EXTENT, 0), yaw: num(v.yaw, -10, 10, 0) })) : [],
     savedAt: num(raw.savedAt, 0, 1e15, 0),
   };

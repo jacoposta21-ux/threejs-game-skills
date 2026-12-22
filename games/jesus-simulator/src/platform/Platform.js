@@ -50,7 +50,9 @@ class BasePlatform {
     this.gameplay = false;
     this.loading = false;
     this.adPlaying = false;
+    this.adPending = false; // an ad was requested and has not ended yet (set at the request, not at adStarted)
     this.adblock = false;
+    this.onAdblockChange = null;
     this.log = [];
     this.muted = false;
     this.onMuteChange = null;
@@ -64,6 +66,20 @@ class BasePlatform {
 
   get supportsAds() {
     return false;
+  }
+
+  /** True from the moment an ad is requested until it has ended: no second request meanwhile. */
+  get adBusy() {
+    return this.adPending || this.adPlaying;
+  }
+
+  /** The ad blocker was detected (late detection result, or an ad that failed because of it). */
+  setAdblock(on, why) {
+    on = !!on;
+    if (this.adblock === on) return;
+    this.adblock = on;
+    this.note(`adblock: ${on} (${why})`);
+    try { this.onAdblockChange?.(on); } catch { /* UI refresh is best effort */ }
   }
 
   async init() {}
@@ -94,7 +110,7 @@ class BasePlatform {
   }
 
   stats() {
-    return { name: this.name, environment: this.environment, gameplay: this.gameplay, loading: this.loading, adPlaying: this.adPlaying, muted: this.muted, supportsAds: this.supportsAds, log: this.log.slice(-20) };
+    return { name: this.name, environment: this.environment, gameplay: this.gameplay, loading: this.loading, adPlaying: this.adPlaying, adPending: this.adPending, adblock: this.adblock, muted: this.muted, supportsAds: this.supportsAds, log: this.log.slice(-20) };
   }
 }
 
@@ -118,10 +134,13 @@ export class CrazyGamesPlatform extends BasePlatform {
       this.note(`init failed: ${e?.message || e}`);
     }
     this.environment = typeof sdk.environment === 'string' ? sdk.environment : 'unknown';
-    // an ad blocker: no rewarded button (midgame requests would fail quietly anyway)
+    // an ad blocker: no rewarded button (midgame requests would fail quietly anyway). The check may
+    // answer after the loading screen: a late answer still counts and updates the menus.
     try {
-      const blocked = sdk.ad?.hasAdblock?.();
-      this.adblock = !!(await Promise.race([Promise.resolve(blocked), new Promise((r) => setTimeout(() => r(false), 1500))]));
+      const blocked = Promise.resolve(sdk.ad?.hasAdblock?.());
+      const early = await Promise.race([blocked.then((v) => ({ v })), new Promise((r) => setTimeout(() => r(null), 1500))]);
+      if (early) this.adblock = !!early.v;
+      else blocked.then((v) => this.setAdblock(v, 'late detection'), () => {});
     } catch {
       this.adblock = false;
     }
@@ -157,13 +176,19 @@ export class CrazyGamesPlatform extends BasePlatform {
    * @param {{onStart?:Function, onEnd?:Function}} hooks pause/mute on start, resume on end
    */
   ad(type, hooks = {}) {
-    if (!this.supportsAds || this.adPlaying) return Promise.resolve('unavailable');
+    // one request at a time, locked from the request itself (adStarted may come much later, or never)
+    if (!this.supportsAds || this.adBusy) return Promise.resolve('unavailable');
+    this.adPending = true;
     return new Promise((resolve) => {
       let settled = false;
+      let started = false;
+      let timer = 0;
       const finish = (result) => {
         if (settled) return;
         settled = true;
-        if (this.adPlaying) {
+        clearTimeout(timer);
+        this.adPending = false;
+        if (started) {
           this.adPlaying = false;
           hooks.onEnd?.();
         }
@@ -173,20 +198,28 @@ export class CrazyGamesPlatform extends BasePlatform {
       try {
         this.note(`ad ${type}: requested`);
         this.sdk.ad.requestAd(type, {
+          // late or repeated callbacks (after the request has ended) are ignored
           adStarted: () => {
+            if (settled || started) return;
+            started = true;
             this.adPlaying = true;
             this.lastAdAt = performance.now();
             hooks.onStart?.();
           },
           adFinished: () => finish('shown'),
           // an error, even after the ad started, is never a reward
-          adError: (err) => finish(`error${err ? `: ${err?.code || err}` : ''}`),
+          adError: (err) => {
+            if (settled) return;
+            const code = String(err?.code ?? err ?? '');
+            if (/adblock/i.test(code)) this.setAdblock(true, `adError ${code}`);
+            finish(`error${code ? `: ${code}` : ''}`);
+          },
         });
       } catch (e) {
         finish(`skipped: ${e?.message || e}`);
       }
       // never hang the game on a lost callback
-      setTimeout(() => finish('skipped: timeout'), 90000);
+      if (!settled) timer = setTimeout(() => finish('skipped: timeout'), 90000);
     });
   }
 

@@ -88,6 +88,8 @@ export class GameSession {
     }
     this.audio.setPlatformMuted(!!this.platform.muted);
     this.platform.onMuteChange = () => this.audio.setPlatformMuted(this.platform.muted || this.platform.adPlaying);
+    // an ad blocker found late (or by a failed ad): the open menus redraw without the ad buttons
+    this.platform.onAdblockChange = () => this.refreshAdUi();
     this.playSinceAd = 0;
     ui.setLoading(0.05, 'Waking up the physics engine…');
     this.renderer = createRenderer(this.canvas);
@@ -120,6 +122,17 @@ export class GameSession {
       vehiclePos: (id) => { const v = this.vehicles.byId.get(id); return v ? { x: v.pos.x, z: v.pos.z } : null; },
       npcPos: (id) => { const n = this.npcs.byId.get(id) || this.romans.byId.get(id); return n ? { x: n.pos.x, z: n.pos.z } : null; },
       targetPos: (id) => { const w = this.world.waterTargets.find((t) => t.id === id); return w ? { x: w.x, z: w.z } : null; },
+      // a miracle step already done (after the mission was accepted, but before its turn came, or
+      // before a reload): Philo healed on the way in, the jars turned before reaching the feast
+      satisfied: (st) => {
+        if (st.kind !== 'miracle') return false;
+        if (st.npc) {
+          const n = this.npcs.byId.get(st.npc);
+          return !!n && !!n.def.injured && !n.injured && !!(this.npcs.flags[`healed.${n.id}`] || this.flags[`healed.${n.id}`]);
+        }
+        if (st.target) return !!this.world.waterTargets.find((t) => t.id === st.target && t.target > 0.5);
+        return false;
+      },
     });
     ui.setLoading(0.94, 'Dressing Jesus in his finest tunic…');
 
@@ -830,9 +843,15 @@ export class GameSession {
       unlockedMiracles: p.unlockedMiracles,
       missions: { 'mission.discover-nazareth': { complete: this.worldState.explorationComplete }, 'mission.explore-galilee': { complete: !!this.worldState.galileeComplete } },
       ministry: this.missions.serialize(),
-      followers: this.npcs.followers().map((n) => ({ id: n.id, waiting: !!n.follower.waiting })),
+      followers: this.npcs.followers().sort((a, b) => (a.follower.since || 0) - (b.follower.since || 0)).map((n) => ({ id: n.id, waiting: !!n.follower.waiting })),
+      fed: this.npcs.npcs.filter((n) => n.def.hungry && n.fed).map((n) => n.id),
       miracleLevels: { ...this.miracles.levels },
-      vehicles: this.vehicles.list.filter((v) => v !== this.vehicles.ridden && Math.hypot(v.pos.x - v.def.spot.x, v.pos.z - v.def.spot.z) > 3).map((v) => ({ id: v.id, x: +v.pos.x.toFixed(2), z: +v.pos.z.toFixed(2), yaw: +v.yaw.toFixed(3) })),
+      vehicles: this.vehicles.list.filter((v) => Math.hypot(v.pos.x - v.def.spot.x, v.pos.z - v.def.spot.z) > 3).map((v) => {
+        // the ride you are on waits right beside you after a reload (not back at its stable)
+        if (v !== this.vehicles.ridden) return { id: v.id, x: +v.pos.x.toFixed(2), z: +v.pos.z.toFixed(2), yaw: +v.yaw.toFixed(3) };
+        const side = 2.2;
+        return { id: v.id, x: +(v.pos.x + Math.cos(v.yaw) * side).toFixed(2), z: +(v.pos.z - Math.sin(v.yaw) * side).toFixed(2), yaw: +v.yaw.toFixed(3) };
+      }),
       faith: p.faith,
       chaos: p.chaos,
       stats: p.stats,
@@ -1127,13 +1146,13 @@ export class GameSession {
    */
   async maybeMidgame(reason) {
     // ad frequency is handled by CrazyGames; the game only picks natural breaks
-    if (!this.platform.supportsAds || this.screen === 'ad') return 'not-now';
+    if (!this.platform.supportsAds || this.platform.adBusy || this.screen === 'ad') return 'not-now';
     return this.runAd('midgame', reason);
   }
 
   /** Rewarded ad from the pause menu: Faith +10 once it has played. */
   async rewardedFaith() {
-    if (!this.platform.supportsAds || this.screen === 'ad') return 'unavailable';
+    if (!this.platform.supportsAds || this.platform.adBusy || this.screen === 'ad') return 'unavailable';
     if (Date.now() < (this.rewardReadyAt || 0)) return 'cooldown';
     const res = await this.runAd('rewarded', 'faith');
     if (res === 'shown') {
@@ -1148,9 +1167,15 @@ export class GameSession {
     return res;
   }
 
+  /** Redraw the open pause menu / map after the ad situation changed (an ad blocker found late). */
+  refreshAdUi() {
+    if (this.screen === 'paused') this.ui.openPause(this.pauseContext());
+    else if (this.screen === 'map') this.ui.openMap(this.pauseContext());
+  }
+
   /** Rewarded: the legion calls off the hunt (only while wanted, only with the host's ads). */
   async rewardedMercy() {
-    if (!this.platform.supportsAds || this.screen === 'ad' || !this.romans.attention.wanted) return 'unavailable';
+    if (!this.platform.supportsAds || this.platform.adBusy || this.screen === 'ad' || !this.romans.attention.wanted) return 'unavailable';
     const res = await this.runAd('rewarded', 'mercy');
     if (res === 'shown' && this.romans.pardon()) {
       this.audio.reward();
@@ -1167,7 +1192,7 @@ export class GameSession {
    */
   async fastTravel(id) {
     const l = LANDMARKS.find((x) => x.id === id);
-    if (!l || !this.worldState.discovered.has(id) || this.screen === 'ad') return 'unavailable';
+    if (!l || !this.worldState.discovered.has(id) || this.screen === 'ad' || this.platform.adBusy) return 'unavailable';
     if (this.romans.attention.wanted) {
       this.ui.toast('Lose the legion before you travel.', 'travel-wanted', 3);
       return 'wanted';
@@ -1184,7 +1209,8 @@ export class GameSession {
     if (this.platform.supportsAds) {
       const res = await this.runAd('rewarded', 'travel');
       if (res !== 'shown') {
-        this.ui.toast('The road stays long this time. Try again later.', 'travel-none', 3);
+        if (this.platform.adblock) this.ui.toast('Turn off your ad blocker to use Fast Travel.', 'travel-adblock', 4);
+        else this.ui.toast('The road stays long this time. Try again later.', 'travel-none', 3);
         return res;
       }
     }
@@ -1224,7 +1250,9 @@ export class GameSession {
         const n = this.npcs.byId.get(st.npc);
         if (n && !n.injured && n.def.injured) {
           n.injured = { kind: n.def.injured, label: n.def.injured === 'fever' ? 'fever' : 'injured' };
+          // both copies: the session's flags (from the save) and the people's own, or a reload heals him again
           delete this.npcs.flags[`healed.${n.id}`];
+          delete this.flags[`healed.${n.id}`];
         }
       }
       if (st.kind === 'event' && st.filter === 'hungry') {
@@ -1325,13 +1353,35 @@ export class GameSession {
       donkey.home = { ...LOST_DONKEY };
       if (dm.step === 0) this.vehicles.place(donkey, LOST_DONKEY.x, LOST_DONKEY.z, LOST_DONKEY.yaw);
     }
-    if (this.missions.step('mission.caravan')?.kind === 'event') this.giveBread();
+    // each caravan traveller remembers having eaten: a reload never counts the same one twice
+    const fedIds = new Set(data?.fed || []);
+    for (const n of this.npcs.npcs) if (n.def.hungry && fedIds.has(n.id)) n.fed = true;
+    const cv = this.missions.state['mission.caravan'];
+    const cvStep = this.missions.step('mission.caravan');
+    if (cvStep?.kind === 'event') {
+      // the counter is the travellers who have eaten (older saves only had the number)
+      cv.progress = Math.min(cvStep.count, this.npcs.npcs.filter((n) => n.def.hungry && n.fed).length);
+      if (cv.progress >= cvStep.count) this.missions.advance('mission.caravan');
+      else this.giveBread();
+    }
     const p = this.playerState.position;
+    const placeFollower = (n) => this.npcs.place(n, p.x - 1.5 - n.follower.slot * 0.4, terrainHeight(p.x, p.z + 2), p.z + 2 + n.follower.slot * 0.6);
     for (const f of data?.followers || []) {
       const n = this.npcs.byId.get(f.id);
-      if (!n || !this.npcs.recruit(n)) continue;
-      this.npcs.place(n, p.x - 1.5 - n.follower.slot * 0.4, terrainHeight(p.x, p.z + 2), p.z + 2 + n.follower.slot * 0.6);
+      if (!n || this.npcs.followers().length >= MAX_FOLLOWERS || !this.npcs.recruit(n)) continue;
+      placeFollower(n);
       if (f.waiting) { n.follower.waiting = true; n.follower.wait = { x: n.pos.x, z: n.pos.z }; }
+    }
+    // a finished mission's disciple is always in the group (saves from before this rule could miss one)
+    for (const m of MISSIONS) {
+      const n = this.missions.state[m.id]?.status === 'done' && m.reward?.follower ? this.npcs.byId.get(m.reward.follower) : null;
+      if (!n || n.follower) continue;
+      if (this.npcs.followers().length >= MAX_FOLLOWERS) {
+        const leaver = this.followerToSendHome();
+        if (!leaver) continue;
+        leaver.follower = null;
+      }
+      if (this.npcs.recruit(n)) placeFollower(n);
     }
     this.playerState.followers = this.npcs.followers().map((n) => n.id);
     this.applyPerks();
@@ -1374,8 +1424,15 @@ export class GameSession {
   recruitFollower(npc, why) {
     if (!npc || npc.follower || npc.soldier) return false;
     if (this.npcs.followers().length >= MAX_FOLLOWERS) {
-      this.ui.toast('You already have twelve followers. That seems like plenty.', 'max-followers', 10);
-      return false;
+      // a disciple a mission promised (Simon, Bartholomew) always joins: the newest of the people
+      // who only tagged along goes home to make room, so the group stays at twelve
+      const leaver = why === 'mission' ? this.followerToSendHome() : null;
+      if (!leaver) {
+        this.ui.toast('You already have twelve followers. That seems like plenty.', 'max-followers', 10);
+        return false;
+      }
+      this.npcs.release(leaver);
+      this.ui.toast(`${leaver.name} heads home to make room for ${npc.name}.`, `follower-left-${leaver.id}`, 4);
     }
     const ok = this.npcs.recruit(npc);
     if (ok) {
@@ -1385,6 +1442,14 @@ export class GameSession {
       this.saveGame();
     }
     return ok;
+  }
+
+  /** The newest follower who is not a mission disciple (they are the ones who make room). */
+  followerToSendHome() {
+    const disciples = new Set(MISSIONS.map((m) => m.reward?.follower).filter(Boolean));
+    const list = this.npcs.followers().filter((n) => !disciples.has(n.id));
+    list.sort((a, b) => (b.follower.since || 0) - (a.follower.since || 0));
+    return list[0] || null;
   }
 
   toggleFollowers() {
