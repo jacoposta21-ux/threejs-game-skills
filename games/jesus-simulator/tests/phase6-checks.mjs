@@ -63,6 +63,8 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
   await waitFrames(3);
   await page.click('#btn-new');
   await page.click('#btn-new-confirm'); // "Are you sure you want to start from the beginning?"
+  // a slow frame can still be starting the new game: unlock only once it is really playing
+  await page.waitForFunction(() => window.__JESUS_SIM__.session.screen === 'playing', null, { timeout: 30000 });
   await waitFrames(6);
   await setup(() => {
     const S = window.__JESUS_SIM__.session;
@@ -252,7 +254,7 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
   await holdSim(['KeyW'], 3);
   const walking = (await diag()).followers;
   await press('KeyG');
-  await holdSim(['KeyW', 'ShiftLeft'], 3);
+  await holdSim(['KeyW', 'ShiftLeft'], 4);
   const waiting = (await diag()).followers;
   await press('KeyG');
   await sim(6);
