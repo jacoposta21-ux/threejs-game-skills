@@ -681,5 +681,5 @@ kbd { font-size: max(13px, 0.8em); }
    so the E / F prompts and the speech card sit that much higher */
 body:not(.touch-ui) .hud-prompt, body:not(.touch-ui) .hud-dialog { bottom: 178px; }
 body:not(.touch-ui) .ride-prompt { bottom: 224px; }
-body.compact:not(.touch-ui) .hud-prompt, body.compact:not(.touch-ui) .hud-dialog { bottom: calc(122px + env(safe-area-inset-bottom)); }
-body.compact:not(.touch-ui) .ride-prompt { bottom: calc(164px + env(safe-area-inset-bottom)); }
+body.compact:not(.touch-ui) .hud-prompt, body.compact:not(.touch-ui) .hud-dialog { bottom: calc(136px + env(safe-area-inset-bottom)); }
+body.compact:not(.touch-ui) .ride-prompt { bottom: calc(180px + env(safe-area-inset-bottom)); }
