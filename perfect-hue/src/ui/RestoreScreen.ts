@@ -26,6 +26,8 @@ export interface RestoreHooks {
   togglePreview(on: boolean): void;
   /** Free hint, one step more explicit per press (direction → pigment → recipe). */
   hint(): void;
+  /** Paint Reserve: keep the current mix aside, or pour the kept mix into an empty jar. */
+  reserve(): void;
   /** Studio only. */
   revertGroup?(): void;
   saveCreation?(): void;
@@ -88,6 +90,9 @@ export class RestoreScreen {
   private btnPreview: HTMLButtonElement;
   private btnHint: HTMLButtonElement;
   private hintText = h('div', { class: 'hint-line', role: 'status', 'aria-live': 'polite' });
+  private reserveSw = h('span', { class: 'reserve-sw' });
+  private reserveLbl = h('span', {}, 'Keep mix');
+  private btnReserve = h('button', { class: 'reserve-btn', title: 'Paint Reserve: keep this mix as a base for another colour' }, this.reserveSw, this.reserveLbl) as HTMLButtonElement;
   private studioBar = h('div', { class: 'studio-bar' });
   private labTop = h('div', { class: 'lab-top' });
   private actions = h('div', { class: 'lab-actions' });
@@ -134,7 +139,8 @@ export class RestoreScreen {
     this.btnApply = h('button', { class: 'btn primary', onClick: () => hooks.apply() }, svg(ICONS.brush), h('span', { class: 'apply-text' }, 'Restore'));
     this.actions.append(this.btnUndo, this.btnReset, this.btnPreview, this.btnHint, h('span', { class: 'grow' }), this.btnApply);
     const bar = h('span', { class: 'match-bar' }, this.matchFill, this.matchPass);
-    this.score.append(this.matchNum, this.matchGrade, bar, this.advice, this.hintText);
+    this.btnReserve.addEventListener('click', () => hooks.reserve());
+    this.score.append(this.matchNum, this.matchGrade, bar, this.advice, this.hintText, this.btnReserve);
     this.labTop.append(
       h('div', { class: 'swatches' },
         h('div', { class: 'sw-col' }, this.swTargetLabel, this.swTarget, this.swTargetName),
@@ -329,6 +335,15 @@ export class RestoreScreen {
     const label = this.btnHint.querySelector('.lbl')!;
     label.textContent = level >= 3 ? 'Recipe' : level >= 1 ? 'More help' : 'Hint';
     this.btnHint.style.display = this.mode === 'restore' ? '' : 'none';
+  }
+
+  /** Paint Reserve button: what it would do now, and the kept colour. */
+  setReserve(state: 'keep' | 'use' | 'replace' | 'hidden', color: string | null, units = 0): void {
+    this.btnReserve.style.display = state === 'hidden' || this.mode !== 'restore' ? 'none' : '';
+    this.reserveSw.style.background = color ?? 'transparent';
+    this.reserveSw.style.display = color ? '' : 'none';
+    this.reserveLbl.textContent = state === 'use' ? `Use kept mix (${units})` : state === 'replace' ? 'Keep this mix instead' : 'Keep mix as a base';
+    this.btnReserve.setAttribute('aria-label', this.reserveLbl.textContent);
   }
 
   /** Mix accuracy of the jar against the selected group's target. */

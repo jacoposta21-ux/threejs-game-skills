@@ -6,7 +6,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ARTWORKS, artworkById, recipeUnits } from '../art/ArtworkDB';
 import { UNIT } from '../core/Liquid';
-import { JAR_CAPACITY } from '../art/ArtworkTypes';
+import { DISPENSER_UNITS } from '../art/ArtworkTypes';
 import { RestoreScreen } from '../ui/RestoreScreen';
 import { Modal } from '../ui/Modal';
 
@@ -25,7 +25,7 @@ export function installTestHooks(app: any): void {
           const idx = pigs.indexOf(pg);
           if (idx < 0) continue;
           app.ctrl.state.pour(idx, jar);
-          app.ctrl.state.tubes[idx].comp = app.ctrl.state.tubes[idx].comp.map((_v: number, i: number) => (i === pg ? JAR_CAPACITY * UNIT : 0));
+          app.ctrl.state.tubes[idx].comp = app.ctrl.state.tubes[idx].comp.map((_v: number, i: number) => (i === pg ? DISPENSER_UNITS * UNIT : 0));
         }
       });
       app.ctrl.syncVisuals();

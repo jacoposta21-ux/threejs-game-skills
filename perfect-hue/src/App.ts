@@ -116,6 +116,7 @@ export class App {
       reset: () => this.ctrl.clearJar(),
       apply: () => (this.mode === 'studio' ? this.applyTint() : this.restoreGroup()),
       hint: () => this.showHint(),
+      reserve: () => this.useReserve(),
       togglePreview: (on) => {
         this.save.data.settings.livePreview = on;
         this.save.save();
@@ -434,6 +435,7 @@ export class App {
     const busy = this.ctrl.busy;
     const canApply = !busy && m.mix !== null && (this.mode === 'studio' || m.accuracy >= this.art.pass - 1e-9);
     this.restore.setMatch(m, this.art.pass, canApply, this.ctrl.canUndo());
+    this.refreshReserve();
     // A hint describes the jar it was given for: hide it once the mix changes.
     if (this.hintLevel > 0 && this.jarKey() !== this.hintJar) this.restore.setHint(null, this.hintLevel);
     this.updatePreview();
@@ -460,6 +462,38 @@ export class App {
   }
   private jarKey(): string {
     return this.jarUnits().join(',');
+  }
+
+  /**
+   * Paint Reserve (optional): keep a copy of the current mix, then later pour it
+   * into an empty jar as the base of another colour. Nothing requires it.
+   */
+  private refreshReserve(): void {
+    if (!this.art || this.mode !== 'restore') return this.restore.setReserve('hidden', null);
+    const res = this.progressFor(this.art).reserve;
+    const jar = this.jarUnits();
+    const empty = jar.every((u) => u === 0);
+    const color = res ? rgbToHex(mixCached(res).rgb) : null;
+    const n = res ? res.reduce((a, b) => a + b, 0) : 0;
+    if (empty) this.restore.setReserve(res ? 'use' : 'hidden', color, n);
+    else this.restore.setReserve(res && res.join() === jar.join() ? 'hidden' : res ? 'replace' : 'keep', color, n);
+  }
+
+  private useReserve(): void {
+    if (!this.art || this.group === null || this.mode !== 'restore' || this.ctrl.busy || this.restore.inFinale) return;
+    const p = this.progressFor(this.art);
+    const jar = this.jarUnits();
+    if (jar.some((u) => u > 0)) {
+      p.reserve = jar;
+      this.toasts.show('Mix kept. Pour it into an empty jar as the base of another colour.', rgbToHex(mixCached(jar).rgb), 2600);
+    } else if (p.reserve) {
+      const units = p.reserve.slice();
+      p.jars[this.group] = units;
+      this.ctrl.start(mixingLevel(this.art, this.group, this.pigmentsForMode(), units), this.mode as Mode);
+      this.audio.select();
+    }
+    this.save.save();
+    this.onMixChanged();
   }
 
   /** Free hint from the real jar: direction → useful pigment → exact recipe. */

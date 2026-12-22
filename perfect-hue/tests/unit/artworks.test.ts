@@ -79,7 +79,12 @@ describe('every target colour is reachable', () => {
         const jar = st.tubes.length - 1;
         units.forEach((u, p) => {
           const src = a.pigments.indexOf(p);
-          for (let k = 0; k < u; k++) st.pour(src, jar);
+          if (u === 0) return;
+          const full = st.tubes[src].comp.slice();
+          for (let k = 0; k < u; k++) {
+            st.pour(src, jar);
+            st.tubes[src].comp = full.slice(); // dispensers refill after every pour (GameController)
+          }
         });
         expect(st.targetStatus()[0].accuracy).toBeGreaterThanOrEqual(a.pass);
       });

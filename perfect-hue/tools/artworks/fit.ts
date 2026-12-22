@@ -10,6 +10,7 @@
  * it sits from the painting's own colour.
  *
  * Usage: npx tsx tools/artworks/fit.ts  →  src/data/artworks.json
+ *        then python3 tools/artworks/cleanup_labels.py (mask cleanup, recomputes areas)
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

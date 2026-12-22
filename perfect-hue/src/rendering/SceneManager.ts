@@ -97,6 +97,8 @@ export class SceneManager {
       e.preventDefault();
       this.contextLost = true;
     });
+    // Any input wakes the lab to full frame rate (see loop()).
+    for (const ev of ['pointerdown', 'pointermove', 'keydown', 'resize', 'wheel'] as const) window.addEventListener(ev, () => this.poke(), { passive: true });
     canvas.addEventListener('webglcontextrestored', () => {
       // three.js re-uploads geometry, programs and textures lazily on the next render.
       this.contextLost = false;
@@ -238,29 +240,43 @@ export class SceneManager {
   }
 
   private rows: number[][] = [];
+  /** With many dispensers the mixing jar stands in its own column beside all rows. */
+  private sideJar = false;
+  private shelfSpans: { x: number; w: number; y: number }[] = [];
 
-  /** Choose 1–3 rows to maximise tube size for the current viewport. */
+  /** Choose 1–3 rows (jar inline, or in a side column) to maximise container size. */
   layout(): void {
+    this.poke();
     const n = this.tubes.length;
     if (!n) return;
     const { w, h } = this.viewSize();
     const availW = Math.max(100, w - this.insets.left - this.insets.right);
     const availH = Math.max(100, h - this.insets.top - this.insets.bottom);
     const aspect = availW / availH;
-    let best: { rows: number[][]; score: number } | null = null;
-    for (let r = 1; r <= Math.min(3, n); r++) {
-      const per = Math.ceil(n / r);
-      const rows: number[][] = [];
-      // Targets prefer the last row; others fill earlier rows.
-      const order = this.tubes.map((_t, i) => i).sort((a, b) => Number(this.tubes[a].isTarget) - Number(this.tubes[b].isTarget));
-      for (let k = 0; k < r; k++) rows.push(order.slice(k * per, (k + 1) * per));
-      if (rows.some((x) => x.length === 0)) continue;
-      const size = this.measure(rows);
-      // Scale factor that fits the content into the available aspect.
-      const scale = Math.min(aspect / size.w, 1 / size.h);
-      if (!best || scale > best.score * 1.04) best = { rows, score: scale };
+    let best: { rows: number[][]; side: boolean; score: number } | null = null;
+    // Targets prefer the last row; others fill earlier rows.
+    const order = this.tubes.map((_t, i) => i).sort((a, b) => Number(this.tubes[a].isTarget) - Number(this.tubes[b].isTarget));
+    for (const side of [false, true]) {
+      if (side && n < 5) continue;
+      const items = side ? order.slice(0, -1) : order;
+      for (let r = 1; r <= Math.min(3, items.length); r++) {
+        if (side && r === 1) continue;
+        const per = Math.ceil(items.length / r);
+        const rows: number[][] = [];
+        for (let k = 0; k < r; k++) rows.push(items.slice(k * per, (k + 1) * per));
+        if (rows.some((x) => x.length === 0)) continue;
+        if (side) rows[rows.length - 1].push(order[order.length - 1]);
+        const size = this.measure(rows, side);
+        // Scale factor that fits the content into the available aspect.
+        const scale = Math.min(aspect / size.w, 1 / size.h);
+        // Touch first: dispensers narrower than a comfortable finger lose.
+        const touchPx = this.spacing() * scale * availH;
+        const score = scale * Math.min(1, touchPx / 44) ** 2;
+        if (!best || score > best.score * 1.04) best = { rows, side, score };
+      }
     }
     this.rows = best!.rows;
+    this.sideJar = best!.side;
     this.placeRows();
     this.rebuildShelves();
     this.fitCamera();
@@ -270,35 +286,65 @@ export class SceneManager {
     return this.tubes[0].shape.spec.radius * 2 + 0.42;
   }
 
-  private measure(rows: number[][]): { w: number; h: number } {
+  private rowHeight(row: number[], side: boolean, last: boolean): number {
+    const ids = side && last ? row.slice(0, -1) : row;
+    return Math.max(...ids.map((i) => this.tubes[i].shape.height)) + 1.05; // labels above/below
+  }
+
+  private measure(rows: number[][], side = false): { w: number; h: number } {
     const sp = this.spacing();
     let w = 0, h = 0;
-    for (const row of rows) {
-      w = Math.max(w, row.length * sp);
-      h += Math.max(...row.map((i) => this.tubes[i].shape.height)) + 1.05; // labels above/below
+    rows.forEach((row, r) => {
+      const last = r === rows.length - 1;
+      w = Math.max(w, (side && last ? row.length - 1 : row.length) * sp);
+      h += this.rowHeight(row, side, last);
+    });
+    if (side) {
+      const jar = rows[rows.length - 1][rows[rows.length - 1].length - 1];
+      w += sp * 1.15;
+      h = Math.max(h, this.tubes[jar].shape.height + 1.05);
     }
     return { w: w + 0.3, h };
   }
 
   private placeRows(): void {
     const sp = this.spacing();
-    let y = 0;
-    const rowHeights = this.rows.map((row) => Math.max(...row.map((i) => this.tubes[i].shape.height)) + 1.05);
-    const total = rowHeights.reduce((a, b) => a + b, 0);
-    y = total / 2;
+    const side = this.sideJar;
+    const rows = this.rows;
+    const size = this.measure(rows, side);
+    const heights = rows.map((row, r) => this.rowHeight(row, side, r === rows.length - 1));
+    const per = Math.max(...rows.map((row, r) => (side && r === rows.length - 1 ? row.length - 1 : row.length)));
+    const blockW = side ? per * sp + sp * 1.15 : 0;
     this.bounds.makeEmpty();
-    this.rows.forEach((row, r) => {
-      const rh = rowHeights[r];
-      const baseY = y - rh + 0.45; // room for the label under the tube
-      const width = (row.length - 1) * sp;
-      row.forEach((idx, k) => {
-        const x = -width / 2 + k * sp;
-        this.tubes[idx].setHome(x, baseY, 0);
-        this.bounds.expandByPoint(new THREE.Vector3(x - sp / 2, baseY - 0.42, 0));
-        this.bounds.expandByPoint(new THREE.Vector3(x + sp / 2, baseY + this.tubes[idx].shape.height + 0.55, 0));
-      });
-      y -= rh;
-    });
+    this.shelfSpans = [];
+    // Stack rows from the bottom of the content box upwards.
+    let base = -size.h / 2;
+    for (let r = rows.length - 1; r >= 0; r--) {
+      const row = rows[r];
+      const last = r === rows.length - 1;
+      const baseY = base + 0.45; // room for the label under the tube
+      const disp = side && last ? row.slice(0, -1) : row;
+      const width = (disp.length - 1) * sp;
+      const x0 = side ? -blockW / 2 + sp / 2 + ((per - disp.length) * sp) / 2 : -width / 2;
+      disp.forEach((idx, k) => this.placeTube(idx, x0 + k * sp, baseY, sp));
+      let sx = side ? -blockW / 2 + (per * sp) / 2 : 0, sw = disp.length * sp + 0.5;
+      if (side && last) {
+        const jar = row[row.length - 1];
+        const jx = blockW / 2 - (sp * 1.15) / 2;
+        this.placeTube(jar, jx, baseY, sp);
+        const left = Math.min(x0 - sp / 2, jx - sp / 2) - 0.25, right = jx + sp / 2 + 0.25;
+        sx = (left + right) / 2;
+        sw = right - left;
+      }
+      this.shelfSpans.push({ x: sx, w: sw, y: baseY });
+      base += heights[r];
+    }
+  }
+
+  private placeTube(idx: number, x: number, baseY: number, sp: number): void {
+    this.tubes[idx].setHome(x, baseY, 0);
+    this.bounds.expandByPoint(new THREE.Vector3(x - sp / 2, baseY - 0.42, 0));
+    this.bounds.expandByPoint(new THREE.Vector3(x + sp / 2, baseY + this.tubes[idx].shape.height + 0.55, 0));
   }
 
   private rebuildShelves(): void {
@@ -308,11 +354,9 @@ export class SceneManager {
       m.geometry.dispose();
       (m.material as THREE.Material).dispose();
     }
-    if (!this.rows.length) return;
-    const sp = this.spacing();
-    for (const row of this.rows) {
-      const y = this.tubes[row[0]].home.y;
-      const width = row.length * sp + 0.5;
+    for (const span of this.shelfSpans) {
+      const y = span.y;
+      const width = span.w;
       const geo = new THREE.BoxGeometry(width, 0.16, 1.1, 1, 1, 1);
       const mat = new THREE.ShaderMaterial({
         uniforms: {
@@ -345,7 +389,7 @@ export class SceneManager {
           }`,
       });
       const shelf = new THREE.Mesh(geo, mat);
-      shelf.position.set(0, y - 0.085, 0.05);
+      shelf.position.set(span.x, y - 0.085, 0.05);
       shelf.renderOrder = -2;
       this.shelves.add(shelf);
     }
@@ -456,12 +500,18 @@ export class SceneManager {
     if (!this.running) return;
     requestAnimationFrame(this.loop);
     const now = performance.now();
-    let dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+    this.frame++;
+    if (this.pour.busy || this.paused) this.lastActivity = now;
+    // At rest (no pour, drag or input for a few seconds) the liquids only sway
+    // gently: draw every third frame (~20 fps) and let the GPU idle in between.
+    const resting = now - this.lastActivity > 2500 && !document.hidden;
+    if (resting && this.frame % 3 !== 0) return;
+    if (!resting) this.adapt(now);
+    else this.frameTimes.length = 0;
+    let dt = Math.min(0.07, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     if (this.paused) dt = 0;
     this.time += dt;
-    this.frame++;
-    this.adapt(now);
     this.onFrame?.(dt);
     this.pour.update(dt, this.time);
     for (const t of this.tubes) t.update(dt, this.time, this.camera);
@@ -470,6 +520,12 @@ export class SceneManager {
     this.renderer.render(this.scene, this.camera);
     this.publishDiagnostics();
   };
+
+  /** Any interaction or state change: render at full rate for a while. */
+  poke(): void {
+    this.lastActivity = performance.now();
+  }
+  private lastActivity = 0;
 
   /** Adaptive resolution: drop the pixel ratio when frames are consistently slow. */
   private adapt(now: number): void {

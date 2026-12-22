@@ -4,6 +4,12 @@
 /** Longest recipe (pours). Equals the jar: beyond 12 parts only when it buys real accuracy (see fit.ts). */
 export const MAX_RECIPE_UNITS = 16;
 export const JAR_CAPACITY = 16;
+/**
+ * Pigment dispensers refill after every pour, so they only need to look full.
+ * Half the jar's height keeps the lab compact, which lets every container be
+ * drawn larger (and easier to tap) on small screens.
+ */
+export const DISPENSER_UNITS = 8;
 
 export interface ColorGroup {
   /** Reachable target colour (exact KM mix of `recipe`). */

@@ -47,16 +47,39 @@ export class MuseumScreen {
   private count = h('span', { class: 'meta' });
   private progress: Record<string, ArtProgress> = {};
   private viewer: HTMLDivElement;
+  /** Works shown by the viewer, and the one on screen (Gallery View steps through them). */
+  private tour: ArtworkDef[] = [];
+  private tourAt = 0;
+  private btnGallery: HTMLButtonElement;
+  private btnLayout: HTMLButtonElement;
+  compact = false;
 
   constructor(parent: HTMLElement, private hooks: MuseumHooks) {
+    this.btnGallery = h('button', { class: 'chip-toggle', 'aria-label': 'Gallery View: your restored works, full screen', title: 'Gallery View', onClick: () => this.gallery() }, svg(ICONS.frame), h('span', {}, 'Gallery View'));
+    this.btnLayout = h('button', { class: 'chip-toggle', 'aria-pressed': 'false', 'aria-label': 'Compact view', title: 'Compact view', onClick: () => {
+      this.compact = !this.compact;
+      this.btnLayout.setAttribute('aria-pressed', String(this.compact));
+      this.root.classList.toggle('compact', this.compact);
+    } }, svg(ICONS.grid), h('span', {}, 'Compact'));
     this.root = h('div', { class: 'screen museum', role: 'region', 'aria-label': 'Museum' },
       h('header', { class: 'screen-head' },
         h('button', { class: 'icon-btn', 'aria-label': 'Back', onClick: () => hooks.back() }, svg(ICONS.back)),
-        h('h1', {}, 'Your Museum'), this.count),
+        h('h1', {}, 'Your Museum'), h('span', { class: 'grow' }), this.btnLayout, this.btnGallery, this.count),
       this.body);
     this.viewer = h('div', { class: 'viewer', role: 'dialog', 'aria-label': 'Painting viewer', tabindex: '-1' });
-    this.viewer.addEventListener('click', () => this.viewer.classList.remove('open'));
-    this.viewer.addEventListener('keydown', (e) => e.key === 'Escape' && this.viewer.classList.remove('open'));
+    // Gallery View has no controls: tap the right/left side (or use the arrow keys) to walk, Escape or the top area closes.
+    this.viewer.addEventListener('click', (e) => {
+      if (this.tour.length < 2) return this.closeViewer();
+      const r = this.viewer.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      if (y < 0.12) return this.closeViewer();
+      this.step(x < 0.35 ? -1 : 1);
+    });
+    this.viewer.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.closeViewer();
+      else if (e.key === 'ArrowRight' || e.key === ' ') this.step(1);
+      else if (e.key === 'ArrowLeft') this.step(-1);
+    });
     this.root.append(this.viewer);
     parent.append(this.root);
   }
@@ -71,20 +94,46 @@ export class MuseumScreen {
 
   close(): void {
     this.root.classList.remove('show');
+    this.closeViewer();
+  }
+
+  private closeViewer(): void {
     this.viewer.classList.remove('open');
+    this.tour = [];
+  }
+
+  private restoredWorks(): ArtworkDef[] {
+    return ARTWORKS.filter((a) => ['restored', 'mastered'].includes(artStatus(a, ARTWORKS, this.progress)));
+  }
+
+  /** Gallery View: the restored collection, one work at a time, no interface. */
+  gallery(): void {
+    const works = this.restoredWorks();
+    if (!works.length) return;
+    this.tour = works;
+    this.tourAt = 0;
+    this.show(works[0], true);
+  }
+
+  private step(d: number): void {
+    if (!this.tour.length) return;
+    this.tourAt = (this.tourAt + d + this.tour.length) % this.tour.length;
+    this.show(this.tour[this.tourAt], true);
   }
 
   private render(): void {
     const done = ARTWORKS.filter((a) => ['restored', 'mastered'].includes(artStatus(a, ARTWORKS, this.progress))).length;
     this.count.textContent = `${done} of ${ARTWORKS.length} restored`;
+    this.btnGallery.disabled = done === 0;
     this.body.innerHTML = '';
+    let n = 0;
     for (const hall of HALLS) {
       const works = ARTWORKS.filter((a) => a.hall === hall);
       if (!works.length) continue;
       const restored = works.filter((a) => ['restored', 'mastered'].includes(artStatus(a, ARTWORKS, this.progress))).length;
       const wall = h('div', { class: 'wall' });
       for (const a of works) wall.append(this.card(a));
-      this.body.append(h('section', { class: 'hall' }, h('div', { class: 'hall-head' }, h('h2', {}, hall), h('span', { class: 'meta' }, `${restored} / ${works.length}`)), wall));
+      this.body.append(h('section', { class: `hall tone-${n++ % 4}` }, h('div', { class: 'hall-head' }, h('h2', {}, hall), h('span', { class: 'meta' }, `${restored} / ${works.length}`)), wall));
     }
   }
 
@@ -143,9 +192,16 @@ export class MuseumScreen {
 
   /** Look at a restored work without entering the lab. */
   view(a: ArtworkDef): void {
+    this.tour = [];
+    this.show(a, false);
+  }
+
+  private show(a: ArtworkDef, tour: boolean): void {
     this.viewer.innerHTML = '';
     const img = h('img', { src: artUrl(a, 'image.webp'), alt: `${a.title} by ${a.artist}` });
-    this.viewer.append(h('figure', {}, img, h('figcaption', {}, h('strong', {}, a.title), ` — ${a.artist}, ${a.year}`, h('small', {}, 'Tap anywhere to close'))));
+    const hint = tour ? `${this.tourAt + 1} / ${this.tour.length} · tap the sides or use the arrow keys · Esc to leave` : 'Tap anywhere to close';
+    this.viewer.append(h('figure', { class: 'viewer-fig' }, h('div', { class: 'viewer-frame' }, img), h('figcaption', {}, h('strong', {}, a.title), ` — ${a.artist}, ${a.year}`, h('small', {}, hint))));
+    this.viewer.classList.toggle('tour', tour);
     this.viewer.classList.add('open');
     this.viewer.focus({ preventScroll: true });
   }

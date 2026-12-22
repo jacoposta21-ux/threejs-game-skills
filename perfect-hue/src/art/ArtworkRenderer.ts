@@ -65,27 +65,53 @@ void main() {
   vec3 grey = toSrgb(vec3(Lg) * vec3(1.03, 1.0, 0.93));
   float p = uProg[g];
   float gl = max(uLum[g], 0.004);
-  vec3 col = grey;
+  // Painted shading of a flat colour: keeps the painting's own light, shade and
+  // brush texture. The ratio is compressed so highlights do not blow out.
+  float shade = clamp(L / gl, 0.0, 3.0);
+  shade = shade < 1.0 ? shade : 1.0 + (shade - 1.0) * 0.55;
+  // Soft borders: groups blend over ~1.5 texels instead of a hard label edge.
+  vec2 o = uTexel * 1.25;
+  float soft = (2.0 * step(1.0, p)
+    + step(1.0, uProg[groupAt(tuv + vec2(o.x, 0.0))]) + step(1.0, uProg[groupAt(tuv - vec2(o.x, 0.0))])
+    + step(1.0, uProg[groupAt(tuv + vec2(0.0, o.y))]) + step(1.0, uProg[groupAt(tuv - vec2(0.0, o.y))])) / 6.0;
+  vec3 col = mix(grey, orig, soft);
   if (uTint[g].a > 0.5) {
     // Creative Studio: the chosen colour, modulated by the painting's own light and shade.
-    col = toSrgb(uTint[g].rgb * clamp(L / gl, 0.0, 3.0));
-  } else if (p >= 1.0) {
-    col = orig;
-  } else if (p > 0.0) {
+    col = toSrgb(uTint[g].rgb * shade);
+  } else if (p > 0.0 && p < 1.0) {
     vec2 q = vec2(uv.x * uAspect, uv.y);
-    float d = distance(q, vec2(uSeed[g].x * uAspect, uSeed[g].y)) / max(1.0, uAspect) ;
-    float front = d * 0.75 + fbm(q * 7.0) * 0.38;
-    float wash = smoothstep(0.0, 0.07, p * 1.45 - front);
-    float reveal = smoothstep(0.0, 0.12, p * 1.45 - front - 0.2);
-    vec3 tinted = toSrgb(uTarget[g] * clamp(L / gl, 0.0, 3.0));
+    float d = distance(q, vec2(uSeed[g].x * uAspect, uSeed[g].y)) / max(1.0, uAspect);
+    // Brush direction from the blurred luminance gradient: the pigment runs
+    // along the strokes (stretched noise) instead of in round blobs.
+    vec2 e = uTexel * 6.0;
+    float lx = dot(texture2D(uImage, tuv + vec2(e.x, 0.0), 3.0).rgb - texture2D(uImage, tuv - vec2(e.x, 0.0), 3.0).rgb, vec3(0.3, 0.59, 0.11));
+    float ly = dot(texture2D(uImage, tuv + vec2(0.0, e.y), 3.0).rgb - texture2D(uImage, tuv - vec2(0.0, e.y), 3.0).rgb, vec3(0.3, 0.59, 0.11));
+    vec2 gdir = vec2(lx, ly);
+    float gm = length(gdir);
+    vec2 along = gm > 0.002 ? vec2(-gdir.y, gdir.x) / gm : vec2(1.0, 0.0);
+    vec2 sq = vec2(dot(q, along) * 6.0, dot(q, vec2(-along.y, along.x)) * 28.0);
+    float organic = fbm(q * 6.0 + uSeed[g] * 13.0) * 0.6 + noise(sq) * 0.4 * smoothstep(0.0, 0.03, gm);
+    float front = clamp(d * 0.72, 0.0, 1.0) * 0.72 + organic * 0.3;
+    float t = p * 1.4;
+    float wash = smoothstep(0.0, 0.08, t - front);
+    float reveal = smoothstep(0.0, 0.14, t - front - 0.14);
+    vec3 tinted = toSrgb(uTarget[g] * shade);
     col = mix(grey, tinted, wash);
     col = mix(col, orig, reveal);
-    // Wet edge where the pigment is still soaking in.
+    // Wet front: the canvas darkens slightly as it absorbs, with a faint sheen behind.
     float edge = wash * (1.0 - wash) * 4.0;
-    col *= 1.0 - 0.1 * edge;
+    float sheen = (wash - reveal) * 0.5;
+    col *= 1.0 - 0.12 * edge;
+    col += vec3(0.035) * sheen * noise(q * 90.0);
   }
-  if (uPrevOn > 0.5 && g == uPrevGroup && p < 1.0 && uTint[g].a < 0.5) {
-    col = toSrgb(uPrevColor * clamp(L / gl, 0.0, 3.0));
+  if (uPrevOn > 0.5 && g == uPrevGroup && p <= 0.0 && uTint[g].a < 0.5) {
+    // Live preview: the mix laid on the painting's shading, slightly muted and
+    // with a fine diagonal sheen so it never reads as a confirmed restoration.
+    vec3 pv = toSrgb(uPrevColor * shade);
+    float luma = dot(pv, vec3(0.3, 0.59, 0.11));
+    pv = mix(pv, vec3(luma), 0.12) * 0.97;
+    float hatch = step(0.5, fract((gl_FragCoord.x + gl_FragCoord.y) / 9.0));
+    col = mix(pv, grey, 0.08 + 0.06 * hatch);
   }
   if (uSelOn > 0.5) {
     if (g == uSel) {
@@ -97,7 +123,8 @@ void main() {
       diff += float(groupAt(tuv + vec2(0.0, uTexel.y * 1.5)) != g);
       diff += float(groupAt(tuv - vec2(0.0, uTexel.y * 1.5)) != g);
       col = mix(col, vec3(0.96, 0.9, 0.72), min(1.0, diff) * (0.45 + 0.35 * uPulse));
-    } else if (p < 1.0 && uTint[g].a < 0.5) {
+    } else if (p <= 0.0 && uTint[g].a < 0.5) {
+      // Only untouched areas dim: a colour still soaking in never flickers.
       col *= 0.9;
     }
   }
@@ -313,7 +340,7 @@ export class ArtworkRenderer {
   restore(g: number, seed?: [number, number]): Promise<void> {
     if (seed) (this.u.uSeed.value as THREE.Vector2[])[g].set(seed[0], seed[1]);
     const from = Math.min(this.prog[g], 0.999);
-    const dur = this.reducedMotion ? 0.35 : 1.9;
+    const dur = this.reducedMotion ? 0.35 : 1.6;
     return new Promise((resolve) => {
       // A repeated restore of the same group continues from where it is; the
       // earlier caller is released now rather than left waiting.

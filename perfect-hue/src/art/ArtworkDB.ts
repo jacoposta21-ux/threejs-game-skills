@@ -1,6 +1,6 @@
 import data from '../data/artworks.json';
 import type { ArtworkDB, ArtworkDef } from './ArtworkTypes';
-import { JAR_CAPACITY } from './ArtworkTypes';
+import { DISPENSER_UNITS, JAR_CAPACITY } from './ArtworkTypes';
 import { compFromUnits, emptyComp } from '../core/Liquid';
 import { mixCached } from '../colors/PigmentMixer';
 import { hexToRgb, rgbToLab, type Lab } from '../colors/ColorMath';
@@ -45,8 +45,8 @@ export function groupName(a: ArtworkDef, g: number): string {
 export function mixingLevel(a: ArtworkDef | null, group: number | null, pigments: readonly number[], jarUnits?: number[]): LevelDef {
   const tubes: TubeDef[] = pigments.map((p) => {
     const u = new Array(PIGMENT_COUNT).fill(0);
-    u[p] = JAR_CAPACITY;
-    return { role: 'source', capacity: JAR_CAPACITY, contents: compFromUnits(u) };
+    u[p] = DISPENSER_UNITS;
+    return { role: 'source', capacity: DISPENSER_UNITS, contents: compFromUnits(u) };
   });
   const jar = jarUnits ? compFromUnits(jarUnits) : emptyComp();
   const scored = a !== null && group !== null;
