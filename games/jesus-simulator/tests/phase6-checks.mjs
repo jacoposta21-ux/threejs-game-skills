@@ -79,7 +79,13 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
 
   // 1. Mary offers the wedding mission: gold "!" over her, ★ option, accept with 1 + 1
   const before = await setup(() => window.__JESUS_SIM__.session.questBubbles().map((b) => b.id));
-  const conv = await talk('npc.mary');
+  // a villager wandering between Yeshua and Mary can take the E press: retry until it is Mary
+  let conv = null;
+  for (let i = 0; i < 3; i += 1) {
+    conv = await talk('npc.mary');
+    if (conv?.npc === 'npc.mary') break;
+    await closeTalk();
+  }
   await choose(1);
   const offerText = await page.textContent('#conv-text');
   await choose(1);
@@ -88,7 +94,7 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
   let d = await diag();
   const card = await page.textContent('#obj-title');
   check('Mission offered and accepted through dialogue', before.includes('q-npc.mary') && conv?.options[0] === '★ The Wedding Wine' && /wedding/i.test(offerText) && ev.some((e) => e.name === 'mission:accepted' && e.missionId === 'mission.wedding') && d.missions.tracked === 'mission.wedding' && card === 'The Wedding Wine',
-    `bubble=${before.includes('q-npc.mary')} options=${JSON.stringify(conv?.options)} card=${card}`);
+    `npc=${conv?.npc} bubble=${before.includes('q-npc.mary')} options=${JSON.stringify(conv?.options)} card=${card}`);
 
   // 2. the wedding: walk to the feast, turn the jars to wine (3 + Q), tell the bridegroom
   await teleport(19, 5.5, -0.75);
