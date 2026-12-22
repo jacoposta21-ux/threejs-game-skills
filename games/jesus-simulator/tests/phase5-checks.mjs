@@ -72,7 +72,7 @@ export async function phase5Checks({ page, check, diag, waitFrames, out }) {
   const trot = (await diag()).vehicles.ridden;
   await holdSim(['KeyW', 'ShiftLeft'], 1.2);
   const gallop = (await diag()).vehicles.ridden;
-  await holdSim(['KeyW', 'KeyD'], 0.8);
+  await holdSim(['KeyW', 'KeyD'], 0.4); // well short of a half turn, so the yaw change cannot wrap past ±π
   const turned = (await diag()).vehicles.ridden;
   const seat = await setup(() => { const S = window.__JESUS_SIM__.session; const v = S.vehicles.ridden; return { dy: S.model.group.position.y - v.render.y, gap: Math.hypot(S.model.group.position.x - v.render.x, S.model.group.position.z - v.render.z) }; });
   const moved = Math.hypot(gallop.x - p0.x, gallop.z - p0.z);
@@ -100,7 +100,7 @@ export async function phase5Checks({ page, check, diag, waitFrames, out }) {
   let ev = await events();
   d = await diag();
   check('Trampling: a galloping ride knocks a villager over', ev.some((e) => e.name === 'vehicle:hit') && ev.some((e) => e.name === 'npc:trampled' && e.entityId === victim) && (d.stats.peopleKnocked || 0) > knockedBefore,
-    `events=${ev.map((e) => e.name).join(',')} knocked ${knockedBefore}->${d.stats.peopleKnocked}`);
+    `events=${ev.map((e) => e.name).join(',')} knocked ${knockedBefore}->${d.stats.peopleKnocked} state=${JSON.stringify(await setup((id) => { const S = window.__JESUS_SIM__.session; const v = S.vehicles.ridden; const n = S.npcs.byId.get(id); const hits = []; S.physics.world.intersectionsWithShape({ x: -51.9, y: (v?.pos.y ?? 0) + 0.8, z: 4.4 }, { x: 0, y: 0, z: 0, w: 1 }, new S.physics.RAPIER.Ball(0.9), (c) => { const b = c.parent(); hits.push({ h: c.handle, kin: b?.isKinematic(), dyn: b?.isDynamic(), fixed: b?.isFixed?.(), npc: S.npcs.byHandle.has(c.handle) ? S.npcs.byHandle.get(c.handle).id : null, veh: S.vehicles.byHandle?.has?.(c.handle) || false, t: b ? b.translation() : null }); return true; }); return { hits, ride: v ? { id: v.id, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), speed: +(v.speed || 0).toFixed(1) } : null, npc: { x: +n.pos.x.toFixed(1), z: +n.pos.z.toFixed(1), ov: n.override?.type, rag: !!n.ragdoll, hid: n.hidden }, screen: S.screen }; }, victim))}`);
 
   // 5. get off with F: on foot beside the donkey, collider back, walking works
   await press('KeyF');

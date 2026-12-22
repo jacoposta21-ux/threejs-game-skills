@@ -347,7 +347,8 @@ export class VehicleManager {
     // blocked: speed follows what actually happened (no stored-up velocity)
     const want = Math.hypot(desired.x, desired.z);
     const got = Math.hypot(move.x, move.z);
-    if (want > 0.002 && got < want * 0.5) v.speed *= 0.6;
+    const blocked = want > 0.002 && got < want * 0.5;
+    if (blocked) v.speed *= 0.6;
 
     // collisions: people get knocked, props get shoved
     for (let i = 0, n = c.numComputedCollisions(); i < n; i += 1) {
@@ -367,6 +368,22 @@ export class VehicleManager {
       }
     }
 
+    // stopped dead against someone standing right in front (the controller does not report every
+    // contact): still a collision, so a galloping ride knocks them over
+    if (blocked && sp > 1.5) {
+      const ahead = k.half[2] + 0.35;
+      const at = { x: nx + fx * dir * ahead, y: ny, z: nz + fz * dir * ahead };
+      const found = [];
+      this.physics.world.intersectionsWithShape(at, tmpQ, new this.R.Ball(0.55), (other) => {
+        if (other.parent()?.isKinematic() && !this.byHandle.has(other.handle) && !this.hitCd.has(other.handle)) found.push(other.handle);
+        return true;
+      }, this.R.QueryFilterFlags.EXCLUDE_SENSORS);
+      // events go out after the query (never from inside the physics callback)
+      for (const handle of found) {
+        this.hitCd.set(handle, this.time + HIT_COOLDOWN);
+        this.bus.emit('vehicle:hit', { vehicleId: v.id, kind: v.kind, handle, speed: sp, dirX: fx * dir, dirZ: fz * dir, x: v.pos.x, z: v.pos.z });
+      }
+    }
     v.pos.set(nx, ny - this.rideHeight(v), nz);
     // keep the visual feet on the ground on soft slopes
     const ground = terrainHeight(nx, nz);

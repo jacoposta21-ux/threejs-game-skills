@@ -683,3 +683,9 @@ body:not(.touch-ui) .hud-prompt, body:not(.touch-ui) .hud-dialog { bottom: 178px
 body:not(.touch-ui) .ride-prompt { bottom: 224px; }
 body.compact:not(.touch-ui) .hud-prompt, body.compact:not(.touch-ui) .hud-dialog { bottom: calc(136px + env(safe-area-inset-bottom)); }
 body.compact:not(.touch-ui) .ride-prompt { bottom: calc(180px + env(safe-area-inset-bottom)); }
+@media (max-height: 440px) {
+  /* very short windows: no room for the extra line; the keys are on the pause screen's Controls */
+  body.compact:not(.touch-ui) .skill-hint { display: none; }
+  body.compact:not(.touch-ui) .hud-prompt, body.compact:not(.touch-ui) .hud-dialog { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  body.compact:not(.touch-ui) .ride-prompt { bottom: calc(138px + env(safe-area-inset-bottom)); }
+}
