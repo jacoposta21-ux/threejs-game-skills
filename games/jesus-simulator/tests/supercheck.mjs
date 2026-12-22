@@ -65,7 +65,16 @@ const travel = [];
 for (const id of landmarkIds) {
   const r = await page.evaluate(async (lid) => {
     const s = window.__JESUS_SIM__.session;
-    const res = await s.fastTravel(lid);
+    let res = await s.fastTravel(lid);
+    if (res === 'here') {
+      // already at that place (travel there is refused on purpose): start from the other side of the map
+      for (const far of [[60, 150], [-120, 40], [100, -150], [0, 8]]) {
+        s.player.teleport(far[0], window.__JESUS_SIM__.terrainHeight(far[0], far[1]) + 0.2, far[1], 0);
+        s.simulate(0.2);
+        res = await s.fastTravel(lid);
+        if (res !== 'here') break;
+      }
+    }
     s.simulate(1.2);
     const p = s.playerState.position;
     const { terrainHeight, waterDepth } = window.__JESUS_SIM__;

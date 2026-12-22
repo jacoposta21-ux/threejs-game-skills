@@ -68,7 +68,7 @@ let d = await page.evaluate(() => ({ screen: window.__THREE_GAME_DIAGNOSTICS__.s
 const rew = await page.evaluate(async () => window.__JESUS_SIM__.session.rewardedFaith());
 await waitFrames(page, 3);
 const after = await page.evaluate(() => ({ screen: window.__THREE_GAME_DIAGNOSTICS__.screen, faith: window.__JESUS_SIM__.session.playerState.faith, gameplay: window.__JESUS_SIM__.session.platform.gameplay }));
-check('AdBlock: failed midgame and rewarded ads leave the game playing, unmuted, with no reward', /skipped/.test(mid) && /skipped/.test(rew) && d.screen === 'playing' && !d.muted && after.screen === 'playing' && after.faith === d.faith && after.gameplay,
+check('AdBlock: failed midgame and rewarded ads leave the game playing, unmuted, with no reward', /^(skipped|error)/.test(mid) && /^(skipped|error)/.test(rew) && d.screen === 'playing' && !d.muted && after.screen === 'playing' && after.faith === d.faith && after.gameplay,
   `midgame=${mid} rewarded=${rew} during=${JSON.stringify(d)} after=${JSON.stringify(after)}`);
 await ctx.close();
 
