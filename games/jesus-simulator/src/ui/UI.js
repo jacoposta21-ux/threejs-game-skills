@@ -699,8 +699,16 @@ export class UI {
     // fast travel to discovered places (a rewarded video on CrazyGames)
     const list = $('travel');
     const head = ctx.rewardedAds ? '<h3>Fast travel</h3><p class="travel-note"><span class="rv-play">▶</span> Watch a short video to travel instantly.</p>' : '<h3>Fast travel</h3>';
-    const blocked = ctx.wanted > 0 ? '<p class="travel-note warn">Lose the legion before you travel.</p>' : '';
-    list.innerHTML = `${head}${blocked}${ctx.travel.length ? ctx.travel.map((t) => `<button type="button" class="btn travel-btn" data-travel="${t.id}" ${ctx.wanted ? 'disabled' : ''}>${ctx.rewardedAds ? '<span class="rv-play">▶</span>' : ''}${t.name}</button>`).join('') : '<p class="travel-note">Discover places first.</p>'}`;
+    const blocked = ctx.adblock
+      ? '<p class="travel-note warn">Turn off your ad blocker to use Fast Travel.</p>'
+      : ctx.wanted > 0 ? '<p class="travel-note warn">Lose the legion before you travel.</p>' : '';
+    const button = (t) => {
+      const off = ctx.adblock || ctx.wanted > 0 || t.here;
+      const sub = ctx.adblock ? '🔒 Turn off your ad blocker' : t.here ? "You're already here" : '';
+      return `<button type="button" class="btn travel-btn${t.here ? ' here' : ''}" data-travel="${t.id}" ${off ? 'disabled' : ''}>`
+        + `${ctx.rewardedAds && !t.here ? '<span class="rv-play">▶</span>' : ''}<span class="travel-name">${t.name}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+    };
+    list.innerHTML = `${head}${blocked}${ctx.travel.length ? ctx.travel.map(button).join('') : '<p class="travel-note">Discover places first.</p>'}`;
     for (const b of list.querySelectorAll('[data-travel]')) b.addEventListener('click', () => this.bus.emit('ui:travel', { id: b.dataset.travel }));
   }
 

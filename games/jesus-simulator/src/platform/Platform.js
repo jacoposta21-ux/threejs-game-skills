@@ -50,6 +50,7 @@ class BasePlatform {
     this.gameplay = false;
     this.loading = false;
     this.adPlaying = false;
+    this.adblock = false;
     this.log = [];
     this.muted = false;
     this.onMuteChange = null;
@@ -178,7 +179,8 @@ export class CrazyGamesPlatform extends BasePlatform {
             hooks.onStart?.();
           },
           adFinished: () => finish('shown'),
-          adError: (err) => finish(this.adPlaying ? 'shown' : `skipped${err ? `: ${err?.code || err}` : ''}`),
+          // an error, even after the ad started, is never a reward
+          adError: (err) => finish(`error${err ? `: ${err?.code || err}` : ''}`),
         });
       } catch (e) {
         finish(`skipped: ${e?.message || e}`);

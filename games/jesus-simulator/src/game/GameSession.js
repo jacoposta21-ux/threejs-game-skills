@@ -294,8 +294,11 @@ export class GameSession {
     bus.on('mission:accepted', ({ missionId, title, onAccept, step }) => {
       this.audio.chime();
       this.ui.banner('NEW MISSION', title, step.text);
+      this.resetForMission(missionId);
       if (onAccept === 'hide-donkey') {
         const v = this.vehicles.byId.get('vehicle.donkey.farm');
+        // riding her already: she still wanders off to the oasis, or the first step would be done at once
+        if (v && this.vehicles.ridden === v) this.vehicles.dismount(this.player, this.playerState, { force: true, reason: 'mission' });
         if (v && this.vehicles.ridden !== v) this.vehicles.place(v, LOST_DONKEY.x, LOST_DONKEY.z, LOST_DONKEY.yaw);
         if (v) v.home = { ...LOST_DONKEY };
       } else if (onAccept === 'give-bread') this.giveBread();
@@ -787,7 +790,8 @@ export class GameSession {
       rewardedAds: !!this.platform?.supportsAds,
       rewardReadyAt: this.rewardReadyAt || 0,
       wanted: this.romans.attention.stars,
-      travel: LANDMARKS.filter((l) => this.worldState.discovered.has(l.id)).map((l) => ({ id: l.id, name: l.name })),
+      adblock: !!this.platform?.adblock,
+      travel: LANDMARKS.filter((l) => this.worldState.discovered.has(l.id)).map((l) => ({ id: l.id, name: l.name, here: this.nearLandmark(l) })),
       met: this.met.size,
     };
   }
@@ -1168,6 +1172,15 @@ export class GameSession {
       this.ui.toast('Lose the legion before you travel.', 'travel-wanted', 3);
       return 'wanted';
     }
+    if (this.nearLandmark(l)) {
+      this.ui.toast("You're already in or near this area.", 'travel-here', 3);
+      return 'here';
+    }
+    // CrazyGames with an ad blocker: no free trip, ask to turn it off
+    if (this.platform.adblock) {
+      this.ui.toast('Turn off your ad blocker to use Fast Travel.', 'travel-adblock', 4);
+      return 'adblock';
+    }
     if (this.platform.supportsAds) {
       const res = await this.runAd('rewarded', 'travel');
       if (res !== 'shown') {
@@ -1187,6 +1200,43 @@ export class GameSession {
     this.ui.toast(`You arrive at ${l.name}.`, 'travel', 2);
     this.bus.emit('player:travel', { entityId: this.playerState.id, landmarkId: id });
     return 'travelled';
+  }
+
+  /**
+   * A mission starts from a clean slate: what the player did before accepting it (the jars already
+   * turned to wine, the sick servant already healed, the hungry travellers already fed) is put back,
+   * so every step can actually be done (and is not done "by accident" before it was asked for).
+   */
+  resetForMission(missionId) {
+    const def = MISSIONS.find((m) => m.id === missionId);
+    if (!def) return;
+    for (const st of def.steps) {
+      if (st.kind === 'miracle' && st.target) {
+        const w = this.world.waterTargets.find((t) => t.id === st.target);
+        if (w && (w.target > 0.5 || w.wine > 0.02)) {
+          w.target = 0;
+          w.wine = 0;
+          w.wineUntil = 0;
+          this.effects.ring({ x: w.x, y: w.y + 0.05, z: w.z, color: '#bfe8ff', from: 0.2, to: 2.4, life: 0.8 });
+        }
+      }
+      if (st.kind === 'miracle' && st.npc) {
+        const n = this.npcs.byId.get(st.npc);
+        if (n && !n.injured && n.def.injured) {
+          n.injured = { kind: n.def.injured, label: n.def.injured === 'fever' ? 'fever' : 'injured' };
+          delete this.npcs.flags[`healed.${n.id}`];
+        }
+      }
+      if (st.kind === 'event' && st.filter === 'hungry') {
+        for (const n of this.npcs.npcs) if (n.def.hungry) n.fed = false;
+      }
+    }
+  }
+
+  /** Already at (or close to) a place: fast travel there would be pointless. */
+  nearLandmark(l) {
+    const p = this.playerState.position;
+    return Math.hypot(p.x - l.x, p.z - l.z) < Math.max(14, (l.r || 5) + 10);
   }
 
   /**

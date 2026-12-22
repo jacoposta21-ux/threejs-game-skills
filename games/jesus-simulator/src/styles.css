@@ -669,3 +669,11 @@ kbd { font-size: max(13px, 0.8em); }
 @media (orientation: portrait) and (max-width: 420px) {
   .touch-ui #hud-objective.coaching .obj-title { display: none; }
 }
+/* fast travel: a second line on a locked or pointless trip */
+.travel-btn .travel-name { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.travel-btn .travel-name small { font: 700 13px/1.2 var(--ui); letter-spacing: 0; text-transform: none; color: #8a5a2a; margin-top: 2px; }
+.travel-btn.here { opacity: 0.75; }
+/* the controls, always under the miracle bar (for players coming back after a while) */
+.skill-hint { font: 700 13px/1 var(--ui); color: #fff7e6; padding: 4px 12px; border-radius: 999px; background: rgba(30, 18, 8, 0.55); white-space: nowrap; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.skill-hint kbd { display: inline-block; min-width: 18px; padding: 2px 5px; margin: 0 1px; border-radius: 5px; background: #fbf2dc; color: #4a2a0e; font: 800 13px/1.1 var(--ui); text-align: center; box-shadow: 0 2px 0 #b98d4f; text-shadow: none; }
+.touch-ui .skill-hint { display: none; } /* touch: the miracle button sits right beside the bar */
