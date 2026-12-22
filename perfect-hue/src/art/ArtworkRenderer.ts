@@ -136,6 +136,8 @@ export class ArtworkRenderer {
   assets: ArtworkAssets | null = null;
   private prog = new Float32Array(MAX_GROUPS);
   private anims: Anim[] = [];
+  private idleTimer = 0;
+  contextLost = false;
   private raf = 0;
   private last = 0;
   private dirty = true;
@@ -188,9 +190,14 @@ export class ArtworkRenderer {
     this.canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       cancelAnimationFrame(this.raf);
+      clearTimeout(this.idleTimer);
       this.raf = 0;
+      this.contextLost = true;
+      // Nothing can be drawn: finish animations so no caller waits forever.
+      this.completeAll();
     });
     this.canvas.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
       if (this.imageTex) this.imageTex.needsUpdate = true;
       if (this.labelTex) this.labelTex.needsUpdate = true;
       this.invalidate();
@@ -230,7 +237,7 @@ export class ArtworkRenderer {
     }
     this.art = a;
     this.assets = assets;
-    this.anims = [];
+    this.completeAll();
     this.prog.fill(0);
     const lum = this.u.uLum.value as Float32Array;
     a.groups.forEach((g, i) => {
@@ -308,10 +315,38 @@ export class ArtworkRenderer {
     const from = Math.min(this.prog[g], 0.999);
     const dur = this.reducedMotion ? 0.35 : 1.9;
     return new Promise((resolve) => {
+      // A repeated restore of the same group continues from where it is; the
+      // earlier caller is released now rather than left waiting.
+      for (const a of this.anims) if (a.group === g) a.resolve();
       this.anims = this.anims.filter((a) => a.group !== g);
+      if (this.contextLost) {
+        this.prog[g] = 1;
+        return resolve();
+      }
       this.anims.push({ group: g, from: from >= 0.999 ? 0 : from, to: 1, t: 0, dur, resolve });
       this.invalidate();
     });
+  }
+
+  /** Jump every running animation to its end and release whoever awaits it. */
+  completeAll(): void {
+    const anims = this.anims;
+    this.anims = [];
+    for (const a of anims) {
+      this.prog[a.group] = a.to;
+      a.resolve();
+    }
+    if (this.splitAnim) {
+      const s = this.splitAnim;
+      this.splitAnim = null;
+      this.u.uSplit.value = -1;
+      s.resolve();
+    }
+    this.invalidate();
+  }
+
+  get animating(): boolean {
+    return this.anims.length > 0 || !!this.splitAnim;
   }
 
   /** Before / After sweep used when a whole painting is complete. */
@@ -357,6 +392,11 @@ export class ArtworkRenderer {
 
   beforeAfter(): Promise<void> {
     return new Promise((resolve) => {
+      if (this.splitAnim) this.splitAnim.resolve();
+      if (this.contextLost) {
+        this.u.uSplit.value = -1;
+        return resolve();
+      }
       this.splitAnim = { t: 0, dur: this.reducedMotion ? 0.6 : 2.8, resolve };
       this.invalidate();
     });
@@ -415,7 +455,11 @@ export class ArtworkRenderer {
   // ------------------------------------------------------------ loop
   invalidate(): void {
     this.dirty = true;
-    if (!this.raf) {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = 0;
+    }
+    if (!this.raf && !this.contextLost) {
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.frame);
     }
@@ -461,7 +505,15 @@ export class ArtworkRenderer {
       if (this.art) this.renderer.render(this.scene, this.camera);
       this.dirty = false;
     }
-    if (this.anims.length || this.splitAnim || this.pulsing) this.raf = requestAnimationFrame(this.frame);
+    if (this.anims.length || this.splitAnim) this.raf = requestAnimationFrame(this.frame);
+    else if (this.pulsing) {
+      // The selection pulse is slow: ~15 redraws a second are plenty, and the
+      // GPU stays idle in between instead of redrawing at display rate.
+      this.idleTimer = setTimeout(() => {
+        this.idleTimer = 0;
+        if (!this.raf) this.raf = requestAnimationFrame(this.frame);
+      }, 66) as unknown as number;
+    }
   };
 
   dispose(): void {

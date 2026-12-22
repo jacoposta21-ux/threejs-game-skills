@@ -423,3 +423,21 @@ body.dark .art-panel { background: linear-gradient(180deg, var(--surface), var(-
 .restore.portrait .advice { font-size: 0.74rem; }
 .restore.portrait .lab-actions { bottom: calc(8px + var(--sab)); }
 .restore.portrait .lab-actions .btn { min-height: 46px; }
+
+/* ---- Hints ------------------------------------------------------------ */
+.hint-line { display: none; margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--brass) 12%, transparent); font-size: 13px; line-height: 1.35; }
+.hint-line.on { display: block; }
+.ptag.flash { animation: tagflash 0.8s ease-in-out 3; }
+@keyframes tagflash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--brass) 55%, transparent); transform-origin: center; } }
+@media (prefers-reduced-motion: reduce) { .ptag.flash { animation: none; outline: 3px solid var(--brass); } }
+.lab-panel { container-type: inline-size; container-name: lab; }
+.lab-actions > * { flex-shrink: 1; min-width: 0; white-space: nowrap; }
+.lab-actions .btn.primary { flex-shrink: 0; }
+@container lab (max-width: 600px) {
+  .lab-actions .chip-toggle span:not(.icon) { display: none; }
+  .lab-actions .btn.primary { min-width: 120px; }
+}
+@container lab (max-width: 440px) {
+  .lab-actions .btn:not(.primary) span:not(.icon) { display: none; }
+}
+.lab-actions .hint-btn .lbl { display: inline !important; }

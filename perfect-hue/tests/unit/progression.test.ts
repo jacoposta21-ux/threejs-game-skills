@@ -13,7 +13,7 @@ function finish(all: Record<string, ArtProgress>, i: number, acc = 96): void {
 
 describe('museum progression', () => {
   it('introduces pigments gradually and reaches the full palette', () => {
-    expect(unlockedCount(0)).toBe(5);
+    expect(unlockedCount(0)).toBe(6);
     for (let i = 1; i < ARTWORKS.length; i++) expect(unlockedCount(i)).toBeGreaterThanOrEqual(unlockedCount(i - 1));
     expect(unlockedCount(ARTWORKS.length - 1)).toBe(PIGMENT_COUNT);
   });

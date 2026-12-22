@@ -8,12 +8,13 @@ import { CrazyGamesService } from './services/CrazyGamesService';
 import type { Palette } from './services/Cosmetics';
 import { compTotal, UNIT } from './core/Liquid';
 import { mixCached } from './colors/PigmentMixer';
-import { rgbToHex } from './colors/ColorMath';
+import { rgbToHex, rgbToLab } from './colors/ColorMath';
 import { PIGMENTS, PIGMENT_COUNT } from './colors/Pigments';
 import { formatAccuracy } from './colors/ColorAccuracy';
-import type { ArtworkDef } from './art/ArtworkTypes';
-import { ARTWORKS, artworkById, mixingLevel, recipeUnits } from './art/ArtworkDB';
-import { loadArtwork, prefetchArtwork, type ArtworkAssets } from './art/ArtworkAssets';
+import { JAR_CAPACITY, type ArtworkDef } from './art/ArtworkTypes';
+import { ARTWORKS, mixingLevel, recipeUnits } from './art/ArtworkDB';
+import { mixHint } from './colors/MixHint';
+import { loadArtwork, pinArtwork, prefetchArtwork, type ArtworkAssets } from './art/ArtworkAssets';
 import { exportPng } from './art/ArtworkRenderer';
 import {
   artStatus, averageAccuracy, completedCount, isComplete, nextArtwork, restoredGroups, restoredPercent, unlockedPigments,
@@ -72,11 +73,24 @@ export class App {
   private tints: Record<string, string> = {};
   private creation: Creation | null = null;
   private coachStep = -1;
-  private loadToken = 0;
+  /**
+   * Restoration session id. Every async step (asset loading, restoration and
+   * finale animations, ads) captures it and checks `alive(id)` before touching
+   * the UI or state, so an old painting can never change a newer session.
+   */
+  private session = 0;
+  private restoring = false;
+  private navBusy = false;
+  /** Hint step shown for the selected colour (0 = none yet). */
+  private hintLevel = 0;
+  private hintJar = '';
   private saveJarTimer: number | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.save = new SaveManager(this.cg);
+    this.save = new SaveManager(this.cg, typeof localStorage !== 'undefined' ? localStorage : null, {
+      groups: Object.fromEntries(ARTWORKS.map((a) => [a.id, a.groups.length])),
+      jarCapacity: JAR_CAPACITY,
+    });
     this.scene = new SceneManager(canvas);
     this.ctrl = new GameController(this.scene, this.audio, {
       onStateChanged: () => this.onMixChanged(),
@@ -101,6 +115,7 @@ export class App {
       undo: () => this.ctrl.undoMove(),
       reset: () => this.ctrl.clearJar(),
       apply: () => (this.mode === 'studio' ? this.applyTint() : this.restoreGroup()),
+      hint: () => this.showHint(),
       togglePreview: (on) => {
         this.save.data.settings.livePreview = on;
         this.save.save();
@@ -158,6 +173,8 @@ export class App {
     });
     this.darkQuery.addEventListener?.('change', () => this.save.data.settings.appearance === 'auto' && this.applyLook());
     this.cg.onMuteChange = (m) => this.audio.setMute('platform', m);
+    // A popup over the workspace (painting info, save version…) is a break in play.
+    Modal.onCountChange = () => this.syncGameplay();
     this.cg.adHooks = {
       onStart: () => {
         this.adPlaying = true;
@@ -196,14 +213,28 @@ export class App {
   }
 
   // ------------------------------------------------------------ navigation
+  /** Report gameplay to the platform only while the player is actually restoring. */
+  private syncGameplay(): void {
+    this.cg.setGameplay(this.screen === 'restore' && !this.restore.inFinale && Modal.openCount === 0);
+  }
+
+  private alive(id: number): boolean {
+    return id === this.session;
+  }
+
   private go(screen: Screen): void {
     this.scene.setPropsVisible(true);
     if (this.screen === 'restore' && screen !== 'restore') {
+      this.session++; // cancels everything still pending for the painting
+      this.restoring = false;
       this.flushJar();
-      this.cg.gameplayStop();
+      this.cg.setGameplay(false);
       this.ctrl.stop();
+      this.restore.renderer.completeAll();
+      this.restore.leave();
       this.restore.clearTags();
       this.restore.coachText(null);
+      pinArtwork(null);
     }
     this.screen = screen;
     this.menu.show(screen === 'menu');
@@ -303,22 +334,30 @@ export class App {
   }
 
   async openArtwork(a: ArtworkDef, mode: 'restore' | 'studio', creation: Creation | null = null): Promise<void> {
-    const token = ++this.loadToken;
-    this.mode = mode;
-    this.art = a;
-    this.creation = creation;
-    this.tints = creation ? { ...creation.tints } : {};
-    if (mode === 'restore') this.save.data.lastArt = a.id;
+    const sid = ++this.session;
+    const from = this.screen;
     this.toasts.show(`Opening ${a.title}…`, undefined, 1400);
     let assets: ArtworkAssets;
     try {
       assets = await loadArtwork(a);
     } catch {
-      if (token === this.loadToken) this.toasts.show('This painting could not be loaded. Check your connection and try again.', undefined, 3600);
+      if (this.alive(sid)) this.toasts.show('This painting could not be loaded. Check your connection and try again.', undefined, 3600);
       return;
     }
-    if (token !== this.loadToken) return;
+    // Superseded by another painting, or the player navigated elsewhere meanwhile.
+    if (!this.alive(sid) || this.screen !== from) return;
+    this.mode = mode;
+    this.art = a;
+    this.creation = creation;
+    this.tints = creation ? { ...creation.tints } : {};
+    if (mode === 'restore') this.save.data.lastArt = a.id;
     this.assets = assets;
+    pinArtwork(a.id);
+    if (this.screen === 'restore') {
+      // Switching straight from one painting to another: close the old session cleanly.
+      this.go('museum');
+      this.session = sid;
+    }
     this.go('restore');
     this.restore.previewOn = this.save.data.settings.livePreview;
     this.restore.setArtwork(a, mode);
@@ -328,14 +367,14 @@ export class App {
     const start = mode === 'restore' ? (p!.groups[p!.current] === undefined || isComplete(a, p!) ? p!.current : this.easiestGroup(a, p!.groups)) : 0;
     this.group = null;
     this.selectGroup(Math.min(a.groups.length - 1, start), true);
-    this.cg.gameplayStart();
-    requestAnimationFrame(() => this.restore.layout());
+    this.syncGameplay();
+    requestAnimationFrame(() => this.alive(sid) && this.restore.layout());
     // The first painting teaches by doing.
     if (mode === 'restore' && a.order === 0 && !this.save.data.stats.tutorialSeen && restoredGroups(a, p!) === 0) this.setCoach(Object.keys(p!.jars).length ? 1 : 0);
     else this.setCoach(-1);
     if (mode === 'restore' && a.newPigment !== undefined && restoredGroups(a, p!) === 0) {
       const pg = PIGMENTS[a.newPigment];
-      setTimeout(() => this.toasts.show(`New pigment: ${pg.name}. ${pg.note}`, rgbToHex(mixCached(recipeUnitsOf(a.newPigment!)).rgb), 4200), 900);
+      setTimeout(() => this.alive(sid) && this.toasts.show(`New pigment: ${pg.name}. ${pg.note}`, rgbToHex(mixCached(recipeUnitsOf(a.newPigment!)).rgb), 4200), 900);
     }
     const next = ARTWORKS[a.order + 1];
     if (next) setTimeout(() => prefetchArtwork(next), 4000);
@@ -353,6 +392,8 @@ export class App {
     if (g === this.group && !force) return;
     this.flushJar();
     this.group = g;
+    this.hintLevel = 0;
+    this.restore.setHint(null, 0);
     const p = this.mode === 'restore' ? this.progressFor(this.art) : null;
     if (p) p.current = g;
     const jar = p?.jars[g];
@@ -393,6 +434,8 @@ export class App {
     const busy = this.ctrl.busy;
     const canApply = !busy && m.mix !== null && (this.mode === 'studio' || m.accuracy >= this.art.pass - 1e-9);
     this.restore.setMatch(m, this.art.pass, canApply, this.ctrl.canUndo());
+    // A hint describes the jar it was given for: hide it once the mix changes.
+    if (this.hintLevel > 0 && this.jarKey() !== this.hintJar) this.restore.setHint(null, this.hintLevel);
     this.updatePreview();
     // Remember the unfinished mix (saved lazily).
     if (this.mode === 'restore') {
@@ -411,6 +454,31 @@ export class App {
     }
   }
 
+  private jarUnits(): number[] {
+    const jar = this.ctrl.state.tubes[this.ctrl.state.tubes.length - 1].comp;
+    return jar.map((v) => Math.round(v / UNIT));
+  }
+  private jarKey(): string {
+    return this.jarUnits().join(',');
+  }
+
+  /** Free hint from the real jar: direction → useful pigment → exact recipe. */
+  private showHint(): void {
+    if (!this.art || this.group === null || this.mode !== 'restore' || this.restore.inFinale) return;
+    const g = this.art.groups[this.group];
+    this.hintLevel = Math.min(3, this.hintLevel + 1) as 1 | 2 | 3;
+    const hint = mixHint(this.hintLevel as 1 | 2 | 3, this.jarUnits(), recipeUnits(g.recipe), rgbToLab(hexToRgb3(g.target)), this.pigmentsForMode(), JAR_CAPACITY);
+    this.hintJar = this.jarKey();
+    this.restore.setHint(hint.text, this.hintLevel);
+    if (hint.pigment !== undefined) {
+      const idx = this.pigmentsForMode().indexOf(hint.pigment);
+      if (idx >= 0) this.restore.flashTag(idx);
+    }
+    this.save.data.stats.hintsUsed++;
+    this.save.save();
+    this.audio.select();
+  }
+
   private flushJar(): void {
     if (this.saveJarTimer !== null) clearTimeout(this.saveJarTimer);
     this.saveJarTimer = null;
@@ -427,7 +495,8 @@ export class App {
 
   /** Restore: the matched mix is absorbed by the canvas and the original colours return. */
   private async restoreGroup(): Promise<void> {
-    if (!this.art || this.group === null || this.ctrl.busy) return;
+    if (!this.art || this.group === null || this.ctrl.busy || this.restoring || this.restore.inFinale) return;
+    const sid = this.session;
     const a = this.art;
     const g = this.group;
     const m = RestoreScreen.jarMatch(this.ctrl, a, g);
@@ -450,10 +519,13 @@ export class App {
     if (!first) this.toasts.show(improved ? `Improved to ${formatAccuracy(p.groups[g])}` : `Best stays ${formatAccuracy(p.groups[g])}`, a.groups[g].target, 1800);
     const anim = this.restore.renderer.restore(g);
     if (complete && first) {
+      this.restoring = true;
       this.ctrl.active = false;
       this.restore.setMatch(m, a.pass, false, false);
       await anim;
-      this.finishPainting();
+      if (!this.alive(sid)) return;
+      this.restoring = false;
+      await this.finishPainting(sid);
       return;
     }
     // Next colour: the next unrestored group (players may still pick any other).
@@ -472,27 +544,35 @@ export class App {
     return null;
   }
 
-  private async finishPainting(): Promise<void> {
+  private async finishPainting(sid: number): Promise<void> {
     const a = this.art!;
+    this.save.data.stats.paintingsCompleted++;
     const p = this.progressFor(a);
     this.setCoach(-1);
     this.save.data.stats.tutorialSeen = true;
     this.save.save(true);
-    this.cg.gameplayStop();
+    this.cg.setGameplay(false);
     this.cg.happytime();
     this.audio.levelComplete(3);
     this.paintingsSinceAd++;
     const next = nextArtwork(ARTWORKS, this.save.data.restoration, '');
-    await this.restore.playFinale(a, averageAccuracy(a, p), !!next);
+    await this.restore.playFinale(a, averageAccuracy(a, p), !!next, () => this.alive(sid));
   }
 
   /** After a finished painting: a natural break where a midgame ad may play. */
   private async afterPainting(where: 'museum' | 'next'): Promise<void> {
-    const now = Date.now();
-    if (this.cg.active && this.paintingsSinceAd >= 1 && now - this.lastAdAt > 180000) {
-      this.paintingsSinceAd = 0;
-      this.lastAdAt = now;
-      await this.cg.midgame();
+    if (this.navBusy) return; // double taps on the finale buttons
+    this.navBusy = true;
+    try {
+      const now = Date.now();
+      if (this.cg.active && this.paintingsSinceAd >= 1 && now - this.lastAdAt > 180000) {
+        this.paintingsSinceAd = 0;
+        this.lastAdAt = now;
+        // Always resolves (errors, no fill, adblock, timeouts): the player continues right after.
+        await this.cg.midgame();
+      }
+    } finally {
+      this.navBusy = false;
     }
     if (where === 'museum') this.go('museum');
     else this.continueRestoration();
@@ -659,131 +739,6 @@ export class App {
     this.audio.setMusicTheme('calm');
   }
 
-  // ------------------------------------------------------------ test hooks
-  installTestHooks(): void {
-    const w = window as unknown as Record<string, unknown>;
-    const settle = (ms = 80) => new Promise((r) => setTimeout(r, ms));
-    /** Pour the recorded recipe (or a fraction of it) straight into the jar. */
-    const pourRecipe = (fraction = 1) => {
-      if (!this.art || this.group === null) return;
-      const units = recipeUnits(this.art.groups[this.group].recipe);
-      const pigs = this.pigmentsForMode();
-      const jar = this.ctrl.state.tubes.length - 1;
-      units.forEach((u, pg) => {
-        const n = Math.round(u * fraction);
-        for (let k = 0; k < n; k++) {
-          const idx = pigs.indexOf(pg);
-          if (idx < 0) continue;
-          this.ctrl.state.pour(idx, jar);
-          this.ctrl.state.tubes[idx].comp = this.ctrl.state.tubes[idx].comp.map((_v, i) => (i === pg ? 12 * UNIT : 0));
-        }
-      });
-      this.ctrl.syncVisuals();
-      this.onMixChanged();
-    };
-    w.__THREE_GAME_TEST_HOOKS__ = {
-      seed: (_n: number) => true,
-      setPausedForScreenshot: (p: boolean) => {
-        this.scene.paused = p;
-        this.restore.renderer.paused = p;
-        if (!p) this.restore.renderer.invalidate();
-        return true;
-      },
-      setState: async (name: string) => {
-        this.scene.paused = false;
-        this.restore.renderer.paused = false;
-        document.querySelectorAll('.modal.open').forEach((m) => m.classList.remove('open'));
-        const open = async (id: string, mode: 'restore' | 'studio' = 'restore') => {
-          await this.openArtwork(artworkById(id)!, mode);
-          await settle(200);
-        };
-        const restoreSome = (id: string, n: number) => {
-          const a = artworkById(id)!;
-          const p = this.progressFor(a);
-          for (let g = 0; g < n && g < a.groups.length; g++) p.groups[g] = 97 + (g % 3);
-        };
-        if (name === 'menu') this.go('menu');
-        else if (name === 'museum') {
-          for (const a of ARTWORKS.slice(0, 3)) restoreSome(a.id, 99);
-          restoreSome(ARTWORKS[3].id, 2);
-          this.go('museum');
-        } else if (name === 'tutorial') {
-          delete this.save.data.restoration[ARTWORKS[0].id];
-          this.save.data.stats.tutorialSeen = false;
-          await open(ARTWORKS[0].id);
-        } else if (name === 'active-play' || name === 'restore') {
-          const a = artworkById('starry-night')!;
-          delete this.save.data.restoration[a.id];
-          restoreSome(a.id, 3);
-          this.progressFor(a).current = 3;
-          await open(a.id);
-          pourRecipe(0.6);
-          await settle(200);
-        } else if (name === 'portrait-work') {
-          const a = artworkById('pearl-earring')!;
-          delete this.save.data.restoration[a.id];
-          restoreSome(a.id, 4);
-          this.progressFor(a).current = 5;
-          await open(a.id);
-          pourRecipe(1);
-          await settle(200);
-        } else if (name === 'restoring') {
-          const a = artworkById('the-kiss')!;
-          delete this.save.data.restoration[a.id];
-          restoreSome(a.id, 2);
-          this.progressFor(a).current = 3;
-          await open(a.id);
-          pourRecipe(1);
-          void this.restoreGroup();
-          await settle(900);
-        } else if (name === 'finale') {
-          const a = artworkById('great-wave')!;
-          delete this.save.data.restoration[a.id];
-          restoreSome(a.id, a.groups.length - 1);
-          this.progressFor(a).current = a.groups.length - 1;
-          await open(a.id);
-          pourRecipe(1);
-          await this.restoreGroup();
-          // Wait for the closing card (after the before/after sweep).
-          for (let t = 0; t < 80 && !document.querySelector('.finale-card.on'); t++) await settle(100);
-          await settle(400);
-        } else if (name === 'studio') {
-          for (const a of ARTWORKS.slice(0, 3)) restoreSome(a.id, 99);
-          this.go('studio');
-        } else if (name === 'studio-work') {
-          restoreSome('starry-night', 99);
-          await open('starry-night', 'studio');
-          for (const [g, hex] of [[2, '#C8553D'], [4, '#E9C46A']] as const) {
-            this.tints[g] = hex;
-            this.restore.renderer.setTint(g, hexToRgb3(hex));
-          }
-          this.refreshWorkspace();
-          await settle(200);
-        } else throw new Error(`Unknown state ${name}`);
-        await settle();
-        return { state: name };
-      },
-      /** Difference between the painting on screen and the untouched original. */
-      artDiff: () => this.restore.renderer.diffFromOriginal(),
-      /** Read-only snapshot for e2e tests. */
-      snapshot: () => ({
-        screen: this.screen,
-        art: this.art?.id ?? null,
-        mode: this.mode,
-        group: this.group,
-        busy: this.ctrl.busy,
-        selected: this.ctrl.selected,
-        finale: this.restore.inFinale,
-        tubes: this.screen === 'restore' ? this.ctrl.state.tubes.map((t, i) => ({ comp: t.comp.slice(), capacity: t.capacity, rect: this.scene.tubeScreenRect(i) })) : [],
-        pigments: this.pigmentsForMode(),
-        recipe: this.art && this.group !== null ? recipeUnits(this.art.groups[this.group].recipe) : null,
-        progress: this.art ? this.save.data.restoration[this.art.id] ?? null : null,
-        match: this.screen === 'restore' && this.art ? RestoreScreen.jarMatch(this.ctrl, this.mode === 'restore' ? this.art : null, this.group).accuracy : 0,
-        pass: this.art?.pass ?? 0,
-      }),
-      app: this,
-    };
-  }
 }
 
 function hexToRgb3(hex: string): [number, number, number] {

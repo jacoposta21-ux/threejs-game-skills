@@ -10,16 +10,18 @@ const setProgress = (p: number) => bar && (bar.style.width = `${Math.round(p * 1
 async function boot(): Promise<void> {
   setProgress(0.2);
   const app = new App(canvas!);
-  setProgress(0.6);
+  setProgress(0.5);
+  // Recorded now, delivered to CrazyGames as soon as its SDK is initialised.
   app.cg.loadingStart();
-  // Platform init runs in the background; the game is fully playable without it.
-  const platform = app.initPlatform().finally(() => app.cg.loadingStop());
-  app.installTestHooks();
+  // The SDK (when on CrazyGames) and the authoritative save must be ready before
+  // the player can touch anything. Off CrazyGames this resolves immediately.
+  await app.initPlatform();
   setProgress(1);
-  await new Promise((r) => setTimeout(r, 250));
+  if (import.meta.env.DEV) await import('./testing/TestHooks').then((m) => m.installTestHooks(app));
+  await new Promise((r) => setTimeout(r, 200));
+  app.cg.loadingStop();
   document.getElementById('loading')?.classList.add('done');
   setTimeout(() => document.getElementById('loading')?.remove(), 700);
-  await platform;
 }
 
 boot().catch((e) => {

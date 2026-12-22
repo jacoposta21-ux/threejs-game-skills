@@ -24,6 +24,8 @@ export interface RestoreHooks {
   /** Restore mode: apply the matched mix. Studio: apply any mix to the group. */
   apply(): void;
   togglePreview(on: boolean): void;
+  /** Free hint, one step more explicit per press (direction → pigment → recipe). */
+  hint(): void;
   /** Studio only. */
   revertGroup?(): void;
   saveCreation?(): void;
@@ -84,6 +86,8 @@ export class RestoreScreen {
   private btnReset: HTMLButtonElement;
   private btnApply: HTMLButtonElement;
   private btnPreview: HTMLButtonElement;
+  private btnHint: HTMLButtonElement;
+  private hintText = h('div', { class: 'hint-line', role: 'status', 'aria-live': 'polite' });
   private studioBar = h('div', { class: 'studio-bar' });
   private labTop = h('div', { class: 'lab-top' });
   private actions = h('div', { class: 'lab-actions' });
@@ -126,10 +130,11 @@ export class RestoreScreen {
       this.btnPreview.setAttribute('aria-pressed', String(this.previewOn));
       hooks.togglePreview(this.previewOn);
     } }, svg(ICONS.eye), h('span', {}, 'Live preview'));
+    this.btnHint = h('button', { class: 'chip-toggle hint-btn', 'aria-label': 'Hint', title: 'Free hint: each press tells a little more', onClick: () => hooks.hint() }, svg(ICONS.info), h('span', { class: 'lbl' }, 'Hint'));
     this.btnApply = h('button', { class: 'btn primary', onClick: () => hooks.apply() }, svg(ICONS.brush), h('span', { class: 'apply-text' }, 'Restore'));
-    this.actions.append(this.btnUndo, this.btnReset, this.btnPreview, h('span', { class: 'grow' }), this.btnApply);
+    this.actions.append(this.btnUndo, this.btnReset, this.btnPreview, this.btnHint, h('span', { class: 'grow' }), this.btnApply);
     const bar = h('span', { class: 'match-bar' }, this.matchFill, this.matchPass);
-    this.score.append(this.matchNum, this.matchGrade, bar, this.advice);
+    this.score.append(this.matchNum, this.matchGrade, bar, this.advice, this.hintText);
     this.labTop.append(
       h('div', { class: 'swatches' },
         h('div', { class: 'sw-col' }, this.swTargetLabel, this.swTarget, this.swTargetName),
@@ -317,6 +322,15 @@ export class RestoreScreen {
     this.btnReset.disabled = empty;
   }
 
+  /** Show (or clear) the current hint; level 1–3 drives the button label. */
+  setHint(text: string | null, level = 0): void {
+    this.hintText.textContent = text ?? '';
+    this.hintText.classList.toggle('on', !!text);
+    const label = this.btnHint.querySelector('.lbl')!;
+    label.textContent = level >= 3 ? 'Recipe' : level >= 1 ? 'More help' : 'Hint';
+    this.btnHint.style.display = this.mode === 'restore' ? '' : 'none';
+  }
+
   /** Mix accuracy of the jar against the selected group's target. */
   static jarMatch(ctrl: GameController, art: ArtworkDef | null, g: number | null): MatchInfo {
     const jarIdx = ctrl.state.tubes.length - 1;
@@ -446,9 +460,22 @@ export class RestoreScreen {
       if (p >= 0 && narrow) el.title = PIGMENTS[p].name;
       if (el.textContent !== text) el.textContent = text;
       el.classList.toggle('jar', isJar);
-      el.style.transform = `translate(${Math.round(r.topX)}px, ${Math.round(r.bottomY + 6)}px) translateX(-50%)`;
-      el.style.maxWidth = `${Math.max(56, r.w)}px`;
+      // Touch the DOM only when something moved (this runs every lab frame).
+      const tf = `translate(${Math.round(r.topX)}px, ${Math.round(r.bottomY + 6)}px) translateX(-50%)`;
+      if (el.style.transform !== tf) el.style.transform = tf;
+      const mw = `${Math.round(Math.max(56, r.w))}px`;
+      if (el.style.maxWidth !== mw) el.style.maxWidth = mw;
     });
+  }
+
+  /** Briefly highlight a dispenser's name tag (used by hints). */
+  flashTag(i: number): void {
+    const el = this.tagEls[i];
+    if (!el) return;
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 2400);
   }
 
   clearTags(): void {
@@ -457,7 +484,7 @@ export class RestoreScreen {
   }
 
   // ------------------------------------------------------------ finale
-  async playFinale(a: ArtworkDef, avg: number, hasNext: boolean): Promise<void> {
+  async playFinale(a: ArtworkDef, avg: number, hasNext: boolean, alive: () => boolean = () => true): Promise<void> {
     this.finale = true;
     this.coachText(null);
     this.root.classList.add('finale');
@@ -465,12 +492,17 @@ export class RestoreScreen {
     this.renderer.setSelected(null);
     this.renderer.setPreview(null, null);
     this.renderer.resetView();
-    await new Promise((r) => setTimeout(r, 450));
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    await wait(450);
+    if (!alive()) return;
     this.renderer.showBefore();
-    await new Promise((r) => setTimeout(r, 250));
+    await wait(250);
+    if (!alive()) return;
     this.layout();
-    await new Promise((r) => setTimeout(r, 500));
+    await wait(500);
+    if (!alive()) return;
     await this.renderer.beforeAfter();
+    if (!alive()) return;
     this.card.innerHTML = '';
     const admire = h('button', { class: 'btn', onClick: () => {
       this.root.classList.add('admire');
@@ -488,6 +520,15 @@ export class RestoreScreen {
     );
     this.card.classList.add('on');
     (next ?? museum).focus({ preventScroll: true });
+  }
+
+  /** Leaving the workspace: drop finale state so nothing from it lingers. */
+  leave(): void {
+    this.finale = false;
+    this.card.classList.remove('on');
+    this.card.innerHTML = '';
+    this.root.classList.remove('finale', 'admire');
+    this.scene.setPropsVisible(true);
   }
 
   get inFinale(): boolean {

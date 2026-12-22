@@ -42,13 +42,28 @@ const total = (u: number[]) => u.reduce((a, b) => a + b, 0);
 const distinct = (u: number[]) => u.filter((x) => x > 0).length;
 
 /** Integer recipe search: seeded from single pigments and pairs, refined by hill-climbing. */
+/**
+ * Effort model: each pour is one action. Up to `comfy` units a recipe costs almost
+ * nothing extra; beyond it every unit must buy a visible gain in accuracy. Early
+ * paintings use a low `comfy`, so their first colours take only a few pours.
+ */
+interface Effort { comfy: number; perUnit: number }
+function effortFor(order: number): Effort {
+  if (order === 0) return { comfy: 6, perUnit: 0.35 };
+  if (order < 3) return { comfy: 8, perUnit: 0.25 };
+  if (order < 5) return { comfy: 10, perUnit: 0.2 };
+  return { comfy: 12, perUnit: 0.15 };
+}
+let effort: Effort = { comfy: 12, perUnit: 0.3 };
+
 function fitRecipe(target: Lab, pigs: number[], maxDistinct: number, quick = false): { units: number[]; dE: number } {
   let best = { units: [] as number[], dE: Infinity, score: Infinity };
   const score = (u: number[]) => {
     const n = total(u);
     if (n < 1 || n > MAX_RECIPE_UNITS || distinct(u) > maxDistinct) return Infinity;
-    // Small preference for simpler recipes when colours are equally close.
-    return deltaE2000(labOf(u), target) + 0.08 * distinct(u) + 0.01 * n;
+    // Small preference for simpler recipes when colours are equally close; units
+    // beyond the comfortable amount must pay for themselves in accuracy.
+    return deltaE2000(labOf(u), target) + 0.08 * distinct(u) + 0.01 * n + effort.perUnit * Math.max(0, n - effort.comfy);
   };
   const consider = (u: number[]) => {
     const s = score(u);
@@ -72,6 +87,18 @@ function fitRecipe(target: Lab, pigs: number[], maxDistinct: number, quick = fal
           u[pigs[j]] = b;
           starts.push(u);
         }
+  // Very unequal pairs (a tint of white, a touch of black): unreachable by
+  // single-unit hill climbing from the small seeds above.
+  for (const p of pigs)
+    for (const q of pigs) {
+      if (p === q) continue;
+      for (const k of quick ? [8, 15] : [7, 9, 10, 11, 12, 13, 14, 15]) {
+        const u = new Array(PIGMENT_COUNT).fill(0);
+        u[p] = k;
+        u[q] = 1;
+        starts.push(u);
+      }
+    }
   starts.sort((x, y) => score(x) - score(y));
   for (const s of starts.slice(0, quick ? 3 : 10)) {
     let cur = s.slice();
@@ -109,6 +136,7 @@ function paletteCost(groups: Group[], pigs: number[], maxDistinct: number): numb
 }
 
 function maxDistinctFor(order: number): number {
+  if (order < 2) return 2;
   if (order < 12) return 3;
   return 4;
 }
@@ -143,6 +171,7 @@ ordered.forEach((a, order) => {
   const unlocked = PIGMENT_UNLOCK_ORDER.slice(0, unlockedCount(order));
   const newPigment = order > 0 && unlockedCount(order) > unlockedCount(order - 1) ? unlocked[unlocked.length - 1] : -1;
   const maxD = maxDistinctFor(order);
+  effort = effortFor(order);
   // Greedy palette: white and black always, then the pigment that helps most.
   const pigs: number[] = [P.TitaniumWhite, P.IvoryBlack];
   if (newPigment >= 0 && !pigs.includes(newPigment)) pigs.push(newPigment);
@@ -157,9 +186,29 @@ ordered.forEach((a, order) => {
     if (bestP < 0) break;
     pigs.push(bestP);
   }
+  // Remedy for hard palettes: while some colour is still far off, bring one more
+  // unlocked pigment if it brings that colour substantially closer (max 9 jars).
+  const worstOf = (ps: number[]) => Math.max(...groups.map((g) => fitRecipe(g.lab, ps, maxD + (order >= 5 ? 1 : 0), true).dE));
+  for (let extra = 0; extra < 2 && pigs.length < 9; extra++) {
+    const w0 = worstOf(pigs);
+    if (w0 < 6) break;
+    let bestP = -1, bestW = w0 - 2;
+    for (const p of unlocked) {
+      if (pigs.includes(p)) continue;
+      const w = worstOf([...pigs, p]);
+      if (w < bestW) { bestW = w; bestP = p; }
+    }
+    if (bestP < 0) break;
+    pigs.push(bestP);
+  }
   pigs.sort((x, y) => PIGMENT_UNLOCK_ORDER.indexOf(x) - PIGMENT_UNLOCK_ORDER.indexOf(y));
   const fitted = groups.map((g) => {
-    const r = fitRecipe(g.lab, pigs, maxD);
+    let r = fitRecipe(g.lab, pigs, maxD);
+    // A fourth pigment only for colours that clearly need it (later paintings).
+    if (r.dE > 4 && order >= 5) {
+      const r4 = fitRecipe(g.lab, pigs, maxD + 1);
+      if (r4.dE < r.dE - 1) r = r4;
+    }
     const mix = mixPigments(r.units);
     worst = Math.max(worst, r.dE);
     return {

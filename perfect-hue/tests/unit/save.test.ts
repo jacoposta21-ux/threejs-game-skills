@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { SaveManager, SAVE_KEY, SAVE_VERSION, defaultSave, sanitize } from '../../src/services/SaveManager';
+import { SaveManager, SAVE_KEY, SAVE_VERSION, defaultSave, sanitize, chooseSave, type CatalogInfo } from '../../src/services/SaveManager';
+import { CrazyGamesService, type CGSdk } from '../../src/services/CrazyGamesService';
+
+const CAT: CatalogInfo = { groups: { 'starry-night': 6, 'great-wave': 6, ok: 4 }, jarCapacity: 16 };
+const stripMeta = (d: ReturnType<typeof defaultSave>) => ({ ...d, meta: undefined });
+
+/** A CrazyGames SDK double whose Data Module is a plain map. */
+async function cloudService(store: Map<string, string>) {
+  const sdk: CGSdk = {
+    environment: 'crazygames',
+    init: async () => undefined,
+    game: { loadingStart() {}, loadingStop() {}, gameplayStart() {}, gameplayStop() {}, happytime() {} },
+    ad: { requestAd() {} },
+    data: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v), removeItem: (k) => void store.delete(k) },
+  };
+  const cg = new CrazyGamesService();
+  await cg.attach(sdk);
+  return cg;
+}
 
 class MemStorage implements Storage {
   map = new Map<string, string>();
@@ -35,7 +53,7 @@ describe('save system v4', () => {
     st.setItem(SAVE_KEY, '{"restoration": {"x": 4');
     const m = new SaveManager(null, st);
     expect(m.corrupted).toBe(true);
-    expect(m.data).toEqual(defaultSave());
+    expect(stripMeta(m.data)).toEqual(stripMeta(defaultSave()));
     expect(st.getItem(SAVE_KEY + '.corrupt')).toContain('restoration');
   });
 
@@ -48,8 +66,8 @@ describe('save system v4', () => {
       lastArt: '../../etc',
     });
     expect(Object.keys(d.restoration)).toEqual(['ok']);
-    expect(d.restoration.ok.groups).toEqual({ '0': 100, '1': 0 });
-    expect(d.restoration.ok.jars['2'].slice(0, 3)).toEqual([64, 0, 0]);
+    expect(d.restoration.ok.groups).toEqual({ '0': 100 });
+    expect(d.restoration.ok.jars['2'].slice(0, 3)).toEqual([16, 0, 0]);
     expect(d.restoration.ok.jars['3']).toBeUndefined();
     expect(d.restoration.ok.current).toBe(63);
     expect(d.creations).toHaveLength(1);
@@ -60,8 +78,8 @@ describe('save system v4', () => {
     expect(d.settings.quality).toBe('auto');
     expect(d.settings.reducedMotion).toBe(false);
     expect(d.lastArt).toBe('');
-    expect(sanitize(null)).toEqual(defaultSave());
-    expect(sanitize([1, 2])).toEqual(defaultSave());
+    expect(stripMeta(sanitize(null))).toEqual(stripMeta(defaultSave()));
+    expect(stripMeta(sanitize([1, 2]))).toEqual(stripMeta(defaultSave()));
   });
 
   it('loads saves from the earlier colour-puzzle versions without errors, keeping settings', () => {
@@ -96,7 +114,87 @@ describe('save system v4', () => {
       throw new Error('SecurityError');
     };
     const m = new SaveManager(null, st);
-    expect(m.data).toEqual(defaultSave());
+    expect(stripMeta(m.data)).toEqual(stripMeta(defaultSave()));
     expect(() => m.save(true)).not.toThrow();
+  });
+
+  it('validates against the real catalogue (unknown works, groups and impossible jars)', () => {
+    const d = sanitize(
+      {
+        version: 4,
+        restoration: {
+          'starry-night': { groups: { '2': 97, '6': 99, '40': 99 }, jars: { '1': [20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], '3': [8, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], '4': [2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], '9': [1] }, current: 7, completed: '2026-01-01' },
+          'removed-painting': { groups: { '0': 99 } },
+        },
+        lastArt: 'removed-painting',
+        creations: [{ art: 'great-wave', tints: { '2': '#112233', '30': '#445566' } }, { art: 'removed-painting', tints: {} }],
+      },
+      CAT,
+    );
+    expect(Object.keys(d.restoration)).toEqual(['starry-night']);
+    const p = d.restoration['starry-night'];
+    expect(p.groups).toEqual({ '2': 97 });
+    // 20 parts of one pigment: clamped to capacity 16 (still possible); 8+9 = 17 > 16: dropped.
+    expect(Object.keys(p.jars).sort()).toEqual(['1', '4']);
+    expect(p.jars['1'][0]).toBe(16);
+    expect(p.current).toBe(0);
+    expect(p.completed).toBeUndefined(); // not every group restored
+    expect(d.lastArt).toBe('');
+    expect(d.creations).toHaveLength(1);
+    expect(d.creations[0].tints).toEqual({ '2': '#112233' });
+  });
+
+  it('migrates v4 saves to v5 keeping all progress', () => {
+    const st = new MemStorage();
+    st.setItem(SAVE_KEY, JSON.stringify({ version: 4, restoration: { ok: { groups: { '0': 95, '1': 99.5 }, jars: { '2': [1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, current: 2, started: 'x' } }, lastArt: 'ok', creations: [], settings: { music: 0.2 }, stats: { pours: 40, colorsRestored: 2, tutorialSeen: true } }));
+    const m = new SaveManager(null, st, CAT);
+    expect(m.data.version).toBe(SAVE_VERSION);
+    expect(m.data.restoration.ok.groups).toEqual({ '0': 95, '1': 99.5 });
+    expect(m.data.restoration.ok.jars['2'].slice(0, 3)).toEqual([1, 0, 3]);
+    expect(m.data.stats.pours).toBe(40);
+    expect(m.data.stats.tutorialSeen).toBe(true);
+    expect(m.data.meta.lineage).toMatch(/^[a-z0-9]{6,40}$/);
+  });
+
+  it('chooses the save: platform authoritative, local only if same lineage and newer', () => {
+    const mk = (lineage: string, rev: number, savedAt: number, restored: number) => {
+      const d = defaultSave();
+      d.meta = { lineage, rev, savedAt };
+      for (let i = 0; i < restored; i++) d.restoration['a' + i] = { groups: { '0': 99 }, jars: {}, current: 0, started: '' };
+      return d;
+    };
+    // Same number of colours but the local copy is a newer write of the same save → local.
+    expect(chooseSave(mk('line01', 5, 100, 3), mk('line01', 6, 200, 3)).source).toBe('local');
+    // A local copy from another lineage never overwrites the platform save, even with more progress.
+    expect(chooseSave(mk('line01', 5, 100, 1), mk('other1', 50, 999, 9)).source).toBe('cloud');
+    // Older local copy of the same save → cloud.
+    expect(chooseSave(mk('line01', 7, 300, 3), mk('line01', 6, 200, 4)).source).toBe('cloud');
+    // First run on the platform with an existing local save → migrate it.
+    expect(chooseSave(null, mk('line01', 2, 1, 1))).toMatchObject({ source: 'local', migrate: true });
+  });
+
+  it('uses the CrazyGames Data Module as source of truth and migrates local progress into it', async () => {
+    const st = new MemStorage();
+    const store = new Map<string, string>();
+    // Standalone progress first.
+    const a = new SaveManager(null, st, CAT);
+    a.data.restoration.ok = { groups: { '0': 96 }, jars: {}, current: 0, started: '' };
+    a.save(true);
+    // Then the game runs on CrazyGames for the first time: progress is copied to the Data Module.
+    const cg = await cloudService(store);
+    const b = new SaveManager(cg, st, CAT);
+    expect(b.source).toBe('local');
+    expect(JSON.parse(store.get(SAVE_KEY)!).restoration.ok.groups['0']).toBe(96);
+    // Another device writes newer progress to the cloud; a stale local copy of another lineage is ignored.
+    const cloudSave = JSON.parse(store.get(SAVE_KEY)!);
+    cloudSave.restoration.ok.groups['1'] = 98;
+    cloudSave.meta.rev += 3;
+    store.set(SAVE_KEY, JSON.stringify(cloudSave));
+    const stale = defaultSave();
+    stale.restoration.ok = { groups: { '0': 50, '1': 50, '2': 50 }, jars: {}, current: 0, started: '' };
+    st.setItem(SAVE_KEY, JSON.stringify(stale));
+    const c = new SaveManager(cg, st, CAT);
+    expect(c.source).toBe('cloud');
+    expect(c.data.restoration.ok.groups).toEqual({ '0': 96, '1': 98 });
   });
 });

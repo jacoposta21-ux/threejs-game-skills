@@ -45,8 +45,8 @@ export function groupName(a: ArtworkDef, g: number): string {
 export function mixingLevel(a: ArtworkDef | null, group: number | null, pigments: readonly number[], jarUnits?: number[]): LevelDef {
   const tubes: TubeDef[] = pigments.map((p) => {
     const u = new Array(PIGMENT_COUNT).fill(0);
-    u[p] = 12;
-    return { role: 'source', capacity: 12, contents: compFromUnits(u) };
+    u[p] = JAR_CAPACITY;
+    return { role: 'source', capacity: JAR_CAPACITY, contents: compFromUnits(u) };
   });
   const jar = jarUnits ? compFromUnits(jarUnits) : emptyComp();
   const scored = a !== null && group !== null;

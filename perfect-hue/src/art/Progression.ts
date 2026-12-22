@@ -10,6 +10,8 @@ export interface ArtProgress {
   /** Colour group selected when the player left. */
   current: number;
   started: string;
+  /** Paint Reserve: a small amount of a mix kept aside for later colours (pigment units). */
+  reserve?: number[];
   completed?: string;
 }
 
@@ -20,8 +22,11 @@ export const GREAT = 95;
 
 /** Pigments of PIGMENT_UNLOCK_ORDER available at campaign position `order` (0-based). */
 export function unlockedCount(order: number): number {
-  const steps = [3, 6, 9, 13, 17, 21, 25, 29, 33];
-  let n = 5;
+  // Six pigments from the start (white, black, cadmium yellow, ultramarine,
+  // vermilion, yellow ochre): ochre is needed for the warm whites and earths of
+  // the very first works. Then one new pigment every few paintings.
+  const steps = [6, 9, 13, 17, 21, 25, 29, 33];
+  let n = 6;
   for (const s of steps) if (order >= s) n++;
   return Math.min(PIGMENT_COUNT, n);
 }

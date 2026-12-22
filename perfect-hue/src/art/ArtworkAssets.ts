@@ -13,6 +13,12 @@ export interface ArtworkAssets {
 const cache = new Map<string, Promise<ArtworkAssets>>();
 const order: string[] = [];
 const MAX_CACHED = 2;
+/** The painting on screen: never evicted or closed (WebGL may need to re-upload it after a context loss). */
+let pinned: string | null = null;
+
+export function pinArtwork(id: string | null): void {
+  pinned = id;
+}
 
 async function bitmap(url: string): Promise<ImageBitmap> {
   const res = await fetch(url);
@@ -50,11 +56,17 @@ export function loadArtwork(a: ArtworkDef): Promise<ArtworkAssets> {
   const k = order.indexOf(a.id);
   if (k >= 0) order.splice(k, 1);
   order.push(a.id);
-  while (order.length > MAX_CACHED) {
-    const old = order.shift()!;
+  for (let i = 0; order.length > MAX_CACHED && i < order.length; ) {
+    const old = order[i];
+    if (old === pinned || old === a.id) {
+      i++;
+      continue;
+    }
+    order.splice(i, 1);
     const q = cache.get(old);
     cache.delete(old);
-    q?.then((x) => x.image.close()).catch(() => undefined);
+    // Close the bitmap a little later, and only if it has not been reopened/pinned meanwhile.
+    q?.then((x) => setTimeout(() => !cache.has(old) && pinned !== old && x.image.close(), 2000)).catch(() => undefined);
   }
   return p;
 }

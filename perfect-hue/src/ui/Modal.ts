@@ -6,6 +6,9 @@ export class Modal {
   readonly card: HTMLDivElement;
   private prevFocus: HTMLElement | null = null;
   onClose: (() => void) | null = null;
+  /** Number of open modals, and a listener told whenever it changes (pauses gameplay reporting). */
+  static openCount = 0;
+  static onCountChange: ((n: number) => void) | null = null;
 
   constructor(parent: HTMLElement, title: string, cls = '', closable = true) {
     this.card = h('div', { class: `modal-card panel ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
@@ -28,14 +31,19 @@ export class Modal {
   }
 
   open(): void {
+    if (this.root.classList.contains('open')) return;
     this.prevFocus = document.activeElement as HTMLElement;
     this.root.classList.add('open');
+    Modal.openCount++;
+    Modal.onCountChange?.(Modal.openCount);
     requestAnimationFrame(() => (this.card.querySelector('.btn.primary, input, button, [tabindex]') as HTMLElement | null)?.focus({ preventScroll: true }));
   }
 
   close(): void {
     if (!this.root.classList.contains('open')) return;
     this.root.classList.remove('open');
+    Modal.openCount = Math.max(0, Modal.openCount - 1);
+    Modal.onCountChange?.(Modal.openCount);
     this.prevFocus?.focus?.({ preventScroll: true });
     this.onClose?.();
   }
@@ -45,6 +53,11 @@ export class Modal {
   }
 
   destroy(): void {
+    if (this.root.classList.contains('open')) {
+      this.root.classList.remove('open');
+      Modal.openCount = Math.max(0, Modal.openCount - 1);
+      Modal.onCountChange?.(Modal.openCount);
+    }
     this.root.remove();
   }
 }
