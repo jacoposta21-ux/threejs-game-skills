@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import starOnUrl from '../assets/atelier/star-on.webp';
-import starOffUrl from '../assets/atelier/star-off.webp';
+import { kitImg, kitUrl } from './kit';
 import { viewport } from './viewport';
 import { h, svg, ICONS } from './dom';
 import type { ArtworkDef } from '../art/ArtworkTypes';
@@ -71,12 +70,13 @@ export class RestoreScreen {
   private pctBox = h('div', { class: 'art-pct', role: 'status' }, this.pctNum, h('span', { class: 'pct-bar' }, this.pctBar));
   private stage = h('div', { class: 'art-stage' });
   private frame = h('div', { class: 'art-frame' });
-  /** Wooden easel around the frame: mast, legs and the ledge carrying the title plaque. */
+  /** The kit's wooden easel stands behind the frame; its crossbar carries the painting. */
   private easel = h('div', { class: 'easel' });
-  private plaqueDots = h('span', { class: 'plq-dots', 'aria-hidden': 'true' });
+  private easelImg = kitImg('easel', 'easel-img');
   private plaqueCount = h('span', { class: 'plq-count' });
   private plaque = h('div', { class: 'plaque' });
-  private ledge = h('div', { class: 'easel-ledge' });
+  /** Wooden plaque on the table: title, progress and the colour-group chips. */
+  private foot = h('div', { class: 'art-foot' });
   private palette = h('div', { class: 'palette', role: 'toolbar', 'aria-label': 'Colours to restore' });
   private chips: HTMLButtonElement[] = [];
   private swTarget = h('div', { class: 'sw sw-target' });
@@ -95,7 +95,7 @@ export class RestoreScreen {
   private tagEls: HTMLDivElement[] = [];
   private btnUndo: HTMLButtonElement;
   private btnReset: HTMLButtonElement;
-  private btnMore = h('button', { class: 'chip-toggle more-btn', 'aria-label': 'More tools', title: 'More tools', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, svg(ICONS.more)) as HTMLButtonElement;
+  private btnMore = h('button', { class: 'kit-sq more-btn', 'aria-label': 'More tools', title: 'More tools', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, svg(ICONS.more), h('span', { class: 'lbl' }, 'More')) as HTMLButtonElement;
   private moreMenu = h('div', { class: 'more-menu', role: 'menu', 'aria-label': 'More tools' });
   private moreWrap = h('div', { class: 'more-wrap' });
   private btnApply: HTMLButtonElement;
@@ -142,22 +142,17 @@ export class RestoreScreen {
     this.plaque.append(
       h('div', { class: 'art-meta' }, this.title, this.sub),
       h('span', { class: 'plq-sep', 'aria-hidden': 'true' }),
-      h('div', { class: 'plq-progress' }, this.plaqueDots, this.plaqueCount),
+      h('div', { class: 'plq-progress' }, this.plaqueCount),
       this.pctBox);
-    this.ledge.append(this.plaque);
-    this.easel.append(
-      h('span', { class: 'easel-mast', 'aria-hidden': 'true' }),
-      h('span', { class: 'easel-leg l', 'aria-hidden': 'true' }),
-      h('span', { class: 'easel-leg r', 'aria-hidden': 'true' }),
-      h('span', { class: 'easel-leg b', 'aria-hidden': 'true' }),
-      this.frame, this.ledge);
+    this.foot.append(this.plaque, this.palette);
+    this.easel.append(this.easelImg, this.frame);
     const motes = h('div', { class: 'finale-motes', 'aria-hidden': 'true' });
     for (let i = 0; i < 14; i++) motes.append(h('i', { style: `--x:${(8 + ((i * 37) % 84)).toFixed(0)}%;--d:${(i * 0.53) % 4}s;--s:${0.6 + ((i * 7) % 5) * 0.12}` }));
     this.stage.append(h('div', { class: 'finale-light', 'aria-hidden': 'true' }), motes, this.easel);
-    this.artPanel.append(head, this.stage, this.palette);
+    this.artPanel.append(head, this.stage, this.foot);
     this.bindCanvas();
 
-    this.btnUndo = h('button', { class: 'btn', 'aria-label': 'Undo', title: 'Undo last pour', onClick: () => hooks.undo() }, svg(ICONS.undo), h('span', {}, 'Undo'));
+    this.btnUndo = h('button', { class: 'kit-sq', 'aria-label': 'Undo', title: 'Undo last pour', onClick: () => hooks.undo() }, kitImg('iconUndo', 'kit-ico'), h('span', { class: 'lbl' }, 'Undo'));
     this.btnReset = h('button', { class: 'menu-item', role: 'menuitem', 'aria-label': 'Reset', title: 'Empty the jar', onClick: () => {
       this.closeMore();
       hooks.reset();
@@ -167,8 +162,8 @@ export class RestoreScreen {
       this.btnPreview.setAttribute('aria-checked', String(this.previewOn));
       hooks.togglePreview(this.previewOn);
     } }, svg(ICONS.preview), h('span', {}, 'Live preview'), h('span', { class: 'switch', 'aria-hidden': 'true' }));
-    this.btnHint = h('button', { class: 'chip-toggle hint-btn', 'aria-label': 'Hint', title: 'Free hint: each press tells a little more', onClick: () => hooks.hint() }, svg(ICONS.hint), h('span', { class: 'lbl' }, 'Hint'));
-    this.btnApply = h('button', { class: 'btn primary', onClick: () => hooks.apply() }, svg(ICONS.brush), h('span', { class: 'apply-text' }, 'Restore'));
+    this.btnHint = h('button', { class: 'kit-sq hint-btn', 'aria-label': 'Hint', title: 'Free hint: each press tells a little more', onClick: () => hooks.hint() }, kitImg('iconHint', 'kit-ico'), h('span', { class: 'lbl' }, 'Hint'));
+    this.btnApply = h('button', { class: 'btn primary', onClick: () => hooks.apply() }, kitImg('iconRestore', 'kit-ico'), h('span', { class: 'apply-text' }, 'Restore'));
     // Secondary tools live behind one "More" button: Undo and Hint stay one tap away,
     // RESTORE dominates the bar.
     this.moreMenu.append(this.btnReset, this.btnPreview);
@@ -364,10 +359,6 @@ export class RestoreScreen {
     this.pctBox.title = `${done} of ${total} colours restored`;
     this.pctBox.setAttribute('aria-label', this.mode === 'studio' ? 'Creative Studio' : `${pct}% restored, ${done} of ${total} colours`);
     this.plaqueCount.textContent = this.mode === 'studio' ? 'Your version' : `${done} / ${total} colours`;
-    this.plaqueDots.innerHTML = '';
-    if (this.mode === 'restore' && total <= 12) {
-      for (let i = 0; i < total; i++) this.plaqueDots.append(h('i', { class: i < done ? 'on' : '' }));
-    }
   }
 
   /** Refresh the comparison swatches, match and buttons from the jar. */
@@ -511,20 +502,34 @@ export class RestoreScreen {
     const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
     const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     const st = { width: cur.width - padX + (targetW - panel.width), height: cur.height - padY + (targetH - panel.height) };
-    const pad = Math.max(6, Math.min(16, Math.min(st.width, st.height) * 0.025));
-    // Room for the easel: the mast above the frame and the ledge with its plaque below.
+    // Frame moulding (nine-slice kit frame): thick enough to read as wood at any size.
+    const pad = Math.round(Math.max(8, Math.min(28, Math.min(st.width, st.height) * 0.036)));
     const admire = this.root.classList.contains('admire');
-    const below = admire ? 0 : this.ledge.offsetHeight + 4;
-    const above = admire ? 0 : Math.min(18, st.height * 0.03);
-    const aw = Math.max(40, st.width - pad * 2 - 8 - 16), ah = Math.max(40, st.height - pad * 2 - 8 - below - above);
+    const above = admire ? 0 : Math.min(10, st.height * 0.02);
+    // The easel's legs reach below the frame; they may pass behind the plaque on the
+    // table (foot) but their feet must stay on screen.
+    const footRoom = admire || this.finale ? 0 : this.foot.offsetHeight;
+    const aw = Math.max(40, st.width - pad * 2 - 8 - 16);
+    let ah = Math.max(40, st.height - pad * 2 - 4 - above);
     const ar = this.art.width / this.art.height;
     let cw = aw, ch = aw / ar;
-    if (ch > ah) {
-      ch = ah;
-      cw = ah * ar;
+    for (let k = 0; k < 4; k++) {
+      cw = aw;
+      ch = aw / ar;
+      if (ch > ah) {
+        ch = ah;
+        cw = ah * ar;
+      }
+      // Only the crossbar and the upper legs must show: the feet may pass behind the
+      // plaque on the table and the bottom edge, as an easel standing on the floor would.
+      const legs = admire ? 0 : RestoreScreen.easelSize(cw + pad * 2, ch + pad * 2).legs * 0.42;
+      const over = legs - footRoom - (st.height - (ch + pad * 2) - above);
+      if (over <= 1) break;
+      ah = Math.max(40, ah - over);
     }
     this.frame.style.setProperty('--frame', `${pad}px`);
     this.renderer.resize(cw, ch);
+    this.placeEasel(cw + pad * 2, ch + pad * 2, admire);
     if (this.finale) return;
     // Portrait: the comparison panel rests right above the jars (one station block);
     // any slack the width-limited painting leaves goes between easel and station.
@@ -562,6 +567,28 @@ export class RestoreScreen {
       }
     }
     if (this.coach.classList.contains('on')) this.placeCoach(this.coach.dataset.anchor || null);
+  }
+
+  /**
+   * Kit easel (352×485): crossbar 14–335 px wide at y 328–368, feet at 485. Its width
+   * follows the frame (capped for very wide works so the legs stay short).
+   */
+  private static easelSize(fw: number, fh: number): { w: number; h: number; legs: number } {
+    const w = Math.min(fw * 0.7, fh * 0.95);
+    const hgt = (w * 485) / 352;
+    return { w, h: hgt, legs: hgt * (1 - 328 / 485) };
+  }
+
+  /** Stand the easel behind the frame: the painting rests on its crossbar. */
+  private placeEasel(fw: number, fh: number, hidden: boolean): void {
+    const e = RestoreScreen.easelSize(fw, fh);
+    const st = this.easelImg.style;
+    st.display = hidden ? 'none' : '';
+    st.width = `${Math.round(e.w)}px`;
+    st.height = `${Math.round(e.h)}px`;
+    st.left = `${Math.round((fw - e.w) / 2)}px`;
+    // Crossbar top sits a few pixels under the frame's bottom edge (hidden behind it).
+    st.top = `${Math.round(fh - (e.h * 328) / 485 - Math.min(6, fh * 0.01))}px`;
   }
 
   /** Per frame: keep pigment name tags pinned under their dispensers. */
@@ -649,7 +676,7 @@ export class RestoreScreen {
     const stars = starCount ?? (mastered ? 3 : Math.max(1, Math.min(2, starsFor(avg))));
     const starRow = h('div', { class: 'finale-stars', role: 'img', 'aria-label': `${stars} of 3 stars` });
     // Rendered gold / cream stars (3D sprites from the prop pipeline) pop in one by one.
-    for (let i = 0; i < 3; i++) starRow.append(h('img', { class: `fstar${i < stars ? ' on' : ''}`, src: i < stars ? starOnUrl : starOffUrl, alt: '', draggable: 'false' }));
+    for (let i = 0; i < 3; i++) starRow.append(h('img', { class: `fstar${i < stars ? ' on' : ''}`, src: kitUrl(i < stars ? 'starOn' : 'starOff'), alt: '', draggable: 'false' }));
     const n = a.groups.length;
     if (mastered) this.card.append(h('div', { class: 'finale-kicker' }, 'Mastered · every colour 99%+'));
     this.card.append(

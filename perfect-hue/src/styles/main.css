@@ -39,7 +39,7 @@
   --tex-paper: url('../assets/textures/paper.webp');
   --tex-canvas: url('../assets/textures/canvas.webp');
   --stroke-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80' preserveAspectRatio='none'%3E%3Cpath d='M8 22C20 8 52 6 80 8s34 4 34 12c4 8 2 20-2 30 2 10-4 18-16 20-24 6-58 4-80 0-10-2-14-8-12-16-4-10-6-22 4-32z'/%3E%3Cpath d='M2 40c-1-4 1-8 4-9M114 30c4 2 5 8 3 12M20 74c-6 0-10-2-11-6' stroke='black' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-  --table-h: 19vh;
+  --table-h: 19vh; /* replaced at run time from the backdrop (Atelier.ts) */
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
@@ -66,7 +66,6 @@ body.dark {
 }
 body.hc { --ink-soft: var(--ink); --ink-faint: var(--ink); --line: var(--ink); --on-wall-soft: var(--on-wall); --btn-edge: var(--ink); }
 body.hc .btn, body.hc .icon-btn, body.hc .lab-top, body.hc .palette, body.hc .plaque, body.hc .modal-card { border-width: 2px; }
-body.hc #atelier .at-beam, body.hc #atelier .at-dust { display: none; }
 
 * { box-sizing: border-box; }
 html, body {
@@ -92,84 +91,26 @@ button:focus-visible, [tabindex]:focus-visible, input:focus-visible { outline: 3
 /* ======================================================================
    Atelier backdrop (static DOM behind the transparent 3D canvas)
    ====================================================================== */
-#atelier { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+#atelier { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #3E4426; }
 #atelier > * { position: absolute; }
-#atelier img { display: block; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; }
-/* Back layer: plaster, the sunlit patch from the window, ceiling and table shade, vignette. */
-.at-wall {
-  inset: 0;
-  background-color: var(--wall);
-  background-image:
-    linear-gradient(180deg, rgba(22, 26, 18, 0.32), rgba(22, 26, 18, 0) 14%),
-    linear-gradient(0deg, rgba(30, 20, 10, 0.42), rgba(30, 20, 10, 0) calc(var(--table-h) + 9vh)),
-    radial-gradient(110% 85% at 16% 8%, rgba(255, 228, 170, 0.32), rgba(255, 228, 170, 0) 60%),
-    radial-gradient(120% 90% at 60% 45%, rgba(0, 0, 0, 0) 45%, rgba(14, 20, 12, 0.38) 100%),
-    var(--tex-plaster);
-  background-size: auto, auto, auto, auto, 512px 512px;
-  background-blend-mode: normal, normal, normal, normal, soft-light;
-}
-body.dark .at-wall { background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0) 16%), linear-gradient(0deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) calc(var(--table-h) + 9vh)), radial-gradient(110% 85% at 16% 8%, rgba(255, 214, 150, 0.1), rgba(255, 214, 150, 0) 58%), radial-gradient(120% 90% at 60% 45%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.45) 100%), var(--tex-plaster); }
-.at-sun { left: calc(clamp(10px, 3vw, 60px) + clamp(120px, 14vw, 240px) * 0.55); top: 6vh; width: clamp(240px, 32vw, 560px); height: 82vh; background: center top / 100% 100% no-repeat; mix-blend-mode: soft-light; opacity: 0.95; }
-body.dark .at-sun { opacity: 0.35; }
-/* Middle layer. */
-.at-window { left: clamp(10px, 3vw, 60px); top: -3vh; width: clamp(120px, 14vw, 240px); aspect-ratio: 560 / 742; filter: drop-shadow(0 12px 20px rgba(20, 14, 6, 0.3)); }
-.at-window img { object-position: top; }
-.at-beam {
-  left: 2vw; top: 0; width: 60vw; height: 100vh;
-  background: linear-gradient(118deg, rgba(255, 236, 194, 0.2) 0%, rgba(255, 236, 194, 0.1) 30%, rgba(255, 236, 194, 0) 62%);
-  clip-path: polygon(4% 0, 24% 0, 82% 100%, 34% 100%);
-  mix-blend-mode: screen;
-}
-body.dark .at-beam { opacity: 0.35; }
-.at-dust { left: 8vw; top: 10vh; width: 40vw; height: 70vh; }
-.at-dust i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 240, 205, 0.7); filter: blur(0.5px); animation: dust 16s linear infinite; }
-.at-dust i:nth-child(1) { left: 10%; top: 20%; animation-delay: -2s; }
-.at-dust i:nth-child(2) { left: 30%; top: 50%; animation-delay: -6s; width: 3px; height: 3px; }
-.at-dust i:nth-child(3) { left: 45%; top: 30%; animation-delay: -9s; }
-.at-dust i:nth-child(4) { left: 22%; top: 70%; animation-delay: -12s; width: 3px; height: 3px; }
-.at-dust i:nth-child(5) { left: 60%; top: 62%; animation-delay: -4s; }
-.at-dust i:nth-child(6) { left: 38%; top: 82%; animation-delay: -14s; width: 2px; height: 2px; }
-@keyframes dust { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 0.9; } 85% { opacity: 0.7; } 100% { transform: translate(60px, -90px); opacity: 0; } }
-.at-shelf { right: clamp(10px, 3vw, 60px); top: 7vh; width: clamp(200px, 24vw, 380px); aspect-ratio: 760 / 295; }
-.at-shelf2 { right: clamp(30px, 6vw, 110px); top: calc(7vh + clamp(80px, 11vw, 160px)); width: clamp(160px, 18vw, 300px); aspect-ratio: 760 / 295; transform: scaleX(-1); display: none; }
-.at-ivy { left: calc(clamp(10px, 3vw, 60px) + clamp(120px, 14vw, 240px) + 1.5vw); top: -1vh; width: clamp(70px, 7.5vw, 136px); aspect-ratio: 272 / 698; }
-.at-ivy .at-sway, .at-monstera .at-sway { width: 100%; height: 100%; }
-.at-ivy .at-sway { transform-origin: 50% 0; }
-.at-monstera .at-sway { transform-origin: 50% 100%; }
-/* Front layer: the work table (rendered planks + apron) and what stands on it. */
-.at-table { left: 0; right: 0; bottom: 0; height: var(--table-h); background: center top / 100% 100% no-repeat; filter: drop-shadow(0 -8px 16px rgba(20, 12, 4, 0.3)); }
-.at-monstera { right: clamp(0px, 1vw, 30px); bottom: calc(var(--table-h) * 0.42); width: clamp(150px, 17vw, 290px); aspect-ratio: 520 / 671; }
-.at-brushes { left: clamp(12px, 3vw, 54px); bottom: calc(var(--table-h) * 0.4); width: clamp(54px, 5.4vw, 100px); aspect-ratio: 220 / 266; }
-.at-palette { left: clamp(70px, 9vw, 170px); bottom: calc(var(--table-h) * 0.3); width: clamp(110px, 11vw, 190px); aspect-ratio: 380 / 144; }
-.at-books { left: clamp(150px, 17vw, 300px); bottom: calc(var(--table-h) * 0.38); width: clamp(90px, 9vw, 150px); aspect-ratio: 300 / 177; }
-body.dark .at-table, body.dark .at-shelf, body.dark .at-shelf2, body.dark .at-ivy, body.dark .at-monstera, body.dark .at-brushes, body.dark .at-palette, body.dark .at-books { filter: brightness(0.6) saturate(0.85); }
-body.dark .at-window { filter: brightness(0.55) saturate(0.8) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.4)); }
-.at-sway { animation: sway 7s ease-in-out infinite alternate; }
-.at-sway-c { animation-duration: 9s; animation-delay: -1s; }
-@keyframes sway { from { transform: rotate(-1.2deg); } to { transform: rotate(1.4deg); } }
-body.rm .at-sway, body.rm .at-dust i { animation: none; }
-body.rm .at-dust { display: none; }
-@media (prefers-reduced-motion: reduce) { .at-sway, .at-dust i { animation: none; } .at-dust { display: none; } }
-/* Per screen: the workshop rearranges around what matters. */
-body[data-screen=menu] .at-shelf2 { display: block; }
-body[data-screen=menu] .at-palette, body[data-screen=menu] .at-books { display: none; }
+#atelier img { display: block; -webkit-user-drag: none; user-select: none; }
+/* The painted room: one opaque backdrop (wall, shelves, window, table), placed by
+   Atelier.ts so the table edge is known in pixels (--table-y / --table-h). */
+.at-bg { background: center / 100% 100% no-repeat; }
+.at-bg.land { background-image: var(--kit-bg-landscape); }
+.at-bg.port { background-image: var(--kit-bg-portrait); }
+body.dark .at-bg { filter: brightness(0.55) saturate(0.85); }
+body.hc .at-bg { filter: brightness(0.8) contrast(0.9); }
+/* Table decorations (menu): stand on the table edge, never over controls. */
+.at-deco { bottom: calc(var(--table-h) - var(--table-depth, 18px)); display: none; filter: drop-shadow(0 10px 8px rgba(30, 16, 4, 0.35)); }
+.at-deco img { width: 100%; height: auto; }
+.at-plant { right: max(2vw, 14px); width: clamp(110px, 13vw, 230px); }
+.at-pot { left: max(2.5vw, 16px); width: clamp(52px, 5.4vw, 96px); }
+body[data-screen=menu] .at-deco { display: block; }
+body.dark .at-deco { filter: brightness(0.6) drop-shadow(0 10px 8px rgba(0, 0, 0, 0.4)); }
+@media (max-aspect-ratio: 6/5), (max-width: 760px) { body[data-screen=menu] .at-deco { display: none; } }
+@media (max-height: 520px) { body[data-screen=menu] .at-deco { display: none; } }
 body[data-screen=museum] #atelier, body[data-screen=studio] #atelier { display: none; }
-/* While restoring, the room stays behind the work: softer, slightly out of focus, nothing on the table. */
-body[data-screen=restore] { --table-h: 15vh; }
-body[data-screen=restore] .at-monstera, body[data-screen=restore] .at-palette, body[data-screen=restore] .at-brushes, body[data-screen=restore] .at-books, body[data-screen=restore] .at-shelf2 { display: none; }
-body[data-screen=restore] .at-shelf { top: auto; bottom: calc(var(--table-h) + 46vh); right: auto; left: 64vw; width: clamp(160px, 15vw, 260px); filter: blur(1.2px) brightness(0.92); opacity: 0.9; display: none; }
-body[data-screen=restore] .at-ivy { display: none; }
-body[data-screen=restore] .at-window { filter: blur(0.8px) drop-shadow(0 12px 20px rgba(20, 14, 6, 0.3)); }
-@media (max-aspect-ratio: 6/5) {
-  :root { --table-h: 14vh; }
-  .at-window { width: 30vw; }
-  .at-ivy { left: auto; right: 3vw; width: 17vw; }
-  .at-sun { left: 10vw; width: 70vw; height: 60vh; }
-  .at-shelf, .at-palette, .at-books, .at-shelf2 { display: none !important; }
-  .at-monstera { width: 30vw; }
-  .at-brushes { width: 13vw; }
-  body[data-screen=restore] .at-ivy, body[data-screen=restore] .at-window, body[data-screen=menu] .at-window { display: none; }
-}
 
 /* ======================================================================
    Surfaces & tactile buttons
@@ -340,30 +281,6 @@ body.dark .menu-btn > .icon { color: #8FD3A6; }
 .menu-easel { position: relative; margin: 0; display: flex; flex-direction: column; align-items: center; max-width: min(40vw, 480px); isolation: isolate; padding-top: 18px; }
 .menu-easel .thumb-frame { z-index: 2; --fr: 14px; }
 .menu-easel .thumb-frame img { max-height: 50vh; max-width: min(36vw, 440px); width: auto; }
-.easel-mast, .easel-leg {
-  position: absolute; z-index: -1;
-  background: url('../assets/atelier/easel-post.webp') center / 100% 100% no-repeat;
-  filter: drop-shadow(6px 10px 8px rgba(20, 12, 4, 0.35));
-}
-.easel-mast { left: 50%; width: clamp(16px, 1.7vw, 26px); top: 0; height: calc(100% + 4vh); transform: translateX(-50%); }
-.easel-leg { top: 32%; width: clamp(15px, 1.5vw, 23px); height: calc(68% + var(--leg-drop, 26vh)); transform-origin: top center; }
-.easel-leg.l { left: 18%; transform: rotate(9deg); }
-.easel-leg.r { right: 18%; transform: rotate(-9deg); }
-.easel-leg.b { left: 50%; transform: translateX(-50%) rotate(2deg); filter: brightness(0.55); z-index: -2; height: calc(60% + var(--leg-drop, 26vh)); }
-/* Top clamp holding the canvas, rendered from the same walnut model. */
-.easel::before, .menu-easel::before {
-  content: ''; position: absolute; z-index: 4; left: 50%; top: 2px; transform: translateX(-50%);
-  width: clamp(54px, 6vw, 96px); aspect-ratio: 180 / 59;
-  background: url('../assets/atelier/easel-clamp.webp') center / contain no-repeat;
-  filter: drop-shadow(0 4px 3px rgba(20, 12, 4, 0.45));
-}
-.easel-ledge {
-  position: relative; z-index: 3; display: flex; justify-content: center; align-items: center;
-  width: calc(100% + 34px); margin-top: -6px; padding: 9px 12px 11px;
-  background: url('../assets/atelier/easel-tray.webp') center / 100% 100% no-repeat;
-  filter: drop-shadow(0 10px 8px rgba(20, 12, 4, 0.45));
-  transition: opacity 0.4s;
-}
 .plaque {
   display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; padding: 5px 14px; border-radius: 6px;
   background: linear-gradient(180deg, #F8F0DE, #EADBBD); color: #3A2A1D;
@@ -393,7 +310,6 @@ body.dark .menu-btn > .icon { color: #8FD3A6; }
   .menu-nav { gap: 8px; }
   .menu-easel .thumb-frame img { max-height: 54vh; }
   .menu-easel { margin-right: 46px; }
-  body[data-screen=menu] .at-window, body[data-screen=menu] .at-ivy { display: none; }
 }
 
 /* ---------- framed thumbnails (gilded wood) ---------- */
@@ -564,7 +480,6 @@ body.dark .menu-btn > .icon { color: #8FD3A6; }
 .art-tools .icon-btn .icon { width: 20px; height: 20px; }
 .art-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
 .easel { position: relative; display: flex; flex-direction: column; align-items: center; isolation: isolate; padding-top: 16px; }
-.easel > .easel-mast { height: calc(100% + 6vh); }
 .art-frame {
   --frame: 14px; position: relative; z-index: 2; padding: var(--frame); border-radius: 3px;
   background-image: linear-gradient(145deg, rgba(255, 228, 160, 0.55), rgba(120, 70, 20, 0.05) 32%, rgba(255, 220, 150, 0.4) 58%, rgba(40, 20, 4, 0.45)), var(--tex-wood);
@@ -579,16 +494,12 @@ body.dark .menu-btn > .icon { color: #8FD3A6; }
 @keyframes frameGlow { 0% { filter: none; } 25% { filter: drop-shadow(0 0 14px rgba(120, 220, 150, 0.75)); } 100% { filter: none; } }
 @keyframes frameGold { 0% { filter: none; } 25% { filter: drop-shadow(0 0 18px rgba(255, 210, 110, 0.95)); } 100% { filter: none; } }
 body.rm .art-frame.glow, body.rm .art-frame.glow-gold { animation: none; }
-.easel-ledge .plaque { gap: 12px; }
 .art-meta { min-width: 0; display: flex; align-items: baseline; gap: 8px; }
 .art-title { margin: 0; font-family: var(--serif); font-weight: 600; font-size: clamp(0.98rem, 1.5vw, 1.2rem); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .art-sub { color: #6B5947; font-size: 0.8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
 .art-sub::before { content: '•'; margin-right: 8px; color: #A08868; }
 .plq-sep { width: 1px; align-self: stretch; background: #C9AF82; flex-shrink: 0; }
 .plq-progress { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.plq-dots { display: flex; gap: 3px; }
-.plq-dots i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid #9E8664; }
-.plq-dots i.on { background: #2F7A4B url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 9px no-repeat; border-color: #24633B; }
 .plq-count { font-size: 0.8rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .art-pct { display: none; }
 
@@ -687,7 +598,7 @@ body.rm .lab-actions .btn.primary.ready { animation: none; outline: 3px solid rg
 /* finale: the tools leave, the painting stays on its easel */
 .restore.finale .lab-panel { opacity: 0; pointer-events: none; }
 .restore.finale .lab-panel * { pointer-events: none !important; }
-.restore.finale .art-tools, .restore.finale .palette { opacity: 0; pointer-events: none; transition: opacity 0.5s; }
+.restore.finale .art-tools, .restore.finale .art-foot { opacity: 0; pointer-events: none; transition: opacity 0.5s; }
 .restore.finale .art-panel { transition: width 0.8s cubic-bezier(.5,0,.2,1), height 0.8s cubic-bezier(.5,0,.2,1); }
 .finale-card {
   position: absolute; left: 50%; bottom: calc(16px + var(--sab)); transform: translate(-50%, 16px) scale(0.98); width: min(94vw, 500px); padding: 18px 22px 16px; border-radius: 20px;
@@ -715,7 +626,7 @@ body.dark .finale-kicker { color: var(--gold); }
 .finale-note { color: var(--ink-soft); font-size: 0.8rem; font-weight: 600; margin-top: 4px; }
 .finale-actions { display: flex; gap: 8px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
 .finale-actions .btn.primary { text-transform: uppercase; letter-spacing: 0.06em; min-height: 52px; padding: 0 22px; }
-.restore.admire .finale-card, .restore.admire .art-head, .restore.finale .easel-ledge { opacity: 0; pointer-events: none; }
+.restore.admire .finale-card, .restore.admire .art-head, .restore.finale .art-foot { opacity: 0; pointer-events: none; }
 .restore.finale:not(.portrait) .finale-card { left: auto; right: max(3vw, calc((100vw - var(--art-w) - 460px) / 2)); bottom: auto; top: 50%; width: min(36vw, 460px); transform: translate(0, calc(-50% + 16px)) scale(0.98); }
 .restore.finale:not(.portrait) .finale-card.on { transform: translate(0, -50%); }
 .restore.compact .finale-card { padding: 10px 14px; gap: 2px; }
@@ -731,18 +642,14 @@ body.dark .finale-kicker { color: var(--gold); }
 /* ---------- portrait: painting on top, palette under it, lab below ---------- */
 .restore.portrait .art-panel { width: 100%; padding: calc(8px + var(--sat)) 10px 6px; gap: 5px; }
 .restore.portrait .lab-panel { left: 0; top: var(--art-h); }
-.restore.portrait .easel-leg, .restore.compact .easel-leg { display: none; }
 .restore.portrait .easel { padding-top: 6px; }
-.restore.portrait .easel > .easel-mast { height: calc(100% + 2vh); }
 .restore.portrait .art-head { min-height: 40px; }
 .restore.portrait .art-head .icon-btn, .restore.portrait .art-tools .icon-btn { width: 40px; height: 38px; }
 .restore.portrait .art-tools .tool-wide span:not(.icon) { display: none; }
 .restore.portrait .tool { min-width: 38px; height: 38px; padding: 0 8px; }
-.restore.portrait .easel-ledge { padding: 4px 6px 5px; width: calc(100% + 16px); }
 .restore.portrait .plaque { padding: 3px 10px; gap: 8px; }
 .restore.portrait .art-sub { display: none; }
 .restore.portrait .art-title { font-size: 0.95rem; }
-.restore.portrait .plq-dots { display: none; }
 .restore.portrait .palette { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; touch-action: pan-x; scrollbar-width: none; padding: 3px 6px; }
 .restore.portrait .pchip { flex-shrink: 0; width: 42px; height: 46px; }
 .restore.portrait .palette.many { flex-wrap: wrap; overflow-x: visible; justify-content: center; gap: 2px 3px; }
@@ -751,7 +658,7 @@ body.dark .finale-kicker { color: var(--gold); }
 .restore.portrait .palette.many .pswatch { width: 21px; height: 21px; }
 .restore.portrait .palette.many .pstate { width: 13px; height: 13px; right: -1px; }
 .restore.portrait .palette.many .pstate svg { width: 13px; height: 13px; }
-@media (max-height: 700px) { .restore.portrait .easel-ledge { padding: 2px 4px 3px; } .restore.portrait .plaque { padding: 2px 8px; } .restore.portrait .art-title { font-size: 0.86rem; } }
+@media (max-height: 700px) { .restore.portrait .plaque { padding: 2px 8px; } .restore.portrait .art-title { font-size: 0.86rem; } }
 .restore.portrait .lab-top { top: 6px; left: 8px; right: 8px; padding: 6px 8px; gap: 8px; flex-wrap: nowrap; border-radius: 14px; box-shadow: 0 3px 0 color-mix(in srgb, var(--btn-depth) 60%, transparent), var(--shadow); }
 .restore.portrait .lab-top.ready { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent), var(--shadow); }
 .restore.portrait .swatches { gap: 2px; }
@@ -788,10 +695,9 @@ body.dark .finale-kicker { color: var(--gold); }
 .restore.compact .art-tools .tool-wide span:not(.icon) { display: none; }
 .restore.compact .tool { height: 34px; min-width: 34px; padding: 0 6px; }
 .restore.compact .easel { padding-top: 4px; }
-.restore.compact .easel-ledge { padding: 3px 6px; width: calc(100% + 14px); }
 .restore.compact .plaque { padding: 2px 8px; gap: 6px; }
 .restore.compact .art-title { font-size: 0.86rem; }
-.restore.compact .art-sub, .restore.compact .plq-dots { display: none; }
+.restore.compact .art-sub { display: none; }
 .restore.compact .pchip { width: 36px; height: 38px; }
 .restore.compact .pswatch { width: 22px; height: 22px; }
 .restore.compact .pnum { display: none; }
@@ -858,14 +764,6 @@ body.dark .menu-item[aria-checked=true] .icon { color: #8FD3A6; }
 
 /* Portrait: zoom by pinch; keep the bar to back / original / fit / info. */
 .restore.portrait .zoom-step { display: none; }
-/* The colour progress sits on the easel's lower tray, as one wooden piece. */
-.restore.portrait .palette {
-  margin-top: -6px; border-radius: 0 0 12px 12px; padding: 5px 8px 4px;
-  background: linear-gradient(180deg, #8E5E39, #74482A); border: 1px solid #5C391F; border-top: 0;
-  box-shadow: inset 0 3px 4px -2px rgba(0, 0, 0, 0.45), 0 6px 10px -6px rgba(20, 12, 4, 0.7);
-}
-.restore.portrait .palette .pnum { color: #F4E6CB; }
-.restore.portrait .palette .pchip.sel .pnum { color: var(--ink); }
 .restore.portrait .lab-top { top: 4px; }
 
 /* ===================== V2: the museum as a lit gallery ===================== */
@@ -949,3 +847,171 @@ body.rm img.fstar.on { animation: none; }
 @media (prefers-reduced-motion: reduce) { img.fstar.on { animation: none; } }
 .restore.compact img.fstar { width: 32px; height: auto; }
 .restore.compact img.fstar:nth-child(2) { width: 40px; height: auto; }
+
+/* ======================================================================
+   COZY ATELIER ART KIT (public/atelier/, URLs in --kit-* from kit.ts)
+   Sprites carry their own bevel and light: flat backgrounds and box
+   shadows are switched off where a sprite is used.
+   ====================================================================== */
+.kit-ico { width: 1.6em; height: 1.6em; object-fit: contain; flex-shrink: 0; pointer-events: none; }
+
+/* --- buttons: green (main action), cream (secondary), square (icon) --- */
+.btn.primary, .play-btn {
+  --bh: 52px;
+  background: none !important; border: 0 solid transparent; box-shadow: none !important;
+  border-image: var(--kit-btn-green) 64 86 70 86 fill / calc(var(--bh) * 0.4) calc(var(--bh) * 0.54) calc(var(--bh) * 0.44) stretch;
+  color: #FFFDF4; text-shadow: 0 1px 0 rgba(10, 40, 20, 0.55), 0 0 6px rgba(10, 40, 20, 0.25);
+}
+.btn:not(.primary):not(.quiet), .menu-btn, .chip-toggle:not(.kit-sq) {
+  --bh: 46px;
+  background: none !important; border: 0 solid transparent; box-shadow: none !important;
+  border-image: var(--kit-btn-cream) 60 86 66 86 fill / calc(var(--bh) * 0.4) calc(var(--bh) * 0.56) calc(var(--bh) * 0.44) stretch;
+  color: #3A2A1D;
+}
+.icon-btn, .tool, .kit-sq {
+  background: none !important; border: 0 solid transparent; box-shadow: none !important; border-radius: 12px;
+  border-image: var(--kit-btn-square) 74 fill / 30% stretch;
+  color: #3A2A1D;
+}
+.btn.primary, .play-btn, .btn, .menu-btn, .chip-toggle, .icon-btn, .tool, .kit-sq { transition: transform 0.1s ease, filter 0.15s ease; margin-bottom: 0; }
+:is(.btn, .play-btn, .menu-btn, .chip-toggle, .icon-btn, .tool, .kit-sq):hover:not(:disabled) { filter: brightness(1.06); }
+:is(.btn, .play-btn, .menu-btn, .chip-toggle, .icon-btn, .tool, .kit-sq):active:not(:disabled) { transform: translateY(2px) scale(0.985); filter: brightness(0.94); }
+:is(.btn, .play-btn, .menu-btn, .chip-toggle, .icon-btn, .tool, .kit-sq):disabled { opacity: 0.55; filter: grayscale(0.55); transform: none; cursor: default; }
+:is(.btn, .play-btn, .menu-btn, .chip-toggle, .icon-btn, .tool, .kit-sq):focus-visible { outline: 3px solid #E8B84A; outline-offset: 3px; border-radius: 14px; }
+/* Selected / toggled: a green ring and green ink (the sprite itself stays). */
+.chip-toggle[aria-pressed=true], .tool.on, .kit-sq[aria-expanded=true] { color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -3px; border-radius: 999px; }
+.tool.on .icon, .chip-toggle[aria-pressed=true] .icon { color: var(--accent); }
+body.dark .btn:not(.primary):not(.quiet), body.dark .menu-btn, body.dark .chip-toggle, body.dark .icon-btn, body.dark .tool, body.dark .kit-sq { color: #3A2A1D; filter: brightness(0.86); }
+body.hc :is(.btn, .play-btn, .menu-btn, .chip-toggle, .icon-btn, .tool, .kit-sq) { outline: 2px solid #1E140A; outline-offset: -2px; }
+.menu-btn > .icon { color: var(--accent); }
+body.dark .menu-btn > .icon { color: var(--accent); }
+.menu-btn .mb-text small { color: #6B5947; }
+
+/* Square tool buttons with an icon over a short label (Undo, Hint, More). */
+.kit-sq { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 64px; height: 64px; padding: 6px 4px 9px; font-weight: 800; font-size: 0.78rem; line-height: 1; }
+.kit-sq .kit-ico { width: 26px; height: 26px; }
+.kit-sq > .icon { width: 24px; height: 24px; }
+.kit-sq .lbl { display: block !important; }
+.lab-actions .kit-sq { flex: 0 0 auto; }
+.lab-actions .btn.primary { --bh: 64px; min-height: 64px; min-width: 0; flex: 1 1 auto; max-width: 260px; font-size: 1.35rem; letter-spacing: 0.06em; border-radius: 999px; }
+.lab-actions .btn.primary .kit-ico { width: 34px; height: 34px; }
+.lab-actions .btn.primary.ready { animation: none; }
+.lab-actions .btn.primary.ready::after { content: ''; position: absolute; inset: -6px; border-radius: 999px; box-shadow: 0 0 0 0 rgba(120, 220, 150, 0.6); animation: readyRing 1.8s ease-out infinite; pointer-events: none; }
+@keyframes readyRing { 0% { box-shadow: 0 0 0 0 rgba(120, 220, 150, 0.55); } 100% { box-shadow: 0 0 0 14px rgba(120, 220, 150, 0); } }
+body.rm .lab-actions .btn.primary.ready::after { animation: none; box-shadow: 0 0 0 3px rgba(120, 220, 150, 0.7); }
+@media (prefers-reduced-motion: reduce) { .lab-actions .btn.primary.ready::after { animation: none; box-shadow: 0 0 0 3px rgba(120, 220, 150, 0.7); } }
+.icon-btn .kit-ico { width: 30px; height: 30px; }
+.menu-screen .gear { border-radius: 14px; }
+
+/* --- panels: wooden-rim cream panel (target/mix, finale card) --- */
+.lab-top, .finale-card {
+  background: none !important; border: 0 solid transparent; box-shadow: none !important;
+  border-image: var(--kit-panel-wood) 34 fill / 20px stretch;
+  color: #3A2A1D; border-radius: 16px;
+  box-shadow: 0 12px 18px -8px rgba(30, 16, 4, 0.45) !important;
+}
+.lab-top { padding: 20px 26px; }
+.lab-top.ready { box-shadow: 0 0 0 3px rgba(110, 210, 140, 0.55), 0 0 16px rgba(110, 210, 140, 0.55), 0 12px 18px -8px rgba(30, 16, 4, 0.45) !important; }
+.finale-card { padding: 22px 26px 20px; }
+body.dark .lab-top, body.dark .finale-card { filter: brightness(0.9); --ink: #3A2A1D; --ink-soft: #6B5947; color: #3A2A1D; }
+
+/* --- the painting: nine-slice kit frame, kit easel behind it --- */
+.art-frame {
+  padding: 0; border-radius: 0; background: none; box-shadow: none;
+  border: var(--frame) solid transparent;
+  border-image: var(--kit-frame) 52 56 51 55 / var(--frame) stretch;
+  /* box-shadow, not a filter: a filter on the frame would re-rasterise the painting canvas every frame */
+  box-shadow: 0 18px 22px -8px rgba(30, 16, 4, 0.5);
+}
+.art-frame::after { display: none; }
+.easel { padding-top: 0; }
+.easel::before { display: none; }
+.easel-img { position: absolute; z-index: -1; max-width: none; pointer-events: none; object-fit: fill; filter: drop-shadow(0 14px 8px rgba(40, 22, 6, 0.35)); }
+body.dark .easel-img { filter: brightness(0.7) drop-shadow(0 14px 8px rgba(0, 0, 0, 0.45)); }
+.restore.admire .easel-img { opacity: 0; }
+
+/* --- the wooden plaque on the table: title, progress, colour-group chips --- */
+.art-foot {
+  position: relative; z-index: 4; align-self: center; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 12px;
+  max-width: 100%; padding: 6px 14px; color: #3A2A1D;
+  border: 0 solid transparent; border-image: var(--kit-plaque) 46 fill / 18px stretch; border-radius: 12px;
+  box-shadow: 0 10px 12px -6px rgba(30, 16, 4, 0.45);
+  transition: opacity 0.5s;
+}
+.art-foot .plaque { background: none; border: 0; box-shadow: none; padding: 0 2px; gap: 10px; }
+.art-foot .palette { background: none; border: 0; box-shadow: none; padding: 0; }
+.art-foot .pchip { width: 40px; height: 46px; }
+.art-foot .pnum { color: #6B5947; }
+.art-foot .plq-count { color: #3A2A1D; }
+body.dark .art-foot { filter: brightness(0.88); }
+body.dark .art-foot .art-title, body.dark .art-foot .plq-count { color: #3A2A1D; }
+.restore.portrait .art-foot { padding: 4px 8px; gap: 2px 8px; border-image-width: 14px; }
+.restore.portrait .art-foot .palette { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+.restore.portrait .art-foot .palette.many { flex-wrap: wrap; }
+.restore.compact .art-foot { padding: 3px 8px; border-image-width: 12px; }
+
+/* --- the pigment racks (behind the canvas, aligned in RackLayer.ts) --- */
+.at-racks { position: absolute; inset: 0; }
+.at-rack {
+  position: absolute; box-sizing: border-box; border-style: solid; border-color: transparent; border-top-width: 0; border-bottom-width: 0;
+  border-image: var(--kit-rack) 0 110 0 110 fill / 0 auto 0 auto stretch;
+}
+body.dark .at-rack { filter: brightness(0.65); }
+body[data-screen=museum] .at-racks, body[data-screen=studio] .at-racks { display: none; }
+/* Pigment name tags sit on the rack's front plank. */
+.ptag { background: linear-gradient(180deg, #FBF4E4, #EBDDBF); border-color: #B78F5A; border-radius: 9px; box-shadow: 0 2px 2px rgba(30, 16, 4, 0.35); }
+.restore.portrait .lab-top, .restore.compact .lab-top { padding: 6px 9px; border-image-width: 10px; }
+.restore.portrait .lab-top .sw-label, .restore.portrait .lab-top .sw-cap { letter-spacing: 0.04em; }
+
+/* --- menu: the latest painting, framed, on the kit easel; plaque under it --- */
+.menu-easel { padding-top: 0; }
+.menu-easel::before { display: none; }
+.me-stand { position: relative; display: flex; justify-content: center; padding-bottom: calc(var(--me-legs, 120px)); isolation: isolate; }
+.me-stand .easel-img { left: 50%; transform: translateX(-50%); width: 72%; height: auto; bottom: 0; top: auto; }
+.me-stand .thumb-frame { position: relative; z-index: 2; margin-bottom: 0; }
+.me-plaque {
+  position: relative; z-index: 3; margin-top: -54px; display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 8px 22px; color: #3A2A1D; border: 0 solid transparent; border-image: var(--kit-plaque) 46 fill / 16px stretch;
+  filter: drop-shadow(0 8px 8px rgba(30, 16, 4, 0.35)); max-width: 100%;
+}
+.me-plaque em { font-family: var(--serif); font-size: 1.05rem; font-weight: 600; font-style: italic; }
+.me-plaque span { font-size: 0.78rem; font-weight: 700; color: #6B5947; }
+.thumb-frame {
+  background: none; border-radius: 0; padding: 0; box-shadow: none;
+  border: var(--fr) solid transparent; border-image: var(--kit-frame) 52 56 51 55 / var(--fr) stretch;
+  filter: drop-shadow(0 10px 10px rgba(20, 12, 4, 0.4));
+}
+.thumb-frame::after { display: none; }
+.thumb-frame.st-locked { background: none; filter: saturate(0.5) brightness(0.85) drop-shadow(0 10px 10px rgba(20, 12, 4, 0.4)); }
+.menu-easel .thumb-frame { --fr: 22px; }
+
+@media (min-aspect-ratio: 6/5) { .menu-easel { align-self: flex-end; margin-bottom: calc(var(--table-h) * -0.06); } }
+
+/* --- museum: kit badges and compact wooden plaques --- */
+.kit-badge { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.thumb-frame .seal, .thumb-frame .seal.ok, .thumb-frame .seal.gold { background: none; border: 0; box-shadow: none; border-radius: 0; width: 40px; height: 40px; right: -14px; bottom: -14px; filter: drop-shadow(0 3px 3px rgba(20, 12, 4, 0.4)); }
+.thumb-frame .seal-star { position: absolute; width: 22px; height: 22px; right: -4px; top: -6px; }
+.thumb-frame .lock .kit-badge { width: 52px; height: 52px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45)); }
+.art-card-text, .gallery-hall .art-card-text {
+  background: none; border: 0 solid transparent; box-shadow: none; border-radius: 0;
+  border-image: var(--kit-plaque) 46 fill / 12px stretch;
+  padding: 7px 16px 8px; color: #3A2A1D;
+  filter: drop-shadow(0 4px 5px rgba(20, 12, 4, 0.35));
+}
+.art-card-text .ac-sub { color: #5E4B38; }
+.museum.compact .art-card-text { padding: 4px 10px; }
+.hall-sign { background: none !important; border: 0 solid transparent; box-shadow: none !important; border-image: var(--kit-panel-wood) 34 fill / 14px stretch; color: #3A2A1D; filter: drop-shadow(0 6px 8px rgba(20, 12, 4, 0.35)); }
+.thumb-frame img.kit-badge { width: 100% !important; height: 100% !important; max-width: none; max-height: none; background: none; }
+.gallery-hall .hall-sign { border-radius: 0; padding: 10px 28px; border: 0 solid transparent; border-image: var(--kit-panel-wood) 34 fill / 14px stretch; }
+@media (max-aspect-ratio: 6/5) {
+  .menu-easel { margin-top: auto; margin-bottom: calc(var(--table-h) * -0.2); }
+  .menu-easel .thumb-frame img { max-height: 30vh; max-width: 70vw; }
+}
+.reserve-btn, .hall-tab.on {
+  --bh: 34px; background: none !important; border: 0 solid transparent; box-shadow: none !important;
+  border-image: var(--kit-btn-cream) 60 86 66 86 fill / calc(var(--bh) * 0.4) calc(var(--bh) * 0.56) calc(var(--bh) * 0.44) stretch;
+  color: #3A2A1D;
+}
+.more-menu { background: none !important; border: 0 solid transparent; box-shadow: none !important; border-image: var(--kit-panel-wood) 34 fill / 16px stretch; padding: 12px; filter: drop-shadow(0 10px 14px rgba(30, 16, 4, 0.35)); }
+.more-menu .menu-item { color: #3A2A1D; }

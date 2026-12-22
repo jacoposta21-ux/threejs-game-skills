@@ -4,8 +4,7 @@ import type { ArtworkDef } from '../art/ArtworkTypes';
 import { ARTWORKS, HALLS, artUrl } from '../art/ArtworkDB';
 import { artStatus, restoredPercent, averageAccuracy, paintingStars, type ArtProgress, type ArtStatus } from '../art/Progression';
 import lampUrl from '../assets/atelier/picture-light.webp';
-import starOnUrl from '../assets/atelier/star-on.webp';
-import starOffUrl from '../assets/atelier/star-off.webp';
+import { kitImg, kitUrl } from './kit';
 import { formatAccuracy } from '../colors/ColorAccuracy';
 import { PIGMENTS } from '../colors/Pigments';
 import { progressThumbUrl } from './ProgressThumb';
@@ -39,9 +38,10 @@ export function artThumb(a: ArtworkDef, status: ArtStatus, pct: number, p?: ArtP
       img.src = url;
     }).catch(() => (img.style.filter = `grayscale(${(1 - pct / 100).toFixed(2)})`));
   }
-  const mark = status === 'locked' ? h('span', { class: 'lock' }, svg(ICONS.lock))
-    : status === 'restored' ? h('span', { class: 'seal ok', title: 'Restored' }, svg(ICONS.check))
-    : status === 'mastered' ? h('span', { class: 'seal gold', title: 'Mastered' }, svg(ICONS.star))
+  // Art-kit badges: wax seal for restored works (gold-ringed when mastered), padlock for locked.
+  const mark = status === 'locked' ? h('span', { class: 'lock' }, kitImg('badgeLocked', 'kit-badge'))
+    : status === 'restored' ? h('span', { class: 'seal ok', title: 'Restored' }, kitImg('badgeRestored', 'kit-badge'))
+    : status === 'mastered' ? h('span', { class: 'seal gold', title: 'Mastered' }, kitImg('badgeRestored', 'kit-badge'), h('span', { class: 'seal-star' }, kitImg('starOn', 'kit-badge')))
     : null;
   return h('div', { class: `thumb-frame st-${status}` }, img, mark);
 }
@@ -213,7 +213,7 @@ export class MuseumScreen {
     const n = paintingStars(a, p);
     const done = st === 'restored' || st === 'mastered';
     const starRow = done ? h('span', { class: 'pl-stars', 'aria-hidden': 'true' },
-      ...[0, 1, 2].map((i) => h('img', { src: i < n ? starOnUrl : starOffUrl, alt: '', draggable: 'false' }))) : null;
+      ...[0, 1, 2].map((i) => h('img', { src: kitUrl(i < n ? 'starOn' : 'starOff'), alt: '', draggable: 'false' }))) : null;
     const b = h('button', { class: `art-card st-${st}`, 'data-id': a.id, 'aria-label': `${a.title}, ${a.artist}. ${badge}${done ? `, ${n} of 3 stars` : ''}`, onClick: () => this.detail(a) },
       // Each work has its own brass picture light and pool of warm light on the wall.
       h('span', { class: 'pl-glow', 'aria-hidden': 'true' }),

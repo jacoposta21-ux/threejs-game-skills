@@ -1,4 +1,5 @@
 import { h, svg, ICONS } from './dom';
+import { kitImg } from './kit';
 import type { ArtworkDef } from '../art/ArtworkTypes';
 import { artThumb } from './MuseumScreen';
 import type { ArtProgress, ArtStatus } from '../art/Progression';
@@ -57,7 +58,7 @@ export class MainMenu {
         this.studioBtn),
     );
     (this.col.querySelector('.logo-stroke') as HTMLElement).innerHTML = LOGO_STROKE;
-    const gear = h('button', { class: 'icon-btn gear', 'aria-label': 'Settings', title: 'Settings', onClick: () => hooks.settings() }, svg(ICONS.settings));
+    const gear = h('button', { class: 'icon-btn gear', 'aria-label': 'Settings', title: 'Settings', onClick: () => hooks.settings() }, kitImg('iconSettings', 'kit-ico'));
     this.root = h('div', { class: 'screen menu-screen' }, this.col, this.easel, gear);
     parent.append(this.root);
   }
@@ -69,10 +70,10 @@ export class MainMenu {
       this.playSub.textContent = `${i.next.title}${i.nextStatus === 'in-progress' ? ` · ${i.nextPercent}%` : ''}`;
       this.playBtn.setAttribute('aria-label', `${started ? 'Continue' : 'Play'}: ${i.next.title}`);
       this.easel.innerHTML = '';
+      // The painting in its real current state, framed, resting on the kit easel.
       this.easel.append(
-        h('span', { class: 'easel-mast' }), h('span', { class: 'easel-leg l' }), h('span', { class: 'easel-leg r' }), h('span', { class: 'easel-leg b' }),
-        artThumb(i.next, i.nextStatus, i.nextPercent, i.nextProgress),
-        h('figcaption', { class: 'easel-ledge' }, h('span', { class: 'plaque' }, h('em', {}, i.next.title), h('span', {}, i.next.artist))));
+        h('div', { class: 'me-stand' }, kitImg('easel', 'easel-img'), artThumb(i.next, i.nextStatus, i.nextPercent, i.nextProgress)),
+        h('figcaption', { class: 'me-plaque' }, h('em', {}, i.next.title), h('span', {}, i.next.artist)));
       this.easel.style.display = '';
     } else {
       this.playTitle.textContent = 'Museum';

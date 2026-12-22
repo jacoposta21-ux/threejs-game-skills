@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RackLayer } from './ui/RackLayer';
 import { viewport, watchViewport } from './ui/viewport';
 import { SceneManager, type Quality } from './rendering/SceneManager';
 import { GameController, type Mode } from './core/GameController';
@@ -97,6 +98,7 @@ export class App {
       pass: Object.fromEntries(ARTWORKS.map((a) => [a.id, a.pass])),
     });
     this.scene = new SceneManager(canvas);
+    new RackLayer(this.scene);
     this.ctrl = new GameController(this.scene, this.audio, {
       onStateChanged: () => this.onMixChanged(),
       onTargetMatched: () => this.audio.discovery(),
@@ -297,6 +299,9 @@ export class App {
     const r = this.menu.col.getBoundingClientRect();
     const { w: W, h: H } = viewport();
     this.scene.anchorBottom = false;
+    // The kit easel's crossbar (at 67.6% of its height) meets the frame's bottom edge.
+    const stand = this.menu.easel.querySelector<HTMLElement>('.me-stand');
+    if (stand) stand.style.setProperty('--me-legs', `${Math.round(stand.offsetWidth * 0.72 * (485 / 352) * (1 - 328 / 485) - 6)}px`);
     if (W / H > 1.15) {
       // A few pigment jars stand on the work table in front of the menu.
       const e = this.menu.easel.getBoundingClientRect();
@@ -310,8 +315,8 @@ export class App {
       // Portrait: the jars only appear when there is real room under the menu and the easel.
       const eb = this.menu.easel.getBoundingClientRect();
       const room = H - Math.max(r.bottom, eb.height > 0 ? eb.bottom + 40 : 0);
-      this.scene.setPropsVisible(room > 130);
-      if (room > 130) this.scene.setInsets({ top: H - room + 12, bottom: 8, left: 24, right: 24 });
+      this.scene.setPropsVisible(room > 170);
+      if (room > 170) this.scene.setInsets({ top: H - room + 12, bottom: 8, left: 24, right: 24 });
       return;
     }
     this.scene.setPropsVisible(true);

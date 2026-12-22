@@ -3,10 +3,12 @@ import '@fontsource-variable/fraunces/wght-italic.css';
 import '@fontsource-variable/nunito/wght.css';
 import './styles/main.css';
 import { createAtelier } from './ui/Atelier';
+import { installKit } from './ui/kit';
 import { App } from './App';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas');
 if (!canvas) throw new Error('Missing #game-canvas');
+installKit();
 canvas.before(createAtelier());
 
 const bar = document.querySelector<HTMLSpanElement>('#load-bar');

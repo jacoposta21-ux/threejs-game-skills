@@ -215,7 +215,34 @@ export class SceneManager {
   /** Show or hide the shelf and its tubes (the background wall stays). */
   setPropsVisible(v: boolean): void {
     this.tubeRoot.visible = v;
-    this.shelves.visible = v;
+    this.propsOn = v;
+    this.shelves.visible = v && !this.kitRacks;
+    this.onLayout?.();
+  }
+
+  /** The art kit's wooden racks (DOM, behind the canvas) replace the 3D shelves. */
+  kitRacks = true;
+  private propsOn = true;
+  /** Called after every layout / camera fit, e.g. to align the kit racks. */
+  onLayout: (() => void) | null = null;
+  private rackSpans: { x0: number; x1: number; baseY: number; rowH: number }[] = [];
+
+  /**
+   * Screen rectangles (CSS px) for the pigment racks: one per row, from the left edge
+   * of the first dispenser to the right edge of the last, standing on the row's base.
+   * `base` is the y where the dispensers' feet are; `rowH` the row pitch in pixels.
+   */
+  rackRects(): { left: number; right: number; base: number; rowH: number }[] {
+    if (!this.propsOn || !this.tubeRoot.visible || !this.tubes.length) return [];
+    const { w, h } = this.viewSize();
+    const pr = (x: number, y: number) => {
+      const v = new THREE.Vector3(x, y, 0).project(this.camera);
+      return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
+    };
+    return this.rackSpans.map((r) => {
+      const a = pr(r.x0, r.baseY), b = pr(r.x1, r.baseY), c = pr(r.x0, r.baseY + r.rowH);
+      return { left: a.x, right: b.x, base: a.y, rowH: a.y - c.y };
+    });
   }
 
   setInsets(i: Insets): void {
@@ -367,6 +394,7 @@ export class SceneManager {
     const blockW = side ? per * sp + sp * 1.15 : 0;
     this.bounds.makeEmpty();
     this.shelfSpans = [];
+    this.rackSpans = [];
     // Stack rows from the bottom of the content box upwards.
     let base = -size.h / 2;
     for (let r = rows.length - 1; r >= 0; r--) {
@@ -377,6 +405,7 @@ export class SceneManager {
       const width = (disp.length - 1) * sp;
       const x0 = side ? -blockW / 2 + sp / 2 + ((per - disp.length) * sp) / 2 : -width / 2;
       disp.forEach((idx, k) => this.placeTube(idx, x0 + k * sp, baseY, sp));
+      if (disp.length) this.rackSpans.push({ x0: x0 - sp / 2, x1: x0 + (disp.length - 1) * sp + sp / 2, baseY, rowH: heights[r] });
       let sx = side ? -blockW / 2 + (per * sp) / 2 : 0, sw = disp.length * sp + 0.5;
       if (side && last) {
         const jar = row[row.length - 1];
@@ -443,6 +472,7 @@ export class SceneManager {
       shelf.renderOrder = -2;
       this.shelves.add(shelf);
     }
+    this.shelves.visible = this.propsOn && !this.kitRacks;
   }
 
   /** The backdrop sweep curves into the table just behind the lowest shelf. */
@@ -484,6 +514,7 @@ export class SceneManager {
     this.camera.updateProjectionMatrix();
     this.bg.material.uniforms.uAspect.value = w / h;
     this.updateHorizon();
+    this.onLayout?.();
   }
 
   resize(): void {

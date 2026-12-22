@@ -1,43 +1,62 @@
 /**
- * The atelier backdrop, in depth layers: plaster wall and the sunlight the window
- * casts on it (back), the window, shelves and hanging plant (middle), the work
- * table with its props and the monstera (front). Every prop is a WebP sprite
- * pre-rendered from a three.js model (tools/atelier/props.ts → to_webp.py), so the
- * layer is static DOM behind the transparent 3D canvas and costs nothing per frame.
- * The only motion is a slow sway of the plants and dust in the light, both off
- * with Reduced Motion.
+ * The atelier backdrop: the art kit's painted room (wall, shelves, window and the
+ * work table) as one opaque layer behind the transparent 3D canvas, plus a few
+ * table decorations on the menu. Static DOM: it costs nothing per frame.
+ *
+ * The backdrop is cropped like `object-fit: cover`, but placed here in JS so the
+ * table's front edge is known in screen pixels after the crop. It is published as
+ * --table-y (from the top) and --table-h (from the bottom) for every layout that
+ * stands something on the table: easel feet, pigment rack, decorations.
  */
-import windowUrl from '../assets/atelier/window.webp';
-import shelfUrl from '../assets/atelier/shelf.webp';
-import ivyUrl from '../assets/atelier/ivy.webp';
-import monsteraUrl from '../assets/atelier/monstera.webp';
-import brushesUrl from '../assets/atelier/brushes.webp';
-import paletteUrl from '../assets/atelier/palette.webp';
-import booksUrl from '../assets/atelier/books.webp';
-import tableUrl from '../assets/atelier/table.webp';
-import sunUrl from '../assets/atelier/sunlight.webp';
+import { kitImg } from './kit';
+import { viewport } from './viewport';
 
-const img = (cls: string, src: string, eager = false) =>
-  `<img class="${cls}" src="${src}" alt="" draggable="false" decoding="async"${eager ? '' : ' loading="lazy"'}>`;
+const BG = {
+  land: { w: 1672, h: 941, table: 0.78 },
+  port: { w: 941, h: 1672, table: 0.8 },
+};
+
+let tableY = 0;
+/** Screen y of the table's front edge (top of the table surface). */
+export function tableLine(): number {
+  return tableY;
+}
 
 export function createAtelier(): HTMLDivElement {
   const root = document.createElement('div');
   root.id = 'atelier';
   root.setAttribute('aria-hidden', 'true');
-  root.innerHTML = `
-    <div class="at-wall"></div>
-    <div class="at-sun" style="background-image:url(${sunUrl})"></div>
-    <div class="at-window">${img('', windowUrl, true)}</div>
-    <div class="at-beam"></div>
-    <div class="at-dust"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="at-shelf">${img('', shelfUrl, true)}</div>
-    <div class="at-shelf2">${img('', shelfUrl)}</div>
-    <div class="at-ivy"><div class="at-sway">${img('', ivyUrl, true)}</div></div>
-    <div class="at-table" style="background-image:url(${tableUrl})"></div>
-    <div class="at-books">${img('', booksUrl)}</div>
-    <div class="at-brushes">${img('', brushesUrl)}</div>
-    <div class="at-palette">${img('', paletteUrl)}</div>
-    <div class="at-monstera"><div class="at-sway at-sway-c">${img('', monsteraUrl, true)}</div></div>
-  `;
+  const bg = document.createElement('div');
+  bg.className = 'at-bg';
+  const deco = (cls: string, img: HTMLImageElement) => {
+    const d = document.createElement('div');
+    d.className = `at-deco ${cls}`;
+    d.append(img);
+    return d;
+  };
+  root.append(bg, deco('at-pot', kitImg('brushPot')), deco('at-plant', kitImg('plant')));
+
+  const place = () => {
+    const { w: W, h: H } = viewport();
+    const kind = W / H < 0.8 ? 'port' : 'land';
+    const b = BG[kind];
+    const scale = Math.max(W / b.w, H / b.h);
+    const rw = b.w * scale, rh = b.h * scale;
+    const left = (W - rw) / 2;
+    // Crop more of the ceiling than of the table when the screen is wider than the art.
+    const top = rh > H ? (H - rh) * 0.72 : 0;
+    bg.className = `at-bg ${kind}`;
+    Object.assign(bg.style, { left: `${left}px`, top: `${top}px`, width: `${rw}px`, height: `${rh}px` });
+    tableY = Math.round(top + rh * b.table);
+    const r = document.documentElement.style;
+    r.setProperty('--table-y', `${tableY}px`);
+    r.setProperty('--table-h', `${Math.max(0, H - tableY)}px`);
+    // How far "into" the table a prop's foot sits (the visible table depth, scaled).
+    r.setProperty('--table-depth', `${Math.round(Math.min(H - tableY, rh * 0.07))}px`);
+  };
+  place();
+  window.visualViewport?.addEventListener('resize', place);
+  window.addEventListener('resize', place);
+  window.addEventListener('orientationchange', () => setTimeout(place, 250));
   return root;
 }
