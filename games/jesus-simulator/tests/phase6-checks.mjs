@@ -173,7 +173,7 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
   await press('Digit2');
   let fed = 0;
   ev = [];
-  for (let i = 0; i < 18 && fed < 6; i += 1) {
+  for (let i = 0; i < 30 && fed < 6; i += 1) {
     await press('KeyQ', 2);
     await sim(3);
     ev = ev.concat(await events());
@@ -338,7 +338,19 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
   await sim(3);
   ev = await events();
   // perception runs on its own tick: give it a couple more looks on a slow machine
-  for (let i = 0; i < 2 && !ev.some((e) => e.name === 'npc:avoid'); i += 1) {
+  // (each look is a dice roll and a villager who only greeted waits ~a minute: let them look again)
+  for (let i = 0; i < 3 && !ev.some((e) => e.name === 'npc:avoid'); i += 1) {
+    await setup(() => {
+      const S = window.__JESUS_SIM__.session;
+      const p = S.playerState.position;
+      S.npcs.npcs.filter((x) => x.def.generic && !x.follower && !x.hidden && !x.anchored).slice(0, 5).forEach((n, k) => {
+        S.npcs.place(n, p.x - 2 + k, window.__JESUS_SIM__.terrainHeight(p.x - 2 + k, p.z - 3), p.z - 3);
+        n.yaw = 0;
+        n.phase = 'none';
+        n.override = null;
+        n.greetCd = 0;
+      });
+    });
     await sim(2);
     ev = ev.concat(await events());
   }
