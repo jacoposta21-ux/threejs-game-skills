@@ -326,7 +326,8 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
     });
   });
   await events();
-  await holdSim(['KeyW'], 3);
+  // walk up to them and stay close (walking straight through could pass them between two looks)
+  await holdSim(['KeyW'], 0.6);
   await sim(3);
   ev = await events();
   d = await diag();
