@@ -259,3 +259,12 @@ Fixed:
 - Tests: mobile map fit measured after the rise-in animation; platform screenshot tolerant of slow renders.
 
 Final results on the shipped build: playtest 73/73, supercheck 9/9, layout 121/121, review3 10/10, review2 9/9, platform 10/10, adblock 4/4, mobile 16/16, onboarding 10/10, sdk-real 5/5, ride-clip 4/4, props-npc pass, hair pass.
+
+## CrazyGames review round 4 (fixes)
+- Fast Travel: no ad for the area you are in or near (button disabled "You're already here"; toast "You're already in or near this area.").
+- Rewarded ad `adError` never gives the reward (any error code).
+- Ad blocker on: Fast Travel locked, buttons read "🔒 Turn off your ad blocker" with a note above them.
+- "1–6 choose a miracle · Press Q to use it" under the miracle bar on desktop (hidden on touch, and on windows under 440px tall).
+- Accepting a quest resets earlier effects: wedding jars back to water, Philo sick again, caravan travellers hungry again, the farm donkey wanders off even if you were riding it.
+- Found during regression: a galloping ride stopped dead against someone in front now knocks them over (contact the controller did not report). Test fixes: riding turn under a half turn, chaos check stays near villagers.
+- Verification (sequential): playtest 73/73, layout 121/121, review4 10/10, super 9/9, review3 10/10, review2 9/9, platform 10/10, adblock 4/4, sdk-real 5/5, mobile 16/16, onboarding 10/10, ride-clip 4/4, props-npc, hair pass. One phase-6-only run failed Fishers of Men once (not reproduced in the full run).
