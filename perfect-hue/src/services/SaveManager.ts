@@ -61,6 +61,10 @@ export interface CatalogInfo {
   /** artwork id → number of colour groups */
   groups: Record<string, number>;
   jarCapacity: number;
+  /** artwork id → pigments in that painting's kit (jars may hold only these) */
+  pigments?: Record<string, readonly number[]>;
+  /** artwork id → match (%) needed to restore a colour */
+  pass?: Record<string, number>;
 }
 
 const newLineage = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -86,9 +90,16 @@ const HEX = /^#[0-9A-F]{6}$/i;
 const GKEY = /^\d{1,2}$/;
 
 /** Sanitise one jar (pigment units). Returns null if empty or impossible. */
-function cleanJar(a: unknown, capacity: number): number[] | null {
-  if (!Array.isArray(a)) return null;
-  const units = Array.from({ length: PIGMENT_COUNT }, (_x, i) => Math.floor(num(a[i], 0, 0, capacity)));
+function cleanJar(a: unknown, capacity: number, kit?: readonly number[]): number[] | null {
+  if (!Array.isArray(a) || a.length > PIGMENT_COUNT) return null;
+  // Whole, non-negative amounts only: a fractional, negative or non-numeric entry makes the jar illegal.
+  for (let i = 0; i < a.length; i++) {
+    const v = a[i];
+    if (v === null || v === undefined || v === 0) continue;
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > capacity) return null;
+    if (kit && v > 0 && !kit.includes(i)) return null; // pigment not available for this painting
+  }
+  const units = Array.from({ length: PIGMENT_COUNT }, (_x, i) => (typeof a[i] === 'number' ? (a[i] as number) : 0));
   const total = units.reduce((s, x) => s + x, 0);
   if (total === 0 || total > capacity) return null;
   return units;
@@ -132,17 +143,20 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
     const nGroups = catalog ? catalog.groups[id] : 64;
     if (nGroups === undefined) continue; // painting no longer in the catalogue
     const okGroup = (k: string) => GKEY.test(k) && +k < nGroups;
+    const kit = catalog?.pigments?.[id];
+    const pass = catalog?.pass?.[id] ?? 0;
     const o = obj(v);
     const p: ArtProgress = { groups: {}, jars: {}, current: 0, started: str(o.started, new Date(0).toISOString()).slice(0, 40) };
     const cur = Math.floor(num(o.current, 0, 0, 63));
     p.current = cur < nGroups ? cur : 0;
-    for (const [k, a] of Object.entries(obj(o.groups))) if (okGroup(k) && typeof a === 'number' && Number.isFinite(a)) p.groups[k] = num(a, 0, 0, 100);
+    // A restored colour must have reached the painting's pass mark (and at most 100 %).
+    for (const [k, a] of Object.entries(obj(o.groups))) if (okGroup(k) && typeof a === 'number' && Number.isFinite(a) && a >= pass - 1e-9 && a <= 100 + 1e-9) p.groups[k] = Math.min(100, a);
     for (const [k, a] of Object.entries(obj(o.jars))) {
       if (!okGroup(k)) continue;
-      const j = cleanJar(a, cap);
+      const j = cleanJar(a, cap, kit);
       if (j) p.jars[k] = j;
     }
-    const res = cleanJar(o.reserve, cap);
+    const res = cleanJar(o.reserve, cap, kit);
     if (res) p.reserve = res;
     if (typeof o.completed === 'string' && (!catalog || Object.keys(p.groups).length === nGroups)) p.completed = o.completed.slice(0, 40);
     d.restoration[id] = p;
@@ -247,9 +261,20 @@ export class SaveManager {
     this.source = pick.source;
     const data = pick.data ?? defaultSave();
     data.version = SAVE_VERSION;
-    if (pick.migrate && this.cloudActive) {
+    if (this.cloudActive && pick.source === 'local') {
+      // Local progress not yet in the Data Module (first run on the platform, or
+      // the tab closed before the platform stored the last write): push it now.
       this.data = data;
-      this.write(); // copy existing local progress into the Data Module once
+      this.write();
+    } else if (this.cloudActive && pick.source === 'cloud') {
+      // The platform save wins. A local save from another lineage is kept aside,
+      // never merged over the newer cloud progress; the local copy then mirrors the cloud.
+      try {
+        if (local && lraw && local.meta.lineage !== data.meta.lineage) this.storage?.setItem(SAVE_KEY + '.before-cloud', lraw.slice(0, 1_000_000));
+        this.storage?.setItem(SAVE_KEY, JSON.stringify(data));
+      } catch {
+        /* storage full or disabled */
+      }
     }
     return data;
   }

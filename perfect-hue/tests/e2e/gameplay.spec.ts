@@ -238,3 +238,35 @@ test('every restoration screen state renders without overlap', async ({ page }) 
     }
   }
 });
+
+test('choosing another colour during the closing restoration does not interrupt completion', async ({ page }) => {
+  test.setTimeout(90_000);
+  // Every colour of the first painting but the last one is already restored.
+  await page.evaluate(async () => {
+    const h = (window as any).__THREE_GAME_TEST_HOOKS__;
+    const a = h.db.artworkById('fine-wind');
+    const p = h.app.progressFor(a);
+    for (let g = 0; g < a.groups.length - 1; g++) p.groups[g] = 98;
+    p.current = a.groups.length - 1;
+    h.app.save.save(true);
+    await h.app.openArtwork(a, 'restore');
+  });
+  await expect.poll(async () => (await snap(page)).screen).toBe('restore');
+  await expect.poll(async () => (await snap(page)).group).toBe(2);
+  await pourRecipe(page);
+  await page.locator('.lab-actions .btn.primary').click();
+  // While the last colour soaks in: tap another colour chip, then the painting itself.
+  await page.waitForTimeout(150);
+  await tapAt(page, ...(await page.locator('.pchip').first().boundingBox().then((b) => [b!.x + b!.width / 2, b!.y + b!.height / 2] as [number, number])));
+  const art = (await page.locator('.art-canvas').boundingBox())!;
+  await tapAt(page, art.x + art.width * 0.3, art.y + art.height * 0.4);
+  expect((await snap(page)).group).toBe(2); // selection unchanged during the animation
+  await expect.poll(async () => (await snap(page)).finale, { timeout: 10000 }).toBe(true);
+  await expect(page.getByRole('button', { name: /Next painting/ })).toBeVisible({ timeout: 10000 });
+  const diff = await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.artDiff());
+  expect(diff.max).toBe(0);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('perfect-hue.save')!).restoration['fine-wind']);
+  expect(saved.completed).toBeTruthy();
+  expect(Object.keys(saved.groups)).toHaveLength(3);
+  expect(saved.jars ?? {}).toEqual({}); // no stray jar stored for a restored colour
+});

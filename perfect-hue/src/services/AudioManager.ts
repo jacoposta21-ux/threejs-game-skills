@@ -46,7 +46,9 @@ export class AudioManager {
       this.applyVolumes();
       this.startMusic();
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    // 'suspended' after autoplay rules, or iOS's 'interrupted' after a call / app switch:
+    // resume from this user gesture unless the game is hidden on purpose.
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed' && !this.muted.hidden) void this.ctx.resume();
   }
 
   get ready(): boolean {

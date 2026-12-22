@@ -68,6 +68,8 @@ export interface CGOptions {
   /** Hard cap for a started ad that never reports back (ms). */
   adMaxDuration?: number;
   initTimeout?: number;
+  /** Longest wait for SDK.ad.hasAdblock() during init (ms). */
+  adblockTimeout?: number;
 }
 
 export class CrazyGamesService {
@@ -91,7 +93,7 @@ export class CrazyGamesService {
   readonly sent: string[] = [];
 
   constructor(opts: CGOptions = {}) {
-    this.opts = { adStartTimeout: 8000, adMaxDuration: 90000, initTimeout: 9000, ...opts };
+    this.opts = { adStartTimeout: 8000, adMaxDuration: 90000, initTimeout: 9000, adblockTimeout: 2000, ...opts };
     this.ready = new Promise((r) => (this.markReady = r));
   }
 
@@ -145,7 +147,16 @@ export class CrazyGamesService {
     this.sdk = sdk;
     this.adsAvailable = true;
     try {
-      if (sdk.ad.hasAdblock && (await sdk.ad.hasAdblock())) this.adsAvailable = false;
+      // hasAdblock() is asynchronous and could never settle: give it a bounded wait
+      // so a silent SDK can never hold up the start of the game.
+      if (sdk.ad.hasAdblock) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const blocked = await Promise.race([
+          Promise.resolve().then(() => sdk.ad.hasAdblock!()),
+          new Promise<'timeout'>((r) => (timer = setTimeout(() => r('timeout'), this.opts.adblockTimeout))),
+        ]).finally(() => clearTimeout(timer));
+        if (blocked === true) this.adsAvailable = false;
+      }
     } catch {
       /* unknown: try ads anyway, every failure path settles */
     }

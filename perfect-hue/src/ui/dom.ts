@@ -56,7 +56,8 @@ export const ICONS = {
   info: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/>'),
   plus: I('<path d="M12 5v14M5 12h14"/>'),
   minus: I('<path d="M5 12h14"/>'),
-  fit: I('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  // "Fit painting" (reset zoom): a framed picture, deliberately not the four-corner fullscreen glyph.
+  fit: I('<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M7 16l3.5-4 2.5 3 2-2 2 3"/><circle cx="15.5" cy="9" r="1.3"/>'),
   eye: I('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   museum: I('<path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/>'),
   trash: I('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>'),

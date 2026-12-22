@@ -135,7 +135,11 @@ Node for the fitter.
 6. **Fit recipes and order the campaign**: `npx tsx tools/artworks/fit.ts` → regenerates
    `src/data/artworks.json` (re-run after any pigment change), then
    `python3 tools/artworks/cleanup_labels.py`, which merges tiny mask fragments into the
-   neighbouring group and recomputes the areas.
+   neighbouring group and recomputes the areas, then
+   `npx tsx tools/artworks/quick_recipes.ts`, which gives the first five paintings the
+   shortest recipes (fewest pours) within ΔE 5 of the fitted colour; their targets become
+   the exact mix of those recipes. `npx tsx tools/artworks/early_pours.ts` reports the
+   fewest pours needed per painting (`artifacts/early-pours.md`).
 7. **Credits**: `python3 tools/artworks/manifest.py` → `public/art/manifest.json` and
    `public/art/CREDITS.md`.
 8. **Re-check licences** against the live Commons pages and the authors' death years:
@@ -150,28 +154,35 @@ npm run test:unit  # Vitest
 npm run test:e2e   # Playwright: desktop, phone portrait and phone landscape
 ```
 
-* **Unit (153):** pigments distinct and usable; subtractive behaviour (yellow + blue →
+* **Unit (157):** pigments distinct and usable; subtractive behaviour (yellow + blue →
   green, white tints, black shades, proportions shift hue); CIEDE2000 reference pairs and
   thresholds; liquid conservation, illegal pours, exact undo, rounding exploits; catalogue
   metadata and licences; all 575 recipes of all 53 paintings reachable by real pours with
   each painting's own kit and within the jar; masks match image dimensions, contain every
   group and no stray labels; progression and unlocking; saves (v5 round-trip, hostile
-  values, v1–v3 and v4 migration, catalogue validation, lineage/revision choice, Data
-  Module authority and migration, throwing storage); CrazyGames wrapper against a
+  values, v1–v3 and v4 migration, catalogue validation incl. pigments outside the kit,
+  illegal amounts and scores under the pass mark, lineage/revision choice, Data Module
+  authority and migration, two devices sharing a Data Module with a connection drop,
+  throwing storage); CrazyGames wrapper against a
   simulated SDK (ad completes, errors, throws, never calls back, calls back twice, ads
-  disabled/adblock, concurrent requests, queued lifecycle events, hanging init, domain
-  gate); hints (never a worsening pour, recipe completion).
-* **E2E (12 per viewport, 36 runs):** restores the first painting with real taps (pour,
+  disabled/adblock, concurrent requests, queued lifecycle events, hanging init, a
+  `hasAdblock()` that never settles, domain gate); hints (never a worsening pour, recipe completion).
+* **E2E (14 per viewport, 42 runs):** restores the first painting with real taps (pour,
   undo, choose colours, Restore), checks the final render is pixel-identical to the
   original and the work enters the museum; a refresh keeps progress, the selected colour
   and the half-mixed jar; tapping the painting selects groups; museum halls, locked
   explanation, viewer; Creative Studio recolour, save version, PNG export; layout never
   overlaps; rapid painting switches; leaving during the final animation; WebGL context
-  loss mid-restoration; a simulated SDK that never answers an ad; hints and Paint Reserve;
-  no page errors and no requests to any external host.
+  loss mid-restoration; choosing another colour during the closing restoration; a
+  simulated SDK that never answers an ad; two devices sharing a simulated Data Module
+  with a connection drop and refreshes; hints and Paint Reserve; no page errors and no requests to any external host.
 * **Tools:** `tools/viewport-sweep.cjs` (1920×1080, 1366×768, 1024×768, 844×390, 390×844,
   360×640 × works with 3/5/8 pigments, 20 colours and 14 pigments),
-  `tools/measure-perf.cjs` (frames actually drawn), `tools/package.sh` (both release zips).
+  `tools/measure-perf.cjs` (frames actually drawn), `tools/measure-load.cjs` (load time,
+  transferred bytes, JS heap, desktop and emulated phone), `tools/text-size-check.cjs`
+  (≥ 11 px text at the CrazyGames iframe sizes), `tools/real-sdk-session.cjs` (the real
+  SDK v3 script in its local environment, logging every call), `tools/package.sh` (both
+  release zips).
 
 If Playwright's pinned browser is not installed: `PW_CHROMIUM=/path/to/chromium npm run test:e2e`.
 
@@ -182,7 +193,7 @@ If Playwright's pinned browser is not installed: `PW_CHROMIUM=/path/to/chromium 
 * The SDK script is loaded only on CrazyGames domains (hostname or referrer), or with
   `?useLocalSdk`; `?nosdk` disables it anywhere. Elsewhere the SDK would wait ~7 s and
   report `disabled`, so it is not fetched at all.
-* Boot waits for `SDK.init()` (with a time-out) and for the authoritative save before the
+* Boot waits for `SDK.init()` and `hasAdblock()` (each with a time-out) and for the authoritative save before the
   loading screen disappears, so nothing is interactive before the SDK is ready.
 * The game states what it wants (`setGameplay`, `loadingStart/Stop`); the wrapper keeps
   that apart from what the platform has actually been told and sends only real changes,
@@ -214,8 +225,11 @@ Studio versions, settings and stats, plus a save *lineage* id and a revision cou
   lineage never overwrites the platform save. A local save found on the first run on the
   platform is migrated into the Data Module. Standalone, localStorage is used.
 * Every field is validated against the shipped catalogue on load: unknown paintings,
-  colour indices beyond a painting's groups and jars holding more than the jar can contain
-  are dropped. v4 saves migrate to v5 keeping everything; v1–v3 (the earlier colour
+  colour indices beyond a painting's groups, scores outside the pass mark–100 % range, jars
+  with pigments outside the painting's kit, fractional/negative amounts or more than the
+  jar can contain are dropped (never clamped into something the player did not make).
+  When the platform save wins, the device copy is replaced by it, and a device save of
+  another lineage is first kept as `perfect-hue.save.before-cloud`. v4 saves migrate to v5 keeping everything; v1–v3 (the earlier colour
   puzzle) keep only settings. Unreadable saves are backed up to `perfect-hue.save.corrupt`.
 
 ## Accessibility and performance

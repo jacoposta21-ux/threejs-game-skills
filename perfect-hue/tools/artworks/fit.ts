@@ -11,6 +11,7 @@
  *
  * Usage: npx tsx tools/artworks/fit.ts  →  src/data/artworks.json
  *        then python3 tools/artworks/cleanup_labels.py (mask cleanup, recomputes areas)
+ *        then npx tsx tools/artworks/quick_recipes.ts (short recipes for the first five works)
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

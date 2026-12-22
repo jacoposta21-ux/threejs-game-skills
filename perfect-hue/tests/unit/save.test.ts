@@ -66,8 +66,8 @@ describe('save system v4', () => {
       lastArt: '../../etc',
     });
     expect(Object.keys(d.restoration)).toEqual(['ok']);
-    expect(d.restoration.ok.groups).toEqual({ '0': 100 });
-    expect(d.restoration.ok.jars['2'].slice(0, 3)).toEqual([16, 0, 0]);
+    expect(d.restoration.ok.groups).toEqual({}); // 140 % is not a real score: dropped, not clamped
+    expect(d.restoration.ok.jars['2']).toBeUndefined(); // negative / non-numeric amounts: illegal jar
     expect(d.restoration.ok.jars['3']).toBeUndefined();
     expect(d.restoration.ok.current).toBe(63);
     expect(d.creations).toHaveLength(1);
@@ -134,14 +134,34 @@ describe('save system v4', () => {
     expect(Object.keys(d.restoration)).toEqual(['starry-night']);
     const p = d.restoration['starry-night'];
     expect(p.groups).toEqual({ '2': 97 });
-    // 20 parts of one pigment: clamped to capacity 16 (still possible); 8+9 = 17 > 16: dropped.
-    expect(Object.keys(p.jars).sort()).toEqual(['1', '4']);
-    expect(p.jars['1'][0]).toBe(16);
+    // 20 parts of one pigment and 8+9 = 17 both exceed the 16-part jar: dropped, never clamped.
+    expect(Object.keys(p.jars).sort()).toEqual(['4']);
     expect(p.current).toBe(0);
     expect(p.completed).toBeUndefined(); // not every group restored
     expect(d.lastArt).toBe('');
     expect(d.creations).toHaveLength(1);
     expect(d.creations[0].tints).toEqual({ '2': '#112233' });
+  });
+
+  it('rejects pigments outside the painting kit, fractional amounts and scores under the pass mark', () => {
+    const cat = { ...CAT, pigments: { 'starry-night': [0, 1, 3] }, pass: { 'starry-night': 92 } };
+    const d = sanitize(
+      {
+        version: 5,
+        restoration: {
+          'starry-night': {
+            groups: { '0': 91.9, '1': 92, '2': 99.5, '3': -5 },
+            jars: { '0': [1, 1, 0, 1], '1': [1, 0, 2], '2': [1.5, 1], '4': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] },
+            reserve: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3],
+          },
+        },
+      },
+      cat,
+    );
+    const p = d.restoration['starry-night'];
+    expect(p.groups).toEqual({ '1': 92, '2': 99.5 });
+    expect(Object.keys(p.jars)).toEqual(['0']); // '1' uses pigment 2 (not in kit), '2' fractional, '4' too long
+    expect(p.reserve).toBeUndefined();
   });
 
   it('migrates v4 saves to v5 keeping all progress', () => {
@@ -196,5 +216,75 @@ describe('save system v4', () => {
     const c = new SaveManager(cg, st, CAT);
     expect(c.source).toBe('cloud');
     expect(c.data.restoration.ok.groups).toEqual({ '0': 96, '1': 98 });
+  });
+
+  it('two devices sharing one Data Module, with a connection drop and refreshes, never lose newer progress', async () => {
+    const cloud = new Map<string, string>();
+    let online = true;
+    const sdk = (): CGSdk => ({
+      environment: 'crazygames',
+      init: async () => undefined,
+      game: { loadingStart() {}, loadingStop() {}, gameplayStart() {}, gameplayStop() {}, happytime() {} },
+      ad: { requestAd() {} },
+      data: {
+        getItem: (k) => (online ? cloud.get(k) ?? null : null),
+        setItem: (k, v) => {
+          if (!online) throw new Error('offline');
+          cloud.set(k, v);
+        },
+        removeItem: (k) => void cloud.delete(k),
+      },
+    });
+    const attach = async () => {
+      const cg = new CrazyGamesService();
+      await cg.attach(sdk());
+      return cg;
+    };
+    const devA = new MemStorage(), devB = new MemStorage();
+    // Device A plays: every save reaches the Data Module.
+    const a1 = new SaveManager(await attach(), devA, CAT);
+    a1.data.restoration.ok = { groups: { '0': 96 }, jars: {}, current: 1, started: '' };
+    a1.save(true);
+    // Device B (no local save) opens the game: the cloud progress is loaded and mirrored locally.
+    const b1 = new SaveManager(await attach(), devB, CAT);
+    expect(b1.source).toBe('cloud');
+    expect(b1.data.restoration.ok.groups).toEqual({ '0': 96 });
+    expect(JSON.parse(devB.getItem(SAVE_KEY)!).restoration.ok.groups).toEqual({ '0': 96 });
+    // B loses the connection while restoring another colour: the local copy still records it.
+    online = false;
+    b1.data.restoration.ok.groups['1'] = 97;
+    b1.save(true);
+    expect(JSON.parse(devB.getItem(SAVE_KEY)!).restoration.ok.groups['1']).toBe(97);
+    // Refresh on B once back online: the newer local copy (same lineage) wins and is pushed to the cloud.
+    online = true;
+    const b2 = new SaveManager(await attach(), devB, CAT);
+    expect(b2.source).toBe('local');
+    expect(JSON.parse(cloud.get(SAVE_KEY)!).restoration.ok.groups).toEqual({ '0': 96, '1': 97 });
+    // Back on device A (stale local copy): the cloud wins, nothing newer is overwritten.
+    const a2 = new SaveManager(await attach(), devA, CAT);
+    expect(a2.source).toBe('cloud');
+    expect(a2.data.restoration.ok.groups).toEqual({ '0': 96, '1': 97 });
+    // A refresh while offline falls back to the device's own copy, which now mirrors the cloud.
+    online = false;
+    const a3 = new SaveManager(await attach(), devA, CAT);
+    expect(a3.data.restoration.ok.groups).toEqual({ '0': 96, '1': 97 });
+    online = true;
+  });
+
+  it('a local save from another lineage never overwrites the platform save and is kept aside', async () => {
+    const cloud = new Map<string, string>();
+    const st = new MemStorage();
+    const first = new SaveManager(await cloudService(cloud), new MemStorage(), CAT);
+    first.data.restoration.ok = { groups: { '0': 99, '1': 99 }, jars: {}, current: 0, started: '' };
+    first.save(true);
+    const other = defaultSave();
+    other.meta.rev = 999; // a far higher revision, but from another lineage (e.g. played standalone)
+    other.restoration.ok = { groups: { '0': 91 }, jars: {}, current: 0, started: '' };
+    st.setItem(SAVE_KEY, JSON.stringify(other));
+    const m = new SaveManager(await cloudService(cloud), st, CAT);
+    expect(m.source).toBe('cloud');
+    expect(m.data.restoration.ok.groups).toEqual({ '0': 99, '1': 99 });
+    expect(JSON.parse(cloud.get(SAVE_KEY)!).restoration.ok.groups).toEqual({ '0': 99, '1': 99 });
+    expect(JSON.parse(st.getItem(SAVE_KEY + '.before-cloud')!).restoration.ok.groups).toEqual({ '0': 91 });
   });
 });

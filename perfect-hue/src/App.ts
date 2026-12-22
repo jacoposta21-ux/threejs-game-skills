@@ -90,6 +90,8 @@ export class App {
     this.save = new SaveManager(this.cg, typeof localStorage !== 'undefined' ? localStorage : null, {
       groups: Object.fromEntries(ARTWORKS.map((a) => [a.id, a.groups.length])),
       jarCapacity: JAR_CAPACITY,
+      pigments: Object.fromEntries(ARTWORKS.map((a) => [a.id, a.pigments])),
+      pass: Object.fromEntries(ARTWORKS.map((a) => [a.id, a.pass])),
     });
     this.scene = new SceneManager(canvas);
     this.ctrl = new GameController(this.scene, this.audio, {
@@ -156,6 +158,9 @@ export class App {
       if ((e.target as HTMLElement).closest('button')) this.audio.uiClick();
     });
     window.addEventListener('pointerdown', () => this.audio.unlock(), { passive: true });
+    // iOS only accepts touchend/click as the gesture that may resume an interrupted AudioContext.
+    window.addEventListener('touchend', () => this.audio.unlock(), { passive: true });
+    window.addEventListener('click', () => this.audio.unlock(), { passive: true });
     window.addEventListener('keydown', (e) => this.onKey(e));
     document.addEventListener('visibilitychange', () => {
       this.audio.setMute('hidden', document.hidden);
@@ -391,7 +396,8 @@ export class App {
 
   /** Switch the colour being worked on; each colour keeps its own unfinished mix. */
   selectGroup(g: number, force = false): void {
-    if (!this.art || this.restore.inFinale) return;
+    // Not while the closing restoration plays: the lab stays inactive and the finale always follows.
+    if (!this.art || this.restore.inFinale || this.restoring) return;
     if (g === this.group && !force) return;
     this.flushJar();
     this.group = g;
@@ -607,7 +613,13 @@ export class App {
         this.paintingsSinceAd = 0;
         this.lastAdAt = now;
         // Always resolves (errors, no fill, adblock, timeouts): the player continues right after.
-        await this.cg.midgame();
+        // Until then the UI ignores input, as the platform asks during an ad request.
+        document.body.classList.add('ad-wait');
+        try {
+          await this.cg.midgame();
+        } finally {
+          document.body.classList.remove('ad-wait');
+        }
       }
     } finally {
       this.navBusy = false;

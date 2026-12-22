@@ -192,4 +192,22 @@ describe('CrazyGames lifecycle events', () => {
     expect(CrazyGamesService.shouldLoad({ hostname: '127.0.0.1', search: '?useLocalSdk' }, '')).toBe(true);
     expect(CrazyGamesService.shouldLoad({ hostname: 'games.crazygames.com', search: '?nosdk' }, '')).toBe(false);
   });
+
+  it('a hasAdblock() that never settles does not hold up init', async () => {
+    const m = mockSdk();
+    m.sdk.ad.hasAdblock = () => new Promise(() => undefined);
+    const cg = new CrazyGamesService({ adblockTimeout: 150 });
+    const t0 = Date.now();
+    await cg.attach(m.sdk);
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(cg.active).toBe(true);
+    expect(cg.adsAvailable).toBe(true); // unknown: ads still tried, and every failure path settles
+    const throws = mockSdk();
+    throws.sdk.ad.hasAdblock = () => {
+      throw new Error('x');
+    };
+    const cg2 = new CrazyGamesService();
+    await cg2.attach(throws.sdk);
+    expect(cg2.active).toBe(true);
+  });
 });

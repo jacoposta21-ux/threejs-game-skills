@@ -160,3 +160,85 @@ test('free hints and the paint reserve work from the lab', async ({ page }) => {
   });
   expect(kept.some((u: number) => u > 0)).toBe(true);
 });
+
+test('progress survives a device change, a connection drop and refreshes (shared Data Module)', async ({ browser }, info) => {
+  test.setTimeout(120_000);
+  // One simulated CrazyGames Data Module shared by two devices (separate browser contexts,
+  // separate localStorage). The SDK talks to it with synchronous requests, as the real
+  // Data Module API is synchronous; while a device is "offline" every request fails.
+  const cloud = new Map<string, string>();
+  const offline = new Set<string>();
+  const device = async (name: string) => {
+    const ctx = await browser.newContext({ ...info.project.use, baseURL: info.project.use.baseURL } as any);
+    await ctx.route('**/__cloud/**', async (route) => {
+      if (offline.has(name)) return route.abort('internetdisconnected');
+      const u = new URL(route.request().url());
+      const key = decodeURIComponent(u.pathname.split('/').pop()!);
+      if (route.request().method() === 'POST') {
+        cloud.set(key, route.request().postData() ?? '');
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({ status: 200, body: cloud.has(key) ? JSON.stringify(cloud.get(key)) : 'null', contentType: 'application/json' });
+    });
+    await ctx.addInitScript(() => {
+      const req = (method: string, key: string, body?: string) => {
+        const x = new XMLHttpRequest();
+        x.open(method, '/__cloud/' + encodeURIComponent(key), false);
+        x.send(body ?? null);
+        if (x.status >= 300) throw new Error('data module ' + x.status);
+        return x.responseText;
+      };
+      (window as any).CrazyGames = {
+        SDK: {
+          environment: 'local',
+          init: async () => undefined,
+          game: { loadingStart() {}, loadingStop() {}, gameplayStart() {}, gameplayStop() {}, happytime() {}, settings: { muteAudio: false }, addSettingsChangeListener() {} },
+          ad: { hasAdblock: async () => false, requestAd() {} },
+          data: { getItem: (k: string) => JSON.parse(req('GET', k)), setItem: (k: string, v: string) => void req('POST', k, v), removeItem() {} },
+        },
+      };
+    });
+    const page = await ctx.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    (page as any).__errors = errors;
+    await boot(page, '/?useLocalSdk');
+    return { ctx, page, errors };
+  };
+  const restoreColour = (page: Page, g: number, score: number) =>
+    page.evaluate(([g, score]) => {
+      const app = (window as any).__THREE_GAME_TEST_HOOKS__.app;
+      const a = (window as any).__THREE_GAME_TEST_HOOKS__.db.artworkById('fine-wind');
+      app.progressFor(a).groups[g] = score;
+      app.save.save(true);
+    }, [g, score]);
+  const groups = (page: Page) => page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.save.data.restoration['fine-wind']?.groups ?? {});
+  const cloudGroups = () => JSON.parse(cloud.get('perfect-hue.save') ?? '{"restoration":{}}').restoration['fine-wind']?.groups ?? {};
+
+  // Device A restores the first colour: it reaches the Data Module.
+  const A = await device('A');
+  await restoreColour(A.page, 0, 96);
+  expect(cloudGroups()).toEqual({ '0': 96 });
+  // Device B (empty storage) opens the game and finds that progress.
+  const B = await device('B');
+  expect(await groups(B.page)).toEqual({ '0': 96 });
+  // B loses the connection, keeps playing: the progress is kept on the device.
+  offline.add('B');
+  await restoreColour(B.page, 1, 97);
+  expect(cloudGroups()).toEqual({ '0': 96 });
+  expect(JSON.parse((await B.page.evaluate(() => localStorage.getItem('perfect-hue.save')))!).restoration['fine-wind'].groups).toEqual({ '0': 96, '1': 97 });
+  // Connection back, refresh on B: the newer device copy is pushed to the Data Module.
+  offline.delete('B');
+  await B.page.reload();
+  await B.page.waitForFunction(() => !!(window as any).__THREE_GAME_TEST_HOOKS__?.app?.cg?.active);
+  await expect(B.page.locator('#loading')).toBeHidden({ timeout: 20000 });
+  expect(await groups(B.page)).toEqual({ '0': 96, '1': 97 });
+  expect(cloudGroups()).toEqual({ '0': 96, '1': 97 });
+  // Back on device A after a refresh: the newer cloud progress wins over A's stale copy.
+  await A.page.reload();
+  await expect(A.page.locator('#loading')).toBeHidden({ timeout: 20000 });
+  expect(await groups(A.page)).toEqual({ '0': 96, '1': 97 });
+  expect([...A.errors, ...B.errors]).toEqual([]);
+  await A.ctx.close();
+  await B.ctx.close();
+});
