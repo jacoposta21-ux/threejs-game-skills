@@ -38,8 +38,8 @@ async function session(b, url, steps, log) {
   log.push('## Part 1 — production build (dist/, vite preview :5190)');
   await session(b, 'http://127.0.0.1:5190/?useLocalSdk=true', async (p, mark) => {
     await p.waitForTimeout(800);
-    mark('click "Begin Restoration"');
-    await p.getByRole('button', { name: /Begin Restoration|Continue Restoration/ }).click();
+    mark('click "Play"');
+    await p.getByRole('button', { name: /^(Play|Continue)\b/ }).click();
     await p.waitForTimeout(2500);
     mark('open the painting info popup');
     await p.locator('.restore button[aria-label]').filter({ hasText: '' }).locator('xpath=.').nth(0);

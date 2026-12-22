@@ -1,7 +1,7 @@
 import { h, svg, ICONS } from './dom';
 import type { ArtworkDef } from '../art/ArtworkTypes';
 import { artThumb } from './MuseumScreen';
-import type { ArtStatus } from '../art/Progression';
+import type { ArtProgress, ArtStatus } from '../art/Progression';
 
 export interface MenuHooks {
   play(): void;
@@ -14,55 +14,74 @@ export interface MenuInfo {
   next: ArtworkDef | null;
   nextStatus: ArtStatus;
   nextPercent: number;
+  nextProgress?: ArtProgress;
   restored: number;
   total: number;
   studioOpen: boolean;
 }
 
-/** Title screen: Continue Restoration first, then Museum, Creative Studio and Settings. */
+/** The painted logo stroke: one sweep through the colours of the pigment set. */
+const LOGO_STROKE = `<svg viewBox="0 0 420 70" preserveAspectRatio="none" aria-hidden="true">
+  <defs><linearGradient id="lg-stroke" x1="0" x2="1">
+    <stop offset="0" stop-color="#C3462F"/><stop offset="0.26" stop-color="#E2A93A"/><stop offset="0.5" stop-color="#5E9A4E"/>
+    <stop offset="0.74" stop-color="#2E6FA6"/><stop offset="1" stop-color="#7A4E9C"/></linearGradient></defs>
+  <path d="M8 40C60 20 140 16 220 20s150 6 192 14c6 2 6 10 0 12-50 10-120 12-200 10S60 52 14 54C2 54 0 44 8 40z" fill="url(#lg-stroke)"/>
+  <path d="M30 34c60-8 120-8 180-6M240 30c50 0 100 4 150 10" stroke="#fff" stroke-opacity="0.25" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M404 30c6 0 10 6 8 10M6 52c-4 0-6-4-4-8" stroke="url(#lg-stroke)" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg>`;
+
+/** Title screen: the logo, Play / Continue, Museum and Creative Studio, a gear for settings, and the easel with the work in progress. */
 export class MainMenu {
   readonly root: HTMLDivElement;
   readonly col: HTMLDivElement;
-  private contLabel = h('small', {}, '');
-  private contTitle = h('span', {}, 'Continue Restoration');
+  private playTitle = h('span', { class: 'pb-title' }, 'Play');
+  private playSub = h('small', {}, '');
   private studioNote = h('small', {}, '');
   private museumNote = h('small', {}, '');
   readonly easel = h('figure', { class: 'menu-easel', 'aria-hidden': 'true' });
   private studioBtn: HTMLButtonElement;
+  private playBtn: HTMLButtonElement;
 
   constructor(parent: HTMLElement, hooks: MenuHooks) {
     const row = (icon: string, title: string, note: HTMLElement, fn: () => void) =>
-      h('button', { class: 'mode-row', onClick: fn }, svg(icon), h('span', {}, h('b', {}, title), note), svg(ICONS.next, 'icon chev'));
+      h('button', { class: 'menu-btn', onClick: fn }, svg(icon), h('span', { class: 'mb-text' }, h('b', {}, title), note));
     this.studioBtn = row(ICONS.palette, 'Creative Studio', this.studioNote, () => hooks.studio());
+    this.playBtn = h('button', { class: 'play-btn', onClick: () => hooks.play() }, svg(ICONS.play), h('span', { class: 'pb-text' }, this.playTitle, this.playSub));
     this.col = h('div', { class: 'menu-col' },
-      h('div', { class: 'brand' },
-        h('div', { class: 'eyebrow' }, 'Perfect Hue'),
-        h('h1', {}, 'Art ', h('em', {}, 'Restoration')),
-        h('div', { class: 'tag' }, 'Mix the pigments. Bring masterpieces back to colour.')),
-      h('button', { class: 'continue', onClick: () => hooks.play() }, h('span', {}, this.contTitle, this.contLabel), svg(ICONS.play)),
-      h('nav', { class: 'mode-list', 'aria-label': 'Main menu' },
+      h('div', { class: 'logo' },
+        h('h1', {}, h('span', { class: 'logo-stroke' }), 'Perfect ', h('em', {}, 'Hue')),
+        h('div', { class: 'logo-sub' }, 'Art Restoration')),
+      this.playBtn,
+      h('nav', { class: 'menu-nav', 'aria-label': 'Main menu' },
         row(ICONS.museum, 'Museum', this.museumNote, () => hooks.museum()),
-        this.studioBtn,
-        row(ICONS.settings, 'Settings', h('small', {}, 'Sound, accessibility, graphics'), () => hooks.settings())),
+        this.studioBtn),
     );
-    this.root = h('div', { class: 'screen menu-screen' }, this.col, this.easel);
+    (this.col.querySelector('.logo-stroke') as HTMLElement).innerHTML = LOGO_STROKE;
+    const gear = h('button', { class: 'icon-btn gear', 'aria-label': 'Settings', title: 'Settings', onClick: () => hooks.settings() }, svg(ICONS.settings));
+    this.root = h('div', { class: 'screen menu-screen' }, this.col, this.easel, gear);
     parent.append(this.root);
   }
 
   update(i: MenuInfo): void {
     if (i.next) {
-      this.contTitle.textContent = i.nextStatus === 'in-progress' ? 'Continue Restoration' : i.restored === 0 ? 'Begin Restoration' : 'Continue Restoration';
-      this.contLabel.textContent = `${i.next.title} · ${i.next.artist}${i.nextStatus === 'in-progress' ? ` · ${i.nextPercent}%` : ''}`;
+      const started = i.nextStatus === 'in-progress' || i.restored > 0;
+      this.playTitle.textContent = started ? 'Continue' : 'Play';
+      this.playSub.textContent = `${i.next.title}${i.nextStatus === 'in-progress' ? ` · ${i.nextPercent}%` : ''}`;
+      this.playBtn.setAttribute('aria-label', `${started ? 'Continue' : 'Play'}: ${i.next.title}`);
       this.easel.innerHTML = '';
-      this.easel.append(artThumb(i.next, i.nextStatus, i.nextPercent), h('figcaption', {}, h('em', {}, i.next.title), h('span', {}, `${i.next.artist}, ${i.next.year}`)));
+      this.easel.append(
+        h('span', { class: 'easel-mast' }), h('span', { class: 'easel-leg l' }), h('span', { class: 'easel-leg r' }), h('span', { class: 'easel-leg b' }),
+        artThumb(i.next, i.nextStatus, i.nextPercent, i.nextProgress),
+        h('figcaption', { class: 'easel-ledge' }, h('span', { class: 'plaque' }, h('em', {}, i.next.title), h('span', {}, i.next.artist))));
       this.easel.style.display = '';
     } else {
-      this.contTitle.textContent = 'Visit the Museum';
-      this.contLabel.textContent = 'Every painting is restored';
+      this.playTitle.textContent = 'Museum';
+      this.playSub.textContent = 'Every painting is restored';
+      this.playBtn.setAttribute('aria-label', 'Visit the Museum');
       this.easel.style.display = 'none';
     }
-    this.museumNote.textContent = `${i.restored} of ${i.total} paintings restored`;
-    this.studioNote.textContent = i.studioOpen ? 'Reinterpret the works you restored' : 'Opens after your first restoration';
+    this.museumNote.textContent = `${i.restored} / ${i.total} restored`;
+    this.studioNote.textContent = i.studioOpen ? 'Paint your own versions' : 'Opens after your first restoration';
     this.studioBtn.classList.toggle('muted', !i.studioOpen);
   }
 

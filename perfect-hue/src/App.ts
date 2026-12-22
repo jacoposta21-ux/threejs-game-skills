@@ -17,7 +17,7 @@ import { mixHint } from './colors/MixHint';
 import { loadArtwork, pinArtwork, prefetchArtwork, type ArtworkAssets } from './art/ArtworkAssets';
 import { exportPng } from './art/ArtworkRenderer';
 import {
-  artStatus, averageAccuracy, completedCount, isComplete, nextArtwork, restoredGroups, restoredPercent, unlockedPigments,
+  artStatus, averageAccuracy, completedCount, isComplete, isMastered, nextArtwork, restoredGroups, restoredPercent, unlockedPigments,
   type ArtProgress,
 } from './art/Progression';
 import { RestoreScreen, type ChipState } from './ui/RestoreScreen';
@@ -32,8 +32,9 @@ import { h } from './ui/dom';
 type Screen = 'menu' | 'museum' | 'studio' | 'restore';
 
 const ATELIER: { light: Palette; dark: Palette } = {
-  light: { wall: '#F1EBE0', wallLow: '#E4DACA', surface: '#FBF8F2', surface2: '#EEE6D9', ink: '#2B2520', inkSoft: '#6F665B', line: '#DCD1C0', accent: '#46563F', accentInk: '#FBF8F2', shadow: '#5A4A38' },
-  dark: { wall: '#24211E', wallLow: '#1A1816', surface: '#2E2A26', surface2: '#38332E', ink: '#F0EAE0', inkSoft: '#B2A99C', line: '#45403A', accent: '#B9C7AE', accentInk: '#1F241C', shadow: '#000000' },
+  // Sage plaster wall, warm wood (wallLow feeds the glass's dark grazing edges), cream cards, emerald action.
+  light: { wall: '#5E6D58', wallLow: '#6E4A2E', surface: '#F7EFDF', surface2: '#EBDFC6', ink: '#33261B', inkSoft: '#6B5947', line: '#DCCBAB', accent: '#2F7A4B', accentInk: '#FFFBF0', shadow: '#2C2116' },
+  dark: { wall: '#262E28', wallLow: '#3A281A', surface: '#2E2720', surface2: '#3A3128', ink: '#F3EADA', inkSoft: '#C4B59E', line: '#55483A', accent: '#4FA36E', accentInk: '#10201A', shadow: '#000000' },
 };
 
 /** Tutorial steps on the first painting (short, inside the gameplay). */
@@ -265,6 +266,7 @@ export class App {
       next,
       nextStatus: next ? artStatus(next, ARTWORKS, all) : 'available',
       nextPercent: next ? restoredPercent(next, all[next.id]) : 0,
+      nextProgress: next ? all[next.id] : undefined,
       restored: done,
       total: ARTWORKS.length,
       studioOpen: done > 0,
@@ -288,15 +290,20 @@ export class App {
     const r = this.menu.col.getBoundingClientRect();
     const W = window.innerWidth, H = window.innerHeight;
     if (W / H > 1.15) {
+      // A few pigment jars stand on the work table in front of the menu.
       const e = this.menu.easel.getBoundingClientRect();
-      const top = e.height > 0 ? Math.min(H * 0.8, e.bottom + 10) : H * 0.62;
-      this.scene.setInsets({ top, bottom: H * 0.03, left: Math.max(r.right + W * 0.04, e.left), right: Math.max(W * 0.04, W - e.right) });
+      const top = Math.max(r.bottom + 8, H * 0.7);
+      const room = H - top;
+      this.scene.setPropsVisible(room > 90);
+      if (room > 90) this.scene.setInsets({ top, bottom: H * 0.02, left: W * 0.05, right: e.width > 0 ? Math.max(W * 0.05, W - e.left + 16) : W * 0.4 });
+      return;
     }
     else {
-      // Portrait: the jars only appear when there is real room under the menu.
-      const room = H - r.bottom;
+      // Portrait: the jars only appear when there is real room under the menu and the easel.
+      const eb = this.menu.easel.getBoundingClientRect();
+      const room = H - Math.max(r.bottom, eb.height > 0 ? eb.bottom + 40 : 0);
       this.scene.setPropsVisible(room > 130);
-      if (room > 130) this.scene.setInsets({ top: r.bottom + 12, bottom: 8, left: 24, right: 24 });
+      if (room > 130) this.scene.setInsets({ top: H - room + 12, bottom: 8, left: 24, right: 24 });
       return;
     }
     this.scene.setPropsVisible(true);
@@ -565,6 +572,7 @@ export class App {
     if (this.coachStep === 3) this.setCoach(4);
     if (!first) this.toasts.show(improved ? `Improved to ${formatAccuracy(p.groups[g])}` : `Best stays ${formatAccuracy(p.groups[g])}`, a.groups[g].target, 1800);
     const anim = this.restore.renderer.restore(g);
+    this.restore.celebrate(m.accuracy);
     if (complete && first) {
       this.restoring = true;
       this.ctrl.active = false;
@@ -600,7 +608,7 @@ export class App {
     this.audio.levelComplete(3);
     this.paintingsSinceAd++;
     const next = nextArtwork(ARTWORKS, this.save.data.restoration, '');
-    await this.restore.playFinale(a, averageAccuracy(a, p), !!next, () => this.alive(sid));
+    await this.restore.playFinale(a, averageAccuracy(a, p), !!next, () => this.alive(sid), isMastered(a, p));
   }
 
   /** After a finished painting: a natural break where a midgame ad may play. */
@@ -783,9 +791,9 @@ export class App {
     for (const [k, v] of vars) root.setProperty(k, v);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', pal.wall);
     this.scene.setGlass(0.08, 0, false);
-    this.scene.setSupport('oak', dark ? '#6B5844' : '#CDB08A', dark ? '#4F4132' : '#AE8F68', 1);
+    this.scene.setSupport('oak', dark ? '#5E3F27' : '#A9713F', dark ? '#432C1B' : '#7C4F2C', 1);
     this.scene.setMixing(1, 1);
-    this.scene.setShape('classic');
+    this.scene.setShape('jar');
     this.audio.setMusicTheme('calm');
   }
 

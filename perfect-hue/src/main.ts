@@ -1,8 +1,13 @@
+import '@fontsource-variable/fraunces/wght.css';
+import '@fontsource-variable/fraunces/wght-italic.css';
+import '@fontsource-variable/nunito/wght.css';
 import './styles/main.css';
+import { createAtelier } from './ui/Atelier';
 import { App } from './App';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas');
 if (!canvas) throw new Error('Missing #game-canvas');
+canvas.before(createAtelier());
 
 const bar = document.querySelector<HTMLSpanElement>('#load-bar');
 const setProgress = (p: number) => bar && (bar.style.width = `${Math.round(p * 100)}%`);

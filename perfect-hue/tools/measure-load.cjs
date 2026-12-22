@@ -43,7 +43,7 @@ const ticks = (p, ms) => p.evaluate((ms) => new Promise((res) => { let n = 0; co
     const menuTicks = await ticks(p, 3000);
     // Open the first painting with a real click and wait until it is shown.
     const t1 = Date.now();
-    await p.getByRole('button', { name: /Begin Restoration|Continue Restoration/ }).click();
+    await p.getByRole('button', { name: /^(Play|Continue)\b/ }).click();
     await p.locator('.restore .art-canvas').waitFor({ state: 'visible' });
     await p.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 30000 }).catch(() => undefined);
     const openMs = Date.now() - t1;

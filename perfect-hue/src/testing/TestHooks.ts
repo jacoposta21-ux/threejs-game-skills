@@ -42,6 +42,8 @@ export function installTestHooks(app: any): void {
       setState: async (name: string) => {
         app.scene.paused = false;
         app.restore.renderer.paused = false;
+        // Named captures show the game itself, not the tail of the loading fade.
+        document.getElementById('loading')?.remove();
         document.querySelectorAll('.modal.open').forEach((m) => m.classList.remove('open'));
         Modal.openCount = 0;
         const open = async (id: string, mode: 'restore' | 'studio' = 'restore') => {

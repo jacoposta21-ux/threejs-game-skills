@@ -89,10 +89,11 @@ export class SceneManager {
   onFrame: ((dt: number) => void) | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', stencil: false });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance', stencil: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping; // liquids must show their true colour
-    this.renderer.setClearColor(0xf3eee6, 1);
+    // Transparent: the atelier (wall, window, table) is a static DOM layer behind the canvas.
+    this.renderer.setClearColor(0x000000, 0);
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.contextLost = true;
@@ -123,6 +124,7 @@ export class SceneManager {
     );
     this.bg.frustumCulled = false;
     this.bg.renderOrder = -100;
+    this.bg.visible = false;
     this.scene.add(this.bg, this.particles.group, this.shelves, this.tubeRoot, this.pour.stream);
     this.pour.particles = this.particles;
 
@@ -146,7 +148,7 @@ export class SceneManager {
     u.uWall.value.set(p.wall);
     u.uWallLow.value.set(p.wallLow);
     u.uDark.value = dark ? 1 : 0;
-    this.renderer.setClearColor(p.wall, 1);
+    this.renderer.setClearColor(0x000000, 0);
     this.particles.setTheme(p.ink, !dark);
     this.glass.wall.set(p.wall);
     this.glass.wallLow.set(p.wallLow);
@@ -186,6 +188,12 @@ export class SceneManager {
     this.shapeId = shape;
   }
 
+  /** Atelier set: pigment jars, and a larger mixing vessel for the last container. */
+  private shapeFor(mixing: boolean): ShapeId {
+    if (this.shapeId === 'jar') return mixing ? 'vessel' : 'jar';
+    return this.shapeId;
+  }
+
   setQuality(q: Quality): void {
     this.quality = q;
     this.dprCap = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
@@ -223,7 +231,7 @@ export class SceneManager {
       t.dispose();
     }
     this.tubes = specs.map((s, i) => {
-      const v = new TubeView(i, this.shapeId, s.capacity, s.isTarget, this.glass, this.shadowTex);
+      const v = new TubeView(i, this.shapeFor(i === specs.length - 1 && specs.length > 1), s.capacity, s.isTarget, this.glass, this.shadowTex);
       v.reducedMotion = this.reducedMotion;
       v.detail = this.quality === 'low' ? 0 : 1;
       this.tubeRoot.add(v.shadow, v.group);
@@ -233,7 +241,7 @@ export class SceneManager {
   }
 
   addTube(spec: TubeSpec): TubeView {
-    const v = new TubeView(this.tubes.length, this.shapeId, spec.capacity, spec.isTarget, this.glass, this.shadowTex);
+    const v = new TubeView(this.tubes.length, this.shapeFor(false), spec.capacity, spec.isTarget, this.glass, this.shadowTex);
     v.reducedMotion = this.reducedMotion;
     this.tubes.push(v);
     this.tubeRoot.add(v.shadow, v.group);
@@ -385,7 +393,7 @@ export class SceneManager {
             vec3 c = top ? uTop : (front ? uFront : uFront * 0.86);
             float x = vP.x, z = vP.z;
             // Material grain: 1 wood, 2 marble veins, 3 brushed metal.
-            if (uGrain > 0.5 && uGrain < 1.5) { float g = n1(z * 9.0 + n1(x * 0.6) * 3.0) * 0.6 + n1(z * 31.0 + x * 0.3) * 0.4; c *= 0.9 + g * 0.16; }
+            if (uGrain > 0.5 && uGrain < 1.5) { float a = top ? z : vP.y * 6.0; float g = n1(a * 9.0 + n1(x * 0.6) * 3.0) * 0.6 + n1(a * 31.0 + x * 0.3) * 0.4; float rings = 0.5 + 0.5 * sin(a * 40.0 + n1(x * 0.9) * 6.0 + n1(x * 3.1) * 1.5); c *= 0.84 + g * 0.22 + rings * 0.08; }
             else if (uGrain > 1.5 && uGrain < 2.5) { float v = abs(sin(x * 1.7 + z * 2.3 + n1(x * 2.0 + z) * 4.0)); c *= 1.0 - smoothstep(0.08, 0.0, v) * 0.12; }
             else if (uGrain > 2.5) { c *= 0.95 + n1(z * 140.0 + x * 0.2) * 0.1; }
             // Soft studio light: the top catches the softbox toward the back, a thin bright bevel on the front edge.

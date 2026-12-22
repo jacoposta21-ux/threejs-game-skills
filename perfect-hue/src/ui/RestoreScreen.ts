@@ -8,7 +8,7 @@ import { compTotal, UNIT } from '../core/Liquid';
 import { PIGMENTS } from '../colors/Pigments';
 import { mixCached } from '../colors/PigmentMixer';
 import { rgbToHex, hexToRgb, rgbToLab, type RGB } from '../colors/ColorMath';
-import { accuracy, formatAccuracy } from '../colors/ColorAccuracy';
+import { accuracy, formatAccuracy, starsFor } from '../colors/ColorAccuracy';
 import { mixAdvice } from '../colors/MixAdvice';
 import { nameColor } from '../colors/ColorNaming';
 import { EXCELLENT, GREAT, gradeFor } from '../art/Progression';
@@ -68,6 +68,12 @@ export class RestoreScreen {
   private pctBox = h('div', { class: 'art-pct', role: 'status' }, this.pctNum, h('span', { class: 'pct-bar' }, this.pctBar));
   private stage = h('div', { class: 'art-stage' });
   private frame = h('div', { class: 'art-frame' });
+  /** Wooden easel around the frame: mast, legs and the ledge carrying the title plaque. */
+  private easel = h('div', { class: 'easel' });
+  private plaqueDots = h('span', { class: 'plq-dots', 'aria-hidden': 'true' });
+  private plaqueCount = h('span', { class: 'plq-count' });
+  private plaque = h('div', { class: 'plaque' });
+  private ledge = h('div', { class: 'easel-ledge' });
   private palette = h('div', { class: 'palette', role: 'toolbar', 'aria-label': 'Colours to restore' });
   private chips: HTMLButtonElement[] = [];
   private swTarget = h('div', { class: 'sw sw-target' });
@@ -105,7 +111,7 @@ export class RestoreScreen {
   constructor(parent: HTMLElement, private scene: SceneManager, private ctrl: GameController, private hooks: RestoreHooks) {
     const back = h('button', { class: 'icon-btn', 'aria-label': 'Back to museum', title: 'Museum', onClick: () => hooks.back() }, svg(ICONS.back));
     const info = h('button', { class: 'icon-btn', 'aria-label': 'About this painting', title: 'About this painting', onClick: () => hooks.info() }, svg(ICONS.info));
-    const head = h('header', { class: 'art-head' }, back, h('div', { class: 'art-meta' }, this.title, this.sub), this.pctBox, info);
+    const head = h('header', { class: 'art-head' }, back);
     const zoomOut = h('button', { class: 'tool', 'aria-label': 'Zoom out', title: 'Zoom out', onClick: () => this.renderer.setZoom(this.renderer.zoom / 1.5) }, svg(ICONS.minus));
     const zoomIn = h('button', { class: 'tool', 'aria-label': 'Zoom in', title: 'Zoom in', onClick: () => this.renderer.setZoom(this.renderer.zoom * 1.5) }, svg(ICONS.plus));
     const fit = h('button', { class: 'tool', 'aria-label': 'Fit painting', title: 'Fit', onClick: () => this.renderer.resetView() }, svg(ICONS.fit));
@@ -122,10 +128,23 @@ export class RestoreScreen {
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) compare.addEventListener(ev, () => hold(false));
     compare.addEventListener('keydown', (e) => (e.key === ' ' || e.key === 'Enter') && hold(true));
     compare.addEventListener('keyup', () => hold(false));
-    const tools = h('div', { class: 'art-tools' }, compare, h('span', { class: 'grow' }), zoomOut, zoomIn, fit);
+    const tools = h('div', { class: 'art-tools' }, compare, h('span', { class: 'grow' }), zoomOut, zoomIn, fit, info);
+    head.append(tools);
     this.frame.append(this.renderer.canvas);
-    this.stage.append(this.frame);
-    this.artPanel.append(head, this.stage, tools, this.palette);
+    this.plaque.append(
+      h('div', { class: 'art-meta' }, this.title, this.sub),
+      h('span', { class: 'plq-sep', 'aria-hidden': 'true' }),
+      h('div', { class: 'plq-progress' }, this.plaqueDots, this.plaqueCount),
+      this.pctBox);
+    this.ledge.append(this.plaque);
+    this.easel.append(
+      h('span', { class: 'easel-mast', 'aria-hidden': 'true' }),
+      h('span', { class: 'easel-leg l', 'aria-hidden': 'true' }),
+      h('span', { class: 'easel-leg r', 'aria-hidden': 'true' }),
+      h('span', { class: 'easel-leg b', 'aria-hidden': 'true' }),
+      this.frame, this.ledge);
+    this.stage.append(this.easel);
+    this.artPanel.append(head, this.stage, this.palette);
     this.bindCanvas();
 
     this.btnUndo = h('button', { class: 'btn', 'aria-label': 'Undo', title: 'Undo last pour', onClick: () => hooks.undo() }, svg(ICONS.undo), h('span', {}, 'Undo'));
@@ -313,6 +332,11 @@ export class RestoreScreen {
     this.pctBar.style.width = `${this.mode === 'studio' ? 100 : pct}%`;
     this.pctBox.title = `${done} of ${total} colours restored`;
     this.pctBox.setAttribute('aria-label', this.mode === 'studio' ? 'Creative Studio' : `${pct}% restored, ${done} of ${total} colours`);
+    this.plaqueCount.textContent = this.mode === 'studio' ? 'Your version' : `${done} / ${total} colours`;
+    this.plaqueDots.innerHTML = '';
+    if (this.mode === 'restore' && total <= 12) {
+      for (let i = 0; i < total; i++) this.plaqueDots.append(h('i', { class: i < done ? 'on' : '' }));
+    }
   }
 
   /** Refresh the comparison swatches, match and buttons from the jar. */
@@ -336,6 +360,8 @@ export class RestoreScreen {
       this.advice.textContent = !empty && this.hintsOn && acc < EXCELLENT ? mixAdvice(rgbToLab(m.mix!), tl) : '';
     }
     this.btnApply.disabled = !canApply;
+    this.btnApply.classList.toggle('ready', canApply && this.mode === 'restore');
+    this.labTop.classList.toggle('ready', canApply && this.mode === 'restore');
     this.btnUndo.disabled = !canUndo;
     this.btnReset.disabled = empty;
   }
@@ -413,15 +439,16 @@ export class RestoreScreen {
     this.root.classList.toggle('compact', !portrait && H < 560);
     const rs = this.root.style;
     if (this.finale) {
-      // Leave a quiet strip under the painting for the closing card.
+      // Landscape: the easel keeps the left and the closing card stands beside it.
+      // Portrait: a quiet strip under the painting holds the card. Admire: painting only.
       const admire = this.root.classList.contains('admire');
-      rs.setProperty('--art-w', `${W}px`);
-      rs.setProperty('--art-h', `${admire ? H : Math.max(H * 0.55, H - (portrait ? 250 : 210))}px`);
+      rs.setProperty('--art-w', `${admire || portrait ? W : Math.round(W * (W < 900 ? 0.56 : 0.6))}px`);
+      rs.setProperty('--art-h', `${admire || !portrait ? H : Math.max(H * 0.5, H - 330)}px`);
     } else if (portrait) {
       rs.setProperty('--art-w', `${W}px`);
-      rs.setProperty('--art-h', `${Math.round(H * (H > 760 ? 0.52 : 0.49))}px`);
+      rs.setProperty('--art-h', `${Math.round(H * (H > 760 ? 0.52 : H < 700 && this.art.groups.length > 8 ? 0.54 : 0.5))}px`);
     } else {
-      rs.setProperty('--art-w', `${Math.round(W * (W < 900 ? 0.56 : 0.6))}px`);
+      rs.setProperty('--art-w', `${Math.round(W * (W < 900 ? 0.57 : 0.62))}px`);
       rs.setProperty('--art-h', `${H}px`);
     }
     // Fit the frame inside the stage keeping the painting's proportions. The panel
@@ -436,7 +463,11 @@ export class RestoreScreen {
     const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     const st = { width: cur.width - padX + (targetW - panel.width), height: cur.height - padY + (targetH - panel.height) };
     const pad = Math.max(6, Math.min(16, Math.min(st.width, st.height) * 0.025));
-    const aw = Math.max(40, st.width - pad * 2 - 8), ah = Math.max(40, st.height - pad * 2 - 8);
+    // Room for the easel: the mast above the frame and the ledge with its plaque below.
+    const admire = this.root.classList.contains('admire');
+    const below = admire ? 0 : this.ledge.offsetHeight + 4;
+    const above = admire ? 0 : Math.min(18, st.height * 0.03);
+    const aw = Math.max(40, st.width - pad * 2 - 8 - 16), ah = Math.max(40, st.height - pad * 2 - 8 - below - above);
     const ar = this.art.width / this.art.height;
     let cw = aw, ch = aw / ar;
     if (ch > ah) {
@@ -511,7 +542,7 @@ export class RestoreScreen {
   }
 
   // ------------------------------------------------------------ finale
-  async playFinale(a: ArtworkDef, avg: number, hasNext: boolean, alive: () => boolean = () => true): Promise<void> {
+  async playFinale(a: ArtworkDef, avg: number, hasNext: boolean, alive: () => boolean = () => true, mastered = false): Promise<void> {
     this.finale = true;
     this.coachText(null);
     this.root.classList.add('finale');
@@ -537,16 +568,34 @@ export class RestoreScreen {
     } }, svg(ICONS.eye), 'Admire');
     const museum = h('button', { class: 'btn', onClick: () => this.hooks.museum() }, svg(ICONS.museum), 'Museum');
     const next = hasNext ? h('button', { class: 'btn primary', onClick: () => this.hooks.next() }, 'Next painting', svg(ICONS.next)) : null;
+    // Stars use the game's existing accuracy bands (95 / 98 / 99.9 %) on the average match.
+    const stars = starsFor(avg);
+    const starRow = h('div', { class: 'finale-stars', role: 'img', 'aria-label': `${stars} of 3 stars` });
+    for (let i = 0; i < 3; i++) starRow.append(svg(ICONS.star, `icon fstar${i < stars ? ' on' : ''}`));
+    const n = a.groups.length;
+    if (mastered) this.card.append(h('div', { class: 'finale-kicker' }, 'Mastered · every colour 99%+'));
     this.card.append(
-      h('div', { class: 'finale-kicker' }, 'Restored'),
-      h('h2', { class: 'finale-title' }, a.title),
-      h('div', { class: 'finale-sub' }, `${a.artist} · ${a.year}`),
-      h('div', { class: 'finale-score' }, `Average match ${formatAccuracy(avg)} · ${gradeFor(avg)}`),
+      h('h2', { class: 'finale-title' }, 'Masterpiece Restored!'),
+      starRow,
+      h('div', { class: 'finale-work' }, h('em', {}, a.title), h('span', {}, `${a.artist} · ${a.year}`)),
+      h('div', { class: 'finale-stats' },
+        h('div', { class: 'fst' }, h('b', {}, formatAccuracy(avg)), h('small', {}, 'Accuracy')),
+        h('div', { class: 'fst' }, h('b', {}, `${n} / ${n}`), h('small', {}, 'Colours')),
+        h('div', { class: 'fst' }, h('b', {}, gradeFor(avg)), h('small', {}, 'Grade'))),
       h('div', { class: 'finale-note' }, 'Added to your museum.'),
-      h('div', { class: 'finale-actions' }, admire, museum, next),
+      h('div', { class: 'finale-actions' }, ...(next ? [next] : []), museum, admire),
     );
     this.card.classList.add('on');
     (next ?? museum).focus({ preventScroll: true });
+  }
+
+  /** A colour went back onto the canvas: a short warm glow on the frame (gold for an excellent match). */
+  celebrate(acc: number): void {
+    const f = this.frame;
+    f.classList.remove('glow', 'glow-gold');
+    void f.offsetWidth;
+    f.classList.add(acc >= EXCELLENT ? 'glow-gold' : 'glow');
+    setTimeout(() => f.classList.remove('glow', 'glow-gold'), 1600);
   }
 
   /** Leaving the workspace: drop finale state so nothing from it lingers. */

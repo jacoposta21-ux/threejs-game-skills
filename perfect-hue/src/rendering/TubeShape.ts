@@ -11,7 +11,7 @@ import * as THREE from 'three';
  * volume conservation for any profile, at the cost of one table lookup per frame.
  */
 
-export type ShapeId = 'classic' | 'slim' | 'round' | 'beaker';
+export type ShapeId = 'classic' | 'slim' | 'round' | 'beaker' | 'jar' | 'vessel';
 
 export interface ShapeSpec {
   id: ShapeId;
@@ -21,6 +21,9 @@ export interface ShapeSpec {
   bottom: 'round' | 'flat';
   cornerRadius: number; // for flat bottoms
   lipFlare: number;
+  /** World height of one liquid unit (defaults to UNIT_HEIGHT): squat jars use less. */
+  unitHeight?: number;
+  headroom?: number;
 }
 
 export const SHAPES: Record<ShapeId, ShapeSpec> = {
@@ -28,6 +31,9 @@ export const SHAPES: Record<ShapeId, ShapeSpec> = {
   slim: { id: 'slim', name: 'Slim Vial', radius: 0.29, thickness: 0.03, bottom: 'round', cornerRadius: 0, lipFlare: 0.025 },
   round: { id: 'round', name: 'Rounded Vial', radius: 0.36, thickness: 0.04, bottom: 'flat', cornerRadius: 0.16, lipFlare: 0.05 },
   beaker: { id: 'beaker', name: 'Lab Beaker', radius: 0.4, thickness: 0.035, bottom: 'flat', cornerRadius: 0.07, lipFlare: 0.07 },
+  // Atelier: squat pigment jars on the rack and a wide glass mixing vessel.
+  jar: { id: 'jar', name: 'Pigment Jar', radius: 0.47, thickness: 0.04, bottom: 'flat', cornerRadius: 0.16, lipFlare: 0.05, unitHeight: 0.092, headroom: 0.2 },
+  vessel: { id: 'vessel', name: 'Mixing Vessel', radius: 0.62, thickness: 0.04, bottom: 'flat', cornerRadius: 0.14, lipFlare: 0.08, unitHeight: 0.105, headroom: 0.26 },
 };
 
 export const UNIT_HEIGHT = 0.21; // world height of one liquid unit in the cylindrical part
@@ -111,8 +117,8 @@ export function getTubeShape(id: ShapeId, capacity: number): TubeShape {
   // Height so that the cylindrical part above the bottom holds `capacity` units
   // with the same unit height in every tube (bottoms hold a little more).
   const bottomH = spec.bottom === 'round' ? ri : Math.min(spec.cornerRadius, ri * 0.9);
-  const maxFillY = spec.thickness + bottomH + capacity * UNIT_HEIGHT - bottomH * 0.55;
-  const height = maxFillY + HEADROOM;
+  const maxFillY = spec.thickness + bottomH + capacity * (spec.unitHeight ?? UNIT_HEIGHT) - bottomH * 0.55;
+  const height = maxFillY + (spec.headroom ?? HEADROOM);
 
   const outer = new THREE.LatheGeometry(profile(spec, R, height), 40);
   const innerPts = profile(spec, ri, height).map((p) => new THREE.Vector2(p.x, p.y + spec.thickness));

@@ -97,7 +97,7 @@ test('menu fits the viewport and offers the restoration loop', async ({ page }) 
   const dims = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, w: innerWidth, h: innerHeight }));
   expect(dims.sw).toBeLessThanOrEqual(dims.w);
   expect(dims.sh).toBeLessThanOrEqual(dims.h);
-  await expect(page.getByRole('button', { name: /Begin Restoration|Continue Restoration/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Play|Continue)\b/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Museum/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Creative Studio/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Settings/ })).toBeVisible();
@@ -105,7 +105,7 @@ test('menu fits the viewport and offers the restoration loop', async ({ page }) 
 
 test('restores the first painting with real input, ends on the original, and it joins the museum', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.getByRole('button', { name: /Begin Restoration/ }).click();
+  await page.getByRole('button', { name: /^Play\b/ }).click();
   await expect.poll(async () => (await snap(page)).screen).toBe('restore');
   const first = await snap(page);
   expect(first.art).toBe('fine-wind');
@@ -134,7 +134,7 @@ test('restores the first painting with real input, ends on the original, and it 
   }
   await expect.poll(async () => (await snap(page)).finale, { timeout: 10000 }).toBe(true);
   await expect(page.getByRole('button', { name: /Next painting/ })).toBeVisible({ timeout: 10000 });
-  await expect(page.locator('.finale-card')).toContainText('Average match');
+  await expect(page.locator('.finale-card')).toContainText('Accuracy');
   // Final image == authentic reproduction (pixel-exact).
   const diff = await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.artDiff());
   expect(diff.max).toBe(0);
@@ -150,7 +150,7 @@ test('restores the first painting with real input, ends on the original, and it 
 
 test('progress, colour choice and the half-mixed jar survive a refresh', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.getByRole('button', { name: /Begin Restoration/ }).click();
+  await page.getByRole('button', { name: /^Play\b/ }).click();
   await expect.poll(async () => (await snap(page)).screen).toBe('restore');
   await restoreCurrent(page);
   // Choose another colour and leave a half-mixed jar.
@@ -165,7 +165,7 @@ test('progress, colour choice and the half-mixed jar survive a refresh', async (
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__THREE_GAME_TEST_HOOKS__);
   await expect(page.locator('#loading')).toBeHidden({ timeout: 15000 });
-  await page.getByRole('button', { name: /Continue Restoration/ }).click();
+  await page.getByRole('button', { name: /^Continue\b/ }).click();
   await expect.poll(async () => (await snap(page)).screen).toBe('restore');
   const after = await snap(page);
   expect(after.art).toBe(s.art);
@@ -187,14 +187,25 @@ test('tapping the painting selects the colour group under the finger', async ({ 
   expect(seen.size).toBeGreaterThan(1);
 });
 
-test('museum shows every hall, locked works explain themselves, restored works can be viewed', async ({ page }) => {
+test('museum walks hall by hall through all 53 works, locked works explain themselves, restored works can be viewed', async ({ page }) => {
   await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('studio'));
   await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.app.go('museum'));
-  await expect(page.locator('.museum:not(.studio-screen) .hall')).toHaveCount(8);
-  await expect(page.locator('.museum:not(.studio-screen) .art-card')).toHaveCount(53);
+  const tabs = page.locator('.museum:not(.studio-screen) .hall-tab');
+  await expect(tabs).toHaveCount(8);
+  // One hall on the wall at a time; together the halls hold every work.
+  let total = 0, lockedHall = -1;
+  for (let i = 0; i < 8; i++) {
+    await tabs.nth(i).click();
+    await expect(page.locator('.museum:not(.studio-screen) .hall')).toHaveCount(1);
+    total += await page.locator('.museum:not(.studio-screen) .art-card').count();
+    if (lockedHall < 0 && (await page.locator('.museum:not(.studio-screen) .art-card.st-locked').count()) > 0) lockedHall = i;
+  }
+  expect(total).toBe(53);
+  await tabs.nth(lockedHall).click();
   await page.locator('.museum:not(.studio-screen) .art-card.st-locked').first().click();
   await expect(page.locator('.modal-card')).toContainText(/Restore|unlock/i);
   await page.keyboard.press('Escape');
+  await tabs.nth(0).click();
   await page.locator('.museum:not(.studio-screen) .art-card.st-restored, .museum:not(.studio-screen) .art-card.st-mastered').first().click();
   await expect(page.locator('.modal-card .info-card')).toBeVisible();
   await page.getByRole('button', { name: 'View', exact: true }).click();

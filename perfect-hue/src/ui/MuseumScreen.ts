@@ -5,6 +5,7 @@ import { ARTWORKS, HALLS, artUrl } from '../art/ArtworkDB';
 import { artStatus, restoredPercent, averageAccuracy, type ArtProgress, type ArtStatus } from '../art/Progression';
 import { formatAccuracy } from '../colors/ColorAccuracy';
 import { PIGMENTS } from '../colors/Pigments';
+import { progressThumbUrl } from './ProgressThumb';
 
 const STATUS_TEXT: Record<ArtStatus, string> = {
   locked: 'Locked',
@@ -20,12 +21,26 @@ export interface MuseumHooks {
   studio(a: ArtworkDef): void;
 }
 
-/** Thumbnail that looks as restored as the work is: grey until colours come back. */
-export function artThumb(a: ArtworkDef, status: ArtStatus, pct: number): HTMLElement {
+/**
+ * Framed thumbnail that looks as restored as the work is: grey until colours
+ * come back. With the work's progress, a painting in progress shows exactly the
+ * colour groups already restored (composited from its own mask).
+ */
+export function artThumb(a: ArtworkDef, status: ArtStatus, pct: number, p?: ArtProgress): HTMLElement {
   const img = h('img', { src: artUrl(a, 'thumb.webp'), alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) as HTMLImageElement;
-  const grey = status === 'restored' || status === 'mastered' ? 0 : 1 - pct / 100;
-  img.style.filter = `grayscale(${grey.toFixed(2)}) sepia(${(grey * 0.18).toFixed(2)})${status === 'locked' ? ' brightness(0.92) contrast(0.8)' : ''}`;
-  return h('div', { class: `thumb-frame st-${status}` }, img, status === 'locked' ? h('span', { class: 'lock' }, svg(ICONS.lock)) : null);
+  const done = status === 'restored' || status === 'mastered';
+  if (!done) img.style.filter = `grayscale(1) sepia(0.16)${status === 'locked' ? ' brightness(0.8) contrast(0.75)' : ''}`;
+  if (status === 'in-progress' && p) {
+    progressThumbUrl(a, p).then((url) => {
+      img.style.filter = '';
+      img.src = url;
+    }).catch(() => (img.style.filter = `grayscale(${(1 - pct / 100).toFixed(2)})`));
+  }
+  const mark = status === 'locked' ? h('span', { class: 'lock' }, svg(ICONS.lock))
+    : status === 'restored' ? h('span', { class: 'seal ok', title: 'Restored' }, svg(ICONS.check))
+    : status === 'mastered' ? h('span', { class: 'seal gold', title: 'Mastered' }, svg(ICONS.star))
+    : null;
+  return h('div', { class: `thumb-frame st-${status}` }, img, mark);
 }
 
 /** Shared "about this painting" card (museum and restoration screen). */
@@ -52,6 +67,9 @@ export class MuseumScreen {
   private tourAt = 0;
   private btnGallery: HTMLButtonElement;
   private btnLayout: HTMLButtonElement;
+  private tabs = h('nav', { class: 'hall-tabs', 'aria-label': 'Museum halls' });
+  /** One hall is on show at a time (with its neighbours a tap away). */
+  private hallAt = 0;
   compact = false;
 
   constructor(parent: HTMLElement, private hooks: MuseumHooks) {
@@ -64,7 +82,8 @@ export class MuseumScreen {
     this.root = h('div', { class: 'screen museum', role: 'region', 'aria-label': 'Museum' },
       h('header', { class: 'screen-head' },
         h('button', { class: 'icon-btn', 'aria-label': 'Back', onClick: () => hooks.back() }, svg(ICONS.back)),
-        h('h1', {}, 'Your Museum'), h('span', { class: 'grow' }), this.btnLayout, this.btnGallery, this.count),
+        h('h1', {}, 'Your Museum'), h('span', { class: 'grow' }), this.count, this.btnLayout, this.btnGallery),
+      this.tabs,
       this.body);
     this.viewer = h('div', { class: 'viewer', role: 'dialog', 'aria-label': 'Painting viewer', tabindex: '-1' });
     // Gallery View has no controls: tap the right/left side (or use the arrow keys) to walk, Escape or the top area closes.
@@ -86,6 +105,10 @@ export class MuseumScreen {
 
   open(progress: Record<string, ArtProgress>, focusId?: string): void {
     this.progress = progress;
+    // Open on the hall of the work in focus, else the hall where restoration continues.
+    const focus = (focusId && ARTWORKS.find((a) => a.id === focusId)) || ARTWORKS.find((a) => ['in-progress', 'available'].includes(artStatus(a, ARTWORKS, progress)));
+    const halls = this.halls();
+    this.hallAt = Math.max(0, focus ? halls.indexOf(focus.hall) : 0);
     this.render();
     this.root.classList.add('show');
     const el = focusId ? this.body.querySelector<HTMLElement>(`[data-id="${focusId}"]`) : null;
@@ -121,20 +144,48 @@ export class MuseumScreen {
     this.show(this.tour[this.tourAt], true);
   }
 
+  private halls(): string[] {
+    return HALLS.filter((hall) => ARTWORKS.some((a) => a.hall === hall));
+  }
+
+  /** Show another hall (tabs, arrows or keyboard). */
+  goHall(i: number): void {
+    const halls = this.halls();
+    this.hallAt = (i + halls.length) % halls.length;
+    this.render();
+    this.body.scrollTop = 0;
+  }
+
   private render(): void {
-    const done = ARTWORKS.filter((a) => ['restored', 'mastered'].includes(artStatus(a, ARTWORKS, this.progress))).length;
-    this.count.textContent = `${done} of ${ARTWORKS.length} restored`;
+    const isDone = (a: ArtworkDef) => ['restored', 'mastered'].includes(artStatus(a, ARTWORKS, this.progress));
+    const done = ARTWORKS.filter(isDone).length;
+    this.count.textContent = `${done} / ${ARTWORKS.length} restored`;
     this.btnGallery.disabled = done === 0;
-    this.body.innerHTML = '';
-    let n = 0;
-    for (const hall of HALLS) {
+    const halls = this.halls();
+    this.tabs.innerHTML = '';
+    halls.forEach((hall, i) => {
       const works = ARTWORKS.filter((a) => a.hall === hall);
-      if (!works.length) continue;
-      const restored = works.filter((a) => ['restored', 'mastered'].includes(artStatus(a, ARTWORKS, this.progress))).length;
-      const wall = h('div', { class: 'wall' });
-      for (const a of works) wall.append(this.card(a));
-      this.body.append(h('section', { class: `hall tone-${n++ % 4}` }, h('div', { class: 'hall-head' }, h('h2', {}, hall), h('span', { class: 'meta' }, `${restored} / ${works.length}`)), wall));
-    }
+      const r = works.filter(isDone).length;
+      const open = works.some((a) => artStatus(a, ARTWORKS, this.progress) !== 'locked');
+      this.tabs.append(h('button', { class: `hall-tab${i === this.hallAt ? ' on' : ''}${open ? '' : ' closed'}`, 'aria-pressed': String(i === this.hallAt), 'aria-label': `${hall}, ${r} of ${works.length} restored`, onClick: () => this.goHall(i) },
+        h('span', { class: 'ht-name' }, hall), h('span', { class: 'ht-count' }, `${r}/${works.length}`)));
+    });
+    requestAnimationFrame(() => {
+      // Centre the current hall's tab without scrolling anything else.
+      const on = this.tabs.querySelector<HTMLElement>('.on');
+      if (on) this.tabs.scrollLeft = on.offsetLeft - (this.tabs.clientWidth - on.offsetWidth) / 2;
+    });
+    this.body.innerHTML = '';
+    const hall = halls[this.hallAt];
+    const works = ARTWORKS.filter((a) => a.hall === hall);
+    const restored = works.filter(isDone).length;
+    const wall = h('div', { class: 'wall' });
+    for (const a of works) wall.append(this.card(a));
+    const prev = h('button', { class: 'hall-arrow prev icon-btn', 'aria-label': 'Previous hall', onClick: () => this.goHall(this.hallAt - 1) }, svg(ICONS.back));
+    const next = h('button', { class: 'hall-arrow next icon-btn', 'aria-label': 'Next hall', onClick: () => this.goHall(this.hallAt + 1) }, svg(ICONS.chev));
+    this.body.append(h('section', { class: `hall tone-${this.hallAt % 4}` },
+      h('div', { class: 'hall-head' }, prev, h('h2', {}, hall), h('span', { class: 'meta' }, `${restored} / ${works.length} restored`), next),
+      wall));
   }
 
   private card(a: ArtworkDef): HTMLElement {
@@ -143,7 +194,8 @@ export class MuseumScreen {
     const pct = restoredPercent(a, p);
     const badge = st === 'in-progress' ? `In progress · ${pct}%` : STATUS_TEXT[st];
     const b = h('button', { class: `art-card st-${st}`, 'data-id': a.id, 'aria-label': `${a.title}, ${a.artist}. ${badge}`, onClick: () => this.detail(a) },
-      artThumb(a, st, pct),
+      h('span', { class: 'hang', 'aria-hidden': 'true' }),
+      artThumb(a, st, pct, p),
       h('div', { class: 'art-card-text' },
         h('div', { class: 'ac-title' }, st === 'locked' ? 'Awaiting restoration' : a.title),
         h('div', { class: 'ac-sub' }, st === 'locked' ? `No. ${a.order + 1}` : `${a.artist} · ${a.year}`),
@@ -162,7 +214,7 @@ export class MuseumScreen {
     } else {
       const done = st === 'restored' || st === 'mastered';
       const pct = restoredPercent(a, p);
-      const thumb = artThumb(a, st, pct);
+      const thumb = artThumb(a, st, pct, p);
       thumb.classList.add('detail-thumb');
       if (done) {
         thumb.setAttribute('role', 'button');
