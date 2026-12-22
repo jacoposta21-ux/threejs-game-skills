@@ -474,3 +474,12 @@ body.dark .hall.tone-3 { --wall-tint: #282B30; }
 .reserve-btn:hover { color: var(--ink); border-color: var(--ink-soft); }
 .reserve-sw { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2); }
 .restore.compact .reserve-btn, .restore.portrait .reserve-btn { margin-top: 3px; min-height: 26px; }
+/* Many colours on a phone: wrap the palette into rows instead of hiding chips off-screen. */
+.restore.portrait .palette.many { flex-wrap: wrap; overflow-x: visible; justify-content: center; gap: 3px 4px; }
+.restore.portrait .palette.many .pchip { width: 34px; height: 38px; }
+.restore.portrait .palette.many .pswatch { width: 22px; height: 22px; }
+.restore.portrait .palette.many .pnum { font-size: 0.6rem; }
+/* Creative Studio on phones: the three actions sit in one row of icons + short words. */
+.restore.portrait .studio-bar { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+.restore.portrait .studio-bar .btn { flex: 1 1 30%; min-height: 40px; padding: 0 6px; font-size: 0.7rem; }
+.restore.portrait .palette.many { padding-right: 46px; }

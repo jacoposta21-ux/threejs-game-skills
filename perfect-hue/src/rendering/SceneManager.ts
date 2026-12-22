@@ -131,6 +131,8 @@ export class SceneManager {
       this.running = !document.hidden;
       if (this.running) {
         this.lastFrame = performance.now();
+        // Exactly one frame chain: drop the callback queued before the tab was hidden.
+        cancelAnimationFrame(this.rafId);
         this.loop();
       }
     });
@@ -254,6 +256,7 @@ export class SceneManager {
     const availH = Math.max(100, h - this.insets.top - this.insets.bottom);
     const aspect = availW / availH;
     let best: { rows: number[][]; side: boolean; score: number } | null = null;
+    this.spread = 1;
     // Targets prefer the last row; others fill earlier rows.
     const order = this.tubes.map((_t, i) => i).sort((a, b) => Number(this.tubes[a].isTarget) - Number(this.tubes[b].isTarget));
     for (const side of [false, true]) {
@@ -277,13 +280,20 @@ export class SceneManager {
     }
     this.rows = best!.rows;
     this.sideJar = best!.side;
+    // When height is the limit, spread the dispensers into the spare width:
+    // same size, wider gaps, so every dispenser gets a broader touch area.
+    this.spread = 1;
+    const size = this.measure(this.rows, this.sideJar);
+    const room = (aspect * size.h) / size.w;
+    this.spread = Math.max(1, Math.min(1.6, room * 0.92));
     this.placeRows();
     this.rebuildShelves();
     this.fitCamera();
   }
 
+  private spread = 1;
   private spacing(): number {
-    return this.tubes[0].shape.spec.radius * 2 + 0.42;
+    return (this.tubes[0].shape.spec.radius * 2 + 0.42) * this.spread;
   }
 
   private rowHeight(row: number[], side: boolean, last: boolean): number {
@@ -498,7 +508,7 @@ export class SceneManager {
   // ---------------------------------------------------------------- loop
   private loop = (): void => {
     if (!this.running) return;
-    requestAnimationFrame(this.loop);
+    this.rafId = requestAnimationFrame(this.loop);
     const now = performance.now();
     this.frame++;
     if (this.pour.busy || this.paused) this.lastActivity = now;
@@ -526,6 +536,7 @@ export class SceneManager {
     this.lastActivity = performance.now();
   }
   private lastActivity = 0;
+  private rafId = 0;
 
   /** Adaptive resolution: drop the pixel ratio when frames are consistently slow. */
   private adapt(now: number): void {

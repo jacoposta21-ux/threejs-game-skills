@@ -133,6 +133,7 @@ export function installTestHooks(app: any): void {
         pass: app.art?.pass ?? 0,
       }),
       app,
+      db: { ARTWORKS, artworkById, recipeUnits },
     };
   }
 

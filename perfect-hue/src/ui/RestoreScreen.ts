@@ -148,6 +148,17 @@ export class RestoreScreen {
       this.score, this.studioBar);
     this.labPanel.append(this.labTop, this.tags, this.actions);
     this.root = h('div', { class: 'restore' }, this.artPanel, this.labPanel, this.coach, this.card);
+    // The comparison panel changes height (hint line, Paint Reserve): re-fit the lab.
+    if (typeof ResizeObserver !== 'undefined') {
+      let last = 0;
+      new ResizeObserver(() => {
+        const hgt = Math.round(this.labTop.getBoundingClientRect().height);
+        if (hgt !== last && this.root.style.display !== 'none') {
+          last = hgt;
+          this.layout();
+        }
+      }).observe(this.labTop);
+    }
     this.root.style.display = 'none';
     parent.append(this.root);
   }
@@ -252,6 +263,7 @@ export class RestoreScreen {
         h('button', { class: 'btn small', onClick: () => this.hooks.exportPng?.() }, svg(ICONS.download), 'Export PNG'));
     }
     this.palette.innerHTML = '';
+    this.palette.classList.toggle('many', a.groups.length > 8);
     this.chips = a.groups.map((g, i) => {
       const b = h('button', { class: 'pchip', 'data-g': String(i), onClick: () => this.hooks.select(i) },
         h('span', { class: 'pswatch', style: `background:${g.target}` }), h('span', { class: 'pnum' }, String(i + 1)), h('span', { class: 'pstate' }));

@@ -337,11 +337,13 @@ export class App {
   async openArtwork(a: ArtworkDef, mode: 'restore' | 'studio', creation: Creation | null = null): Promise<void> {
     const sid = ++this.session;
     const from = this.screen;
-    this.toasts.show(`Opening ${a.title}…`, undefined, 1400);
+    const hideOpening = this.toasts.show(`Opening ${a.title}…`, undefined, 4000);
     let assets: ArtworkAssets;
     try {
       assets = await loadArtwork(a);
+      hideOpening();
     } catch {
+      hideOpening();
       if (this.alive(sid)) this.toasts.show('This painting could not be loaded. Check your connection and try again.', undefined, 3600);
       return;
     }
@@ -543,7 +545,12 @@ export class App {
     if (first) this.save.data.stats.colorsRestored++;
     const complete = isComplete(a, p);
     if (complete && !p.completed) p.completed = new Date().toISOString();
-    this.save.save();
+    if (complete && first) {
+      // Recorded now, so leaving during the closing animation loses nothing.
+      this.save.data.stats.paintingsCompleted++;
+      this.save.data.stats.tutorialSeen = true;
+    }
+    this.save.save(complete && first);
     // Jar confirmation: a soft sparkle, then the jar empties into the canvas.
     const jarIdx = this.ctrl.state.tubes.length - 1;
     this.scene.particles.sparkle(this.scene.worldTop(jarIdx), new THREE.Color(m.mix[0], m.mix[1], m.mix[2]), 26);
@@ -580,11 +587,8 @@ export class App {
 
   private async finishPainting(sid: number): Promise<void> {
     const a = this.art!;
-    this.save.data.stats.paintingsCompleted++;
     const p = this.progressFor(a);
     this.setCoach(-1);
-    this.save.data.stats.tutorialSeen = true;
-    this.save.save(true);
     this.cg.setGameplay(false);
     this.cg.happytime();
     this.audio.levelComplete(3);
