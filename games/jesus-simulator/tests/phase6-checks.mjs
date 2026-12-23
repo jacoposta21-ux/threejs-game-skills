@@ -186,8 +186,10 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
     fed = ev.filter((e) => e.name === 'npc:fetched' && e.hungry).length;
   }
   // a missed E press on a slow frame leaves no dialogue: retry until Hiram answers
+  let hiramTalk = null;
   for (let i = 0; i < 3; i += 1) {
     const t = await talk('npc.hiram');
+    hiramTalk = t;
     if (t && t.npc === 'npc.hiram') break;
     await closeTalk();
   }
@@ -195,7 +197,7 @@ export async function phase6Checks({ page, check, diag, waitFrames, out }) {
   await closeTalk();
   ev = ev.concat(await events());
   check('Bread for the Caravan: six travellers fed from one loaf', fed >= 6 && ev.some((e) => e.name === 'mission:done' && e.missionId === 'mission.caravan'),
-    `fed=${fed} progress=${ev.filter((e) => e.name === 'mission:progress').map((e) => e.progress).join(',')}`);
+    `talk=${JSON.stringify(hiramTalk)} fed=${fed} progress=${ev.filter((e) => e.name === 'mission:progress').map((e) => e.progress).join(',')}`);
 
   // 6. the centurion's servant: Gaius gives a pass, the fort lets you in, Healing Touch on Philo
   await setup(() => window.__JESUS_SIM__.session.romans.setActive(true));

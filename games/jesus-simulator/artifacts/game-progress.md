@@ -268,3 +268,27 @@ Final results on the shipped build: playtest 73/73, supercheck 9/9, layout 121/1
 - Accepting a quest resets earlier effects: wedding jars back to water, Philo sick again, caravan travellers hungry again, the farm donkey wanders off even if you were riding it.
 - Found during regression: a galloping ride stopped dead against someone in front now knocks them over (contact the controller did not report). Test fixes: riding turn under a half turn, chaos check stays near villagers.
 - Verification (sequential): playtest 73/73, layout 121/121, review4 10/10, super 9/9, review3 10/10, review2 9/9, platform 10/10, adblock 4/4, sdk-real 5/5, mobile 16/16, onboarding 10/10, ride-clip 4/4, props-npc, hair pass. One phase-6-only run failed Fishers of Men once (not reproduced in the full run).
+
+## Independent audit fixes (before the next CrazyGames submission)
+
+- Philo: the `healed.npc.philo` flag is cleared from both flag copies when the mission is accepted, so a reload no longer heals him again. Miracle steps that were already done before their turn (Philo healed on the way in, jars turned before reaching the feast) count when that step comes.
+- Simon and Bartholomew always join, even with 12 followers: the newest follower who only tagged along goes home, so the group stays at 12. Older saves where a finished mission's disciple is missing get that disciple back on load.
+- Ads:
+  - one request at a time, locked from the request itself (not from adStarted);
+  - late or duplicate callbacks are ignored;
+  - a late `hasAdblock` answer, or an adError with an adblock code, sets adblock and redraws the open map or pause menu;
+  - a failed fast-travel ad under adblock says so.
+- Caravan: each fed traveller is saved, and on load the counter equals the travellers who have eaten.
+- A ride you were on when saving waits beside you after a reload, instead of going back to its stable.
+- Tests:
+  - new `npm run test:audit5` (14 checks): out-of-order actions, saves and reloads mid-mission, follower cap, legacy save, slow, late, duplicate and failed ads, late adblock, adblock error codes;
+  - the old build fails 12 of these 14 checks.
+- Regression:
+  - all suites pass: audit5 14, review4 10, super 9, review3 10, review2 9, platform 10, adblock 4, sdk-real 5, mobile 16, onboarding 10, layout 121, ride-clip 4, props-npc, hair.
+  - adblock test updated: once an adblock-coded ad error is seen, the rewarded ad is refused.
+- Repeated full playtests (73 checks each), 16 runs on this build:
+  - 7 were clean;
+  - the others each had 1–3 timing failures on this slow software-rendered machine, a different set each run;
+  - the pre-audit build, run with the same tests, also failed (2 of 5 runs had the same caravan and followers failures);
+  - in the final interleaved A/B run, the new build was clean 2 of 2.
+- Several playtest checks were hardened (retry a missed E press, longer windows for random perception and slow frames). Game code was not changed for them.
