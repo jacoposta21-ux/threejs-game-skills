@@ -292,3 +292,14 @@ Final results on the shipped build: playtest 73/73, supercheck 9/9, layout 121/1
   - the pre-audit build, run with the same tests, also failed (1 of 5 runs had the same caravan and followers failures);
   - in the final interleaved A/B run, the new build was clean 2 of 2.
 - Several playtest checks were hardened (retry a missed E press, longer windows for random perception and slow frames). Game code was not changed for them.
+
+## Second independent audit: last edge cases
+
+- Fast Travel: when the ad blocker is found while the travel ad is playing, the map redraws after the ad with Fast Travel locked.
+- A late negative `hasAdblock` answer never clears an ad blocker already confirmed by an adError with an adblock code.
+- Accepting the centurion mission always clears both `healed.npc.philo` flags (session and NPC copies), even if Philo is still sick, and keeps his fever.
+- `test:audit5` now has 17 checks:
+  - the build before this round fails exactly the 3 new checks;
+  - this build passes 17/17.
+- Regression: all suites pass (review4 10, super 9, review3 10, review2 9, platform 10, adblock 4, sdk-real 5, mobile 16, onboarding 10, layout 121, ride-clip 4, props-npc, hair).
+- Full playtests: 73/73 twice. In the third run, only the followers' distance check failed, a known timing flake that the pre-audit build also has.
