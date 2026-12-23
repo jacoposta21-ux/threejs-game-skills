@@ -1207,7 +1207,10 @@ export class GameSession {
       return 'adblock';
     }
     if (this.platform.supportsAds) {
+      const blockedBefore = this.platform.adblock;
       const res = await this.runAd('rewarded', 'travel');
+      // the ad blocker was found while the ad was up (the map could not redraw then): redraw it now
+      if (this.platform.adblock !== blockedBefore) this.refreshAdUi();
       if (res !== 'shown') {
         if (this.platform.adblock) this.ui.toast('Turn off your ad blocker to use Fast Travel.', 'travel-adblock', 4);
         else this.ui.toast('The road stays long this time. Try again later.', 'travel-none', 3);
@@ -1248,9 +1251,11 @@ export class GameSession {
       }
       if (st.kind === 'miracle' && st.npc) {
         const n = this.npcs.byId.get(st.npc);
-        if (n && !n.injured && n.def.injured) {
-          n.injured = { kind: n.def.injured, label: n.def.injured === 'fever' ? 'fever' : 'injured' };
-          // both copies: the session's flags (from the save) and the people's own, or a reload heals him again
+        if (n && n.def.injured) {
+          // whatever his state (healed, or a healed flag left over while still sick): the fever is back
+          // and both copies of the flag go (the session's, from the save, and the people's own),
+          // or a reload would heal him again
+          if (!n.injured) n.injured = { kind: n.def.injured, label: n.def.injured === 'fever' ? 'fever' : 'injured' };
           delete this.npcs.flags[`healed.${n.id}`];
           delete this.flags[`healed.${n.id}`];
         }

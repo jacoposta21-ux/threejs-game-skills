@@ -38,6 +38,9 @@ const errors = [];
  *  error     adStarted, then adError (code other)
  *  lateblock hasAdblock answers true only later, while the map is open
  *  codeblock hasAdblock says no, but every ad fails with adError code 'adblock'
+ *  blockduring hasAdblock answers only when the test says so; the travel ad starts, the ad blocker
+ *              is found while it plays, then the ad fails (no code)
+ *  latefalse   hasAdblock answers "no" only later, after a rewarded ad already failed with code 'adblock'
  */
 async function open(mode, { fresh = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -55,14 +58,15 @@ async function open(mode, { fresh = true } = {}) {
       game: { settings: { muteAudio: false }, loadingStart() {}, loadingStop() {}, gameplayStart() { calls.push('gameplayStart'); }, gameplayStop() { calls.push('gameplayStop'); }, happytime() {}, addSettingsChangeListener() {} },
       ad: {
         // lateblock: the answer comes only when the test says so (long after the loading screen)
-        hasAdblock: () => (m === 'lateblock' ? new Promise((r) => { window.__adblockAnswer = r; }) : Promise.resolve(false)),
+        hasAdblock: () => (m === 'lateblock' || m === 'blockduring' || m === 'latefalse' ? new Promise((r) => { window.__adblockAnswer = r; }) : Promise.resolve(false)),
         requestAd: (type, cb) => {
           calls.push(`ad:${type}`);
           if (m === 'slow') { later(600, () => cb.adStarted?.()); later(1000, () => cb.adFinished?.()); }
           else if (m === 'late') { later(30, () => cb.adError?.({ code: 'other' })); later(120, () => cb.adStarted?.()); later(200, () => cb.adFinished?.()); later(260, () => cb.adFinished?.()); }
           else if (m === 'dup') { later(20, () => cb.adStarted?.()); later(200, () => cb.adFinished?.()); later(260, () => cb.adFinished?.()); later(320, () => cb.adStarted?.()); later(380, () => cb.adFinished?.()); }
           else if (m === 'error') { later(20, () => cb.adStarted?.()); later(250, () => cb.adError?.({ code: 'other' })); }
-          else if (m === 'codeblock' && type === 'rewarded') later(30, () => cb.adError?.({ code: 'adblock' }));
+          else if ((m === 'codeblock' || m === 'latefalse') && type === 'rewarded') later(30, () => cb.adError?.({ code: 'adblock' }));
+          else if (m === 'blockduring') { later(20, () => cb.adStarted?.()); later(150, () => window.__adblockAnswer?.(true)); later(300, () => cb.adError?.({ code: 'other' })); }
           else { later(20, () => cb.adStarted?.()); later(200, () => cb.adFinished?.()); }
         },
       },
@@ -386,6 +390,69 @@ async function adCase(mode, fn) {
   });
   await ctx.close();
   check('adError with an adblock code: no trip, Fast Travel locked in the open map, no more ad requests, no Faith video card', /^error/.test(r.res) && r.second === 'adblock' && r.adblock && r.disabled && /ad blocker/i.test(r.text) && r.moved < 0.5 && r.ads === 1 && !r.card, JSON.stringify(r));
+}
+
+{
+  // the ad blocker is found while the travel ad is playing: the map redraws once the ad is over
+  const { ctx, page } = await open('blockduring');
+  const r = await page.evaluate(async () => {
+    const s = window.__JESUS_SIM__.session;
+    s.player.teleport(-60, window.__JESUS_SIM__.terrainHeight(-60, 40) + 0.2, 40, 0);
+    await window.__tick(0.1);
+    s.openMap();
+    await new Promise((res) => setTimeout(res, 50));
+    const before = document.querySelector('[data-travel="landmark.market"]')?.disabled;
+    const p0 = { x: s.playerState.position.x, z: s.playerState.position.z };
+    const res = await s.fastTravel('landmark.market');
+    await new Promise((x) => setTimeout(x, 50));
+    const b = document.querySelector('[data-travel="landmark.market"]');
+    const second = await s.fastTravel('landmark.market');
+    return { before, res, second, screen: s.screen, adblock: s.platform.adblock, disabled: b?.disabled, text: b?.textContent, note: document.querySelector('#travel .travel-note.warn')?.textContent || '', moved: +Math.hypot(s.playerState.position.x - p0.x, s.playerState.position.z - p0.z).toFixed(2), ads: window.__sdkCalls.filter((x) => x.startsWith('ad:')).length };
+  });
+  await page.screenshot({ path: `${out}/adblock-during-ad-map.png` });
+  await ctx.close();
+  check('Ad blocker found during the travel ad: the map redraws after it with Fast Travel locked', r.before === false && /^error/.test(r.res) && r.second === 'adblock' && r.screen === 'map' && r.adblock && r.disabled && /ad blocker/i.test(r.text) && /turn off your ad blocker/i.test(r.note) && r.moved < 0.5 && r.ads === 1, JSON.stringify(r));
+}
+{
+  // an ad already failed with an adblock code: a late "no ad blocker" from hasAdblock does not undo it
+  const { ctx, page } = await open('latefalse');
+  const r = await page.evaluate(async () => {
+    const s = window.__JESUS_SIM__.session;
+    s.player.teleport(-60, window.__JESUS_SIM__.terrainHeight(-60, 40) + 0.2, 40, 0);
+    await window.__tick(0.1);
+    s.openMap();
+    await new Promise((res) => setTimeout(res, 50));
+    const res = await s.fastTravel('landmark.market');
+    const confirmed = s.platform.adblock;
+    window.__adblockAnswer(false);
+    await new Promise((x) => setTimeout(x, 200));
+    const b = document.querySelector('[data-travel="landmark.market"]');
+    const second = await s.fastTravel('landmark.market');
+    return { res, confirmed, adblock: s.platform.adblock, disabled: b?.disabled, text: b?.textContent, second, ads: window.__sdkCalls.filter((x) => x.startsWith('ad:')).length };
+  });
+  await ctx.close();
+  check('A late "no ad blocker" answer never overrides an adblock ad error', /^error/.test(r.res) && r.confirmed && r.adblock && r.disabled && /ad blocker/i.test(r.text) && r.second === 'adblock' && r.ads === 1, JSON.stringify(r));
+}
+{
+  // Philo still sick but with healed flags left over in both copies: accepting clears both and keeps the fever
+  const { ctx, page } = await open('none');
+  const pre = await S(page, async () => {
+    const s = window.__JESUS_SIM__.session;
+    s.flags['healed.npc.philo'] = true;
+    s.npcs.flags['healed.npc.philo'] = true;
+    return { injured: !!s.npcs.byId.get('npc.philo').injured, flag: true };
+  });
+  await S(page, async () => window.__JESUS_SIM__.session.missions.accept('mission.centurion'));
+  const onAccept = await S(page, async () => { const s = window.__JESUS_SIM__.session; const n = s.npcs.byId.get('npc.philo'); return { injured: n.injured?.kind || null, a: !!s.flags['healed.npc.philo'], b: !!s.npcs.flags['healed.npc.philo'] }; });
+  await reload(page);
+  const afterReload = await philoState(page);
+  const step0 = await goToMarker(page, 'mission.centurion');
+  await healPhilo(page);
+  const step1 = await mstate(page, 'mission.centurion');
+  await ctx.close();
+  check('Centurion: accepting clears both healed flags whatever Philo\'s health, the fever stays, then the heal counts',
+    pre.injured && onAccept.injured === 'fever' && !onAccept.a && !onAccept.b && afterReload.injured && !afterReload.flag && step0.step === 1 && step1.step === 2,
+    JSON.stringify({ pre, onAccept, afterReload, step0, step1 }));
 }
 
 check('No console or page errors', errors.length === 0, errors.slice(0, 5).join(' | '));

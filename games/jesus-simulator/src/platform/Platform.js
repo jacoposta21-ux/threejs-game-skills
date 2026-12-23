@@ -52,6 +52,7 @@ class BasePlatform {
     this.adPlaying = false;
     this.adPending = false; // an ad was requested and has not ended yet (set at the request, not at adStarted)
     this.adblock = false;
+    this.adblockConfirmed = false; // an ad failed with an adblock code: detection results cannot clear it
     this.onAdblockChange = null;
     this.log = [];
     this.muted = false;
@@ -139,8 +140,9 @@ export class CrazyGamesPlatform extends BasePlatform {
     try {
       const blocked = Promise.resolve(sdk.ad?.hasAdblock?.());
       const early = await Promise.race([blocked.then((v) => ({ v })), new Promise((r) => setTimeout(() => r(null), 1500))]);
-      if (early) this.adblock = !!early.v;
-      else blocked.then((v) => this.setAdblock(v, 'late detection'), () => {});
+      if (early) this.adblock = !!early.v || this.adblockConfirmed;
+      // a late "no ad blocker" never undoes one an ad error has already confirmed
+      else blocked.then((v) => { if (v || !this.adblockConfirmed) this.setAdblock(v, 'late detection'); }, () => {});
     } catch {
       this.adblock = false;
     }
@@ -211,7 +213,10 @@ export class CrazyGamesPlatform extends BasePlatform {
           adError: (err) => {
             if (settled) return;
             const code = String(err?.code ?? err ?? '');
-            if (/adblock/i.test(code)) this.setAdblock(true, `adError ${code}`);
+            if (/adblock/i.test(code)) {
+              this.adblockConfirmed = true;
+              this.setAdblock(true, `adError ${code}`);
+            }
             finish(`error${code ? `: ${code}` : ''}`);
           },
         });
