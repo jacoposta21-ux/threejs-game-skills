@@ -289,6 +289,6 @@ Final results on the shipped build: playtest 73/73, supercheck 9/9, layout 121/1
 - Repeated full playtests (73 checks each), 16 runs on this build:
   - 7 were clean;
   - the others each had 1–3 timing failures on this slow software-rendered machine, a different set each run;
-  - the pre-audit build, run with the same tests, also failed (2 of 5 runs had the same caravan and followers failures);
+  - the pre-audit build, run with the same tests, also failed (1 of 5 runs had the same caravan and followers failures);
   - in the final interleaved A/B run, the new build was clean 2 of 2.
 - Several playtest checks were hardened (retry a missed E press, longer windows for random perception and slow frames). Game code was not changed for them.
