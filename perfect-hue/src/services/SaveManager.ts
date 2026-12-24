@@ -4,6 +4,9 @@
  * instead of crashing. On CrazyGames the Data Module is the source of truth;
  * localStorage is the standalone store and a same-lineage safety copy.
  */
+import type { Daily } from '../art/Daily';
+import { frameById } from '../art/Frames';
+import { moodById } from '../art/Moods';
 import type { CrazyGamesService } from './CrazyGamesService';
 import type { ArtProgress } from '../art/Progression';
 import { PIGMENT_COUNT } from '../colors/Pigments';
@@ -60,6 +63,14 @@ export interface SaveData {
   lastArt: string;
   creations: Creation[];
   settings: Settings;
+  /** The painting of the day, and tomorrow's. */
+  daily: Daily | null;
+  /** Calendar days on which a painting was finished, oldest first. They only add up: missing a day costs nothing. */
+  days: string[];
+  /** Moods found so far, once per painting: "art:mood". */
+  moods: string[];
+  /** Frame the museum hangs its paintings in. */
+  frame: string;
   stats: { pours: number; colorsRestored: number; tutorialSeen: boolean; hintsUsed: number; paintingsCompleted: number };
 }
 
@@ -81,6 +92,10 @@ export function defaultSave(): SaveData {
     restoration: {},
     lastArt: '',
     creations: [],
+    daily: null,
+    days: [],
+    moods: [],
+    frame: 'oak',
     settings: { sfx: 0.8, music: 0.4, reducedMotion: false, highContrast: false, showNumbers: true, quality: 'auto', holdToPour: true, appearance: 'light', colorHints: true, livePreview: true, guided: true },
     stats: { pours: 0, colorsRestored: 0, tutorialSeen: false, hintsUsed: 0, paintingsCompleted: 0 },
   };
@@ -108,6 +123,9 @@ function text(v: unknown, d: string, max: number): string {
   return t || d;
 }
 const MAX_WORKS = 200;
+const MAX_DAYS = 1000;
+/** A calendar day that is not in the future (time zones aside). */
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^20\d\d-\d\d-\d\d$/.test(v) && date(v, '') === v;
 
 /** Sanitise one jar (pigment units). Returns null if empty or impossible. */
 function cleanJar(a: unknown, capacity: number, kit?: readonly number[]): number[] | null {
@@ -211,6 +229,17 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
       d.creations.push({ id: cid, art, name: text(o.name, 'Untitled', 40), tints, date: date(o.date, new Date(0).toISOString()) });
     }
   }
+  const known = (id: unknown): id is string => typeof id === 'string' && ID.test(id) && (!catalog || catalog.groups[id] !== undefined);
+  const dl = obj(r.daily);
+  if (isDay(dl.day) && known(dl.art) && known(dl.next)) d.daily = { day: dl.day, art: dl.art, next: dl.next };
+  if (Array.isArray(r.days)) d.days = [...new Set(r.days.filter(isDay))].sort().slice(-MAX_DAYS);
+  if (Array.isArray(r.moods)) {
+    d.moods = [...new Set(r.moods.filter((m): m is string => {
+      const [art, mood, more] = typeof m === 'string' ? m.split(':') : [];
+      return more === undefined && known(art) && !!moodById(mood);
+    }))];
+  }
+  if (typeof r.frame === 'string' && frameById(r.frame)) d.frame = r.frame;
   const st = obj(r.stats);
   d.stats = {
     pours: Math.floor(num(st.pours, 0, 0, 1e9)),

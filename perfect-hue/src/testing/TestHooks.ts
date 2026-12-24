@@ -51,7 +51,12 @@ export function installTestHooks(app: any): void {
         app.paint.look(99, 40);
       };
       if (name === 'menu') app.go('menu');
-      else if (name === 'museum') {
+      else if (name === 'returning') {
+        // Second day: one painting finished yesterday, today's still to do.
+        put(ARTWORKS[0].id, 99, true);
+        app.save.data.days = ['2026-01-01'];
+        app.go('menu');
+      } else if (name === 'museum') {
         ARTWORKS.slice(0, 3).forEach((a, i) => put(a.id, 99, i === 1));
         put(ARTWORKS[3].id, 2);
         app.go('museum');

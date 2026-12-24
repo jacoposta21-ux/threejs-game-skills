@@ -5,7 +5,7 @@ test('any colour completes the painting, and regions can be repainted', async ({
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?nosdk');
+  await page.goto('/?nosdk&menu');
   await page.waitForFunction(() => (window as any).__THREE_GAME_TEST_HOOKS__);
   await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.setState('paint'));
   // Vermilion: far from the Starry Night blues on purpose.
@@ -39,7 +39,7 @@ test('every one of the 53 works opens, shows all its regions and can be finished
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto('/?nosdk');
+  await page.goto('/?nosdk&menu');
   await page.waitForFunction(() => (window as any).__THREE_GAME_TEST_HOOKS__);
   const bad = await page.evaluate(async () => {
     const h = (window as any).__THREE_GAME_TEST_HOOKS__, app = h.app, out: string[] = [];

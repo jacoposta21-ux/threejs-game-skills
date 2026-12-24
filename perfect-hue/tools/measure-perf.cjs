@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   const w = +(process.argv[2] || 1366), h = +(process.argv[3] || 768);
   const b = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: w, height: h } });
-  await p.goto('http://127.0.0.1:5188/?nosdk');
+  await p.goto('http://127.0.0.1:5188/?nosdk&menu');
   await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__);
   await p.evaluate(() => window.__THREE_GAME_TEST_HOOKS__.setState('active-play'));
   const result = await p.evaluate(async () => {

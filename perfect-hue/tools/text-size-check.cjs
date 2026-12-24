@@ -14,7 +14,7 @@ const STATES = ['menu', 'tutorial', 'active-play', 'museum', 'versions', 'finale
   await Promise.all([0, 1, 2].map(async () => { for (let v = queue.shift(); v; v = queue.shift()) {
     const [w, h] = v;
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
-    await p.goto('http://127.0.0.1:5188/?nosdk');
+    await p.goto('http://127.0.0.1:5188/?nosdk&menu');
     await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__);
     for (const st of STATES) {
       await p.evaluate(async (st) => {

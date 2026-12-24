@@ -27,7 +27,7 @@ async function session(b, url, steps, log) {
   const mark = (s) => log.push(`${at()} >> ${s}`);
   await p.goto(url);
   await p.locator('#loading').waitFor({ state: 'hidden', timeout: 30000 });
-  mark(`menu visible, SDK environment = ${await p.evaluate(() => window.CrazyGames?.SDK?.environment)}`);
+  mark(`loading screen gone, SDK environment = ${await p.evaluate(() => window.CrazyGames?.SDK?.environment)}`);
   await steps(p, mark);
   await ctx.close();
 }
@@ -38,9 +38,8 @@ async function session(b, url, steps, log) {
   log.push('## Part 1 — production build (dist/, vite preview :5190)');
   await session(b, 'http://127.0.0.1:5190/?useLocalSdk=true', async (p, mark) => {
     await p.waitForTimeout(800);
-    mark('click "Play"');
-    await p.getByRole('button', { name: /^(Play|Continue)\b/ }).click();
-    await p.waitForTimeout(2500);
+    mark('a new player is already at the table');
+    await p.locator('.paint-screen canvas').waitFor({ state: 'visible' });
     mark('open the painting info popup');
     await p.getByRole('button', { name: /About|info/i }).first().click();
     await p.waitForTimeout(1000);
@@ -53,7 +52,7 @@ async function session(b, url, steps, log) {
     mark('end');
   }, log);
   log.push('', '## Part 2 — dev server (:5188), finished painting → Museum (midgame ad)');
-  await session(b, 'http://127.0.0.1:5188/?useLocalSdk=true', async (p, mark) => {
+  await session(b, 'http://127.0.0.1:5188/?useLocalSdk=true&menu', async (p, mark) => {
     await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__);
     mark('test hook: jump to a finished painting (finale)');
     await p.evaluate(() => window.__THREE_GAME_TEST_HOOKS__.setState('finale'));

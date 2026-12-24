@@ -9,14 +9,14 @@ const fs = require('fs');
 const VIEWPORTS = [[1920, 1080], [1366, 768], [1024, 768], [800, 450], [768, 1024], [844, 390], [667, 375], [390, 844], [360, 640]];
 // [label, art id, all works finished]: few pigments and regions; 20 regions; the tallest work; every pigment unlocked.
 const CASES = [['first-work', 'fine-wind', false], ['20-regions', 'moulin-galette', false], ['portrait-work', 'pearl-earring', false], ['all-unlocked', 'starry-night', true]];
-const out = process.argv[2] || 'artifacts/pass-12/viewports';
+const out = process.argv[2] || 'artifacts/pass-13/viewports';
 async function sweep(b, [w, h]) {
   const report = [], errors = [];
   const touch = w < 1000;
   const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(String(e)));
-  await p.goto('http://127.0.0.1:5188/?nosdk');
+  await p.goto('http://127.0.0.1:5188/?nosdk&menu');
   await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__);
   for (const [label, id, all] of CASES) {
     const r = await p.evaluate(async ([id, all]) => {
@@ -52,7 +52,7 @@ async function sweep(b, [w, h]) {
     const ok = !r.pageOverflow && !r.hudOverlap && r.barOnScreen && r.toolsClear && !r.unnamedButtons && !r.smallButtons && !r.clippedLabels && r.minTubeSpacingPx >= 20;
     report.push({ viewport: `${w}x${h}`, case: label, ok, ...r, screenshot: shot });
   }
-  for (const st of ['menu', 'museum', 'versions', 'painting', 'finale']) {
+  for (const st of ['returning', 'tutorial', 'museum', 'versions', 'painting', 'finale']) {
     await p.evaluate((s) => window.__THREE_GAME_TEST_HOOKS__.setState(s), st);
     await p.waitForTimeout(500);
     const r = await p.evaluate(() => ({

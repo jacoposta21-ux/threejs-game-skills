@@ -159,6 +159,8 @@ async function runPreparation(page, { state = null, seed, timeoutMs = 10_000, wa
   const deadline = Date.now() + timeoutMs;
   let hostTimer;
   try {
+    // The hooks arrive when the game has started, which on a first visit includes opening a painting.
+    if (state || seed) await page.waitForFunction(() => !!window.__THREE_GAME_TEST_HOOKS__, null, { timeout: 45000 }).catch(() => undefined);
     // A host-side deadline also covers a stalled evaluate call or blocked browser event loop.
     return await Promise.race([
       new Promise((_, reject) => {

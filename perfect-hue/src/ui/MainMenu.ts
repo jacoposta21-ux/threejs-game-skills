@@ -9,6 +9,7 @@ export interface MenuHooks {
   museum(): void;
   versions(): void;
   settings(): void;
+  daily(): void;
 }
 
 export interface MenuInfo {
@@ -20,6 +21,7 @@ export interface MenuInfo {
   painted: number;
   total: number;
   versions: number;
+  daily: { art: ArtworkDef; tints: Record<string, string>; status: ArtStatus; done: boolean };
 }
 
 /** The painted logo stroke: one sweep through the colours of the pigment set. */
@@ -42,11 +44,16 @@ export class MainMenu {
   private museumNote = h('small', {}, '');
   readonly easel = h('figure', { class: 'menu-easel', 'aria-hidden': 'true' });
   private versionsBtn: HTMLButtonElement;
+  private dailyBtn: HTMLButtonElement;
+  private dailyPic = h('span', { class: 'mb-pic' });
+  private dailyNote = h('small', {}, '');
+  private dailyTag = h('span', { class: 'mb-tag' }, 'New');
   private playBtn: HTMLButtonElement;
 
   constructor(parent: HTMLElement, hooks: MenuHooks) {
     const row = (icon: string, title: string, note: HTMLElement, fn: () => void) =>
       h('button', { class: 'menu-btn', onClick: fn }, svg(icon), h('span', { class: 'mb-text' }, h('b', {}, title), note));
+    this.dailyBtn = h('button', { class: 'menu-btn daily', onClick: () => hooks.daily() }, this.dailyPic, h('span', { class: 'mb-text' }, h('b', {}, "Today's painting"), this.dailyNote), this.dailyTag);
     this.versionsBtn = row(ICONS.palette, 'My Versions', this.versionsNote, () => hooks.versions());
     this.playBtn = h('button', { class: 'play-btn', onClick: () => hooks.play() }, svg(ICONS.play), h('span', { class: 'pb-text' }, this.playTitle, this.playSub));
     this.col = h('div', { class: 'menu-col' },
@@ -55,6 +62,7 @@ export class MainMenu {
         h('div', { class: 'logo-sub' }, 'Squeeze · Mix · Paint')),
       this.playBtn,
       h('nav', { class: 'menu-nav', 'aria-label': 'Main menu' },
+        this.dailyBtn,
         row(ICONS.museum, 'Museum', this.museumNote, () => hooks.museum()),
         this.versionsBtn),
     );
@@ -82,6 +90,11 @@ export class MainMenu {
       this.playBtn.setAttribute('aria-label', 'Visit the Museum');
       this.easel.style.display = 'none';
     }
+    const d = i.daily;
+    this.dailyPic.replaceChildren(artThumb(d.art, d.status === 'locked' ? 'available' : d.status, d.tints));
+    this.dailyNote.textContent = d.done ? `${d.art.title} · done` : d.art.title;
+    this.dailyTag.style.display = d.status === 'locked' || d.status === 'available' ? '' : 'none';
+    this.dailyBtn.setAttribute('aria-label', `Today's painting: ${d.art.title}, ${d.art.artist}${d.done ? ', done' : ''}`);
     this.museumNote.textContent = `${i.painted} / ${i.total} painted`;
     this.versionsNote.textContent = i.versions ? `${i.versions} saved` : 'Finish a painting to save one';
     this.versionsBtn.classList.toggle('muted', !i.versions);

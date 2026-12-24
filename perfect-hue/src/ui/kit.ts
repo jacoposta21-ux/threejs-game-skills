@@ -49,3 +49,8 @@ export function kitImg(key: KitKey, cls = '', alt = ''): HTMLImageElement {
   if (cls) i.className = cls;
   return i;
 }
+
+/** The picture frame hung in the museum (see art/Frames): oak is the kit's own. */
+export function frameUrl(id: string): string {
+  return id === 'oak' ? kitUrl('frame') : new URL(`${import.meta.env.BASE_URL}atelier/frames/${id}.webp`, document.baseURI).href;
+}

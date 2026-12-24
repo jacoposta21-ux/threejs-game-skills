@@ -35,6 +35,16 @@ export interface PaintStudioDeps {
   save(a: ArtworkDef, tints: Record<string, string>, asNew: boolean): boolean;
   next(a: ArtworkDef): void;
   museum(a: ArtworkDef): void;
+  /** The first steps are done (or skipped). */
+  guided(): void;
+  /** A finished canvas is being looked at: what it brought, and what comes next. */
+  finished(a: ArtworkDef, tints: Record<string, string>): FinishInfo;
+}
+
+export interface FinishInfo {
+  moods: { name: string; color: string; fresh: boolean }[];
+  lines: { icon: string; text: string; good?: boolean }[];
+  next: { title: string; thumb: HTMLElement } | null;
 }
 
 export interface OpenOptions {
@@ -45,10 +55,12 @@ export interface OpenOptions {
   mixes: number[][];
   /** Show the four first steps. */
   tutorial: boolean;
+  /** An idea to try, shown for a moment. */
+  idea?: string;
 }
 
 type Drag =
-  | { kind: 'carry'; tool: ToolKind; index: number }
+  | { kind: 'carry'; tool: ToolKind; index: number; hold?: number }
   | { kind: 'squeeze'; index: number; x: number; y: number; hold: number; laid: number }
   | { kind: 'knife'; x: number; y: number }
   | { kind: 'dip'; x: number; y: number }
@@ -61,6 +73,10 @@ interface Swatch { rgb: RGB; mix: number[]; where: string }
 
 const BRUSHES = [{ name: 'S', px: 11 }, { name: 'M', px: 19 }, { name: 'L', px: 32 }];
 const MAX_PALETTE_STEPS = 10;
+/** Holding a resting tube this long squeezes it straight onto the palette. */
+const HOLD_MS = 280;
+const SPOTS = [[86, 62], [108, 62], [97, 80], [120, 78], [76, 80], [130, 60], [98, 44], [120, 44], [78, 46], [140, 78]].map(([x, y]) => ({ x, y }));
+const HAND_ICON = '<svg viewBox="0 0 48 56"><path d="M17 30V8.5a4.5 4.5 0 0 1 9 0V24l12.4 3.1A6 6 0 0 1 43 33l-1.6 12.2A9 9 0 0 1 32.500 53H25a10 10 0 0 1-8-4L6.200 34.600a4.300 4.300 0 0 1 6.400-5.700z" fill="#FFF8EA" stroke="#3A2614" stroke-width="2.600" stroke-linejoin="round"/></svg>';
 
 /**
  * The studio: squeeze paint onto a wooden palette, mix it with a palette knife,
@@ -104,6 +120,10 @@ export class PaintStudio {
   private steps: Step[] = [];
   private slow = 0;
   private coachRoom = 0;
+  /** Where paint was last laid or worked on the palette (grid units): the guide points there. */
+  private spot = { x: 99, y: 60 };
+  private hand = h('div', { class: 'ps-hand', 'aria-hidden': 'true' }, svg(HAND_ICON));
+  private handPose = '';
   /** Paint left on the palette, for coming back to the same work. */
   private stash: { id: string; pigments: string; amt: Float32Array } | null = null;
 
@@ -128,7 +148,9 @@ export class PaintStudio {
   private simWord = h('small', {});
   private simBox: HTMLDivElement;
   private dots = h('div', { class: 'ps-dots', role: 'group', 'aria-label': 'Regions of the painting' });
-  private coachEl = h('div', { class: 'ps-coach', 'aria-live': 'polite' });
+  private coachMsg = h('span', {});
+  private skipBtn = h('button', { class: 'ps-skip', onClick: () => this.setCoach(-1) }, 'Skip');
+  private coachEl = h('div', { class: 'ps-coach', 'aria-live': 'polite' }, this.coachMsg, this.skipBtn);
   private finishBtn: HTMLButtonElement;
   private hintBtn: HTMLButtonElement;
   private top: HTMLDivElement;
@@ -177,7 +199,7 @@ export class PaintStudio {
       sq('clean', ICONS.trash, 'Clean', () => this.clean(), 'Wipe the palette clean'),
       compare,
       sq('view', ICONS.fit, 'Canvas', () => this.toggleFocus(), 'Switch between palette and canvas view (V)'));
-    this.root = h('div', { class: 'screen paint-screen' }, this.top, this.info, this.coachEl, this.bar);
+    this.root = h('div', { class: 'screen paint-screen' }, this.top, this.info, this.coachEl, this.bar, this.hand);
     parent.append(this.root);
     this.root.prepend(canvas);
     this.bindPointer(canvas);
@@ -229,8 +251,10 @@ export class PaintStudio {
     this.buildDots();
     this.updateHud();
     this.select(null);
+    this.coach = -1;
     this.setCoach(o.tutorial ? 0 : -1);
     this.layout();
+    if (o.idea && !o.tutorial) this.tip(o.idea, 5200);
     this.last = performance.now();
     if (this.visible && !this.raf) this.tick();
   }
@@ -326,7 +350,9 @@ export class PaintStudio {
     const d = this.drag;
     // Squeezing follows real time (slow frames must not starve the flow).
     if (d?.kind === 'squeeze') this.squeeze(d, Math.min(0.25, (now - (this.squeezeAt || now)) / 1000));
+    else if (d?.kind === 'carry' && d.hold !== undefined && now - d.hold > HOLD_MS) this.squeezeFromRest(d.index);
     this.squeezeAt = now;
+    this.guide();
     if (this.layer.update(this.reducedMotion ? 1 : dt)) this.scene.invalidate();
     // The outline breathes for a moment, then rests: a still table draws nothing.
     if (now < this.hoverUntil) this.scene.invalidate();
@@ -481,8 +507,9 @@ export class PaintStudio {
     if (!s) return;
     const hit = s.pickTool(cx, cy);
     if (hit) {
+      const again = hit.kind === 'tube' && this.tool === 'tube' && this.tubeIndex === (hit.index ?? 0);
       this.select(hit.kind, hit.index ?? 0);
-      if (this.tool) this.drag = { kind: 'carry', tool: hit.kind, index: hit.index ?? 0 };
+      if (this.tool || again) this.drag = { kind: 'carry', tool: hit.kind, index: hit.index ?? 0, hold: hit.kind === 'tube' ? performance.now() : undefined };
       return;
     }
     this.begin(cx, cy);
@@ -640,10 +667,15 @@ export class PaintStudio {
     if (d.kind === 'squeeze') {
       s.setSqueeze(d.index, 0, null);
       this.look(d.x, d.y);
-      if (d.laid > 0.05) this.setCoachIf(0, 1);
+      if (d.laid > 0.05) {
+        this.spot = { x: d.x, y: d.y };
+        this.setCoachIf(0, 1);
+        this.coachText();
+      }
     } else if (d.kind === 'knife') {
       s.sim.bladeUp();
       this.look(d.x, d.y);
+      this.spot = { x: d.x, y: d.y };
       this.setCoachIf(1, 2);
     } else if (d.kind === 'stroke') {
       this.layer?.endStroke();
@@ -657,6 +689,35 @@ export class PaintStudio {
     }
     s.invalidate();
     this.reframe();
+  }
+
+  /** The tube is held where it lies: it goes to a free spot of the palette and squeezes there. */
+  private squeezeFromRest(index: number): void {
+    const s = this.scene!;
+    if (this.tool !== 'tube') this.select('tube', index);
+    const at = this.freeSpot(index);
+    this.markPalette();
+    this.drag = { kind: 'squeeze', index, x: at.x, y: at.y, hold: 0, laid: 0 };
+    s.setHand('tube', s.gridToWorld(at.x, at.y), index);
+    this.deps.audio.plop(1);
+    this.startLoop('squeeze');
+  }
+
+  /** Where that colour already lies alone, else the emptiest place, near the middle first. */
+  private freeSpot(index: number): { x: number; y: number } {
+    const sim = this.scene!.sim;
+    let best = SPOTS[0], bs = Infinity;
+    for (const [i, p] of SPOTS.entries()) {
+      const v = sim.sample(p.x, p.y, 6);
+      let all = 0;
+      if (v) for (const x of v) all += x;
+      const score = v && all > 0 && v[index] / all > 0.95 ? -1 : all * 10 + i * 0.01;
+      if (score < bs) {
+        bs = score;
+        best = p;
+      }
+    }
+    return best;
   }
 
   /** Hold on the palette: the tube pinches and paint flows, faster the longer you hold. */
@@ -838,21 +899,88 @@ export class PaintStudio {
   }
 
   // ------------------------------------------------------------ coach
-  private readonly COACH = [
-    'Tap a paint tube, then press and hold on the palette to squeeze out colour.',
-    'Add another colour if you like, then drag the palette knife through the paint to mix.',
-    'Take the brush and touch your mix to load it.',
-    'Paint the canvas. Any colour is welcome! Fill paints a whole region with one tap.',
-  ];
+  /** What to do now, in as few words as possible: the hand shows the rest. */
+  private coachLine(): string {
+    if (this.coach === 0) return this.tool === 'tube' ? 'Now press and hold on the palette' : 'Press and hold a paint tube';
+    if (this.coach === 1) {
+      if (this.colours() < 2) return this.freshTube() ? 'Now press and hold on the palette' : 'Now hold another colour';
+      return this.tool === 'knife' ? 'Drag through the paint to mix it' : 'Take the palette knife';
+    }
+    if (this.coach === 2) return this.tool === 'brush' ? 'Dip the brush in your colour' : 'Take the brush';
+    if (this.coach === 3) return this.fillMode ? 'Tap a part of the picture' : 'Paint the picture, in any colour you like';
+    return '';
+  }
+
+  /** A tube is in hand whose colour is not on the palette yet. */
+  private freshTube(): boolean {
+    return this.tool === 'tube' && (this.scene?.sim.totals()[this.tubeIndex] ?? 1) < 0.05;
+  }
+
+  /** How many pigments lie on the palette. */
+  private colours(): number {
+    return this.scene?.sim.totals().filter((x) => x > 0.05).length ?? 0;
+  }
+
+  private coachText(): void {
+    if (this.tipTimer || this.coach < 0) return;
+    const t = this.coachLine();
+    if (t !== this.coachMsg.textContent) this.coachMsg.textContent = t;
+  }
 
   private setCoach(i: number): void {
+    const was = this.coach;
     this.coach = i;
     clearTimeout(this.tipTimer);
     this.tipTimer = 0;
-    const text = this.COACH[i] ?? '';
-    if (text) this.coachEl.textContent = text;
+    const text = this.coachLine();
+    if (text) this.coachMsg.textContent = text;
     this.coachEl.classList.toggle('show', !!text);
+    this.skipBtn.style.display = i >= 0 ? '' : 'none';
+    if (i < 0) {
+      this.hand.classList.remove('show');
+      if (was >= 0) this.deps.guided();
+    }
     this.reframe();
+  }
+
+  /**
+   * The guide's hand: presses the tube, drags the knife, dips the brush, strokes the canvas.
+   * It steps aside while the player is doing something.
+   */
+  private guide(): void {
+    const s = this.scene, layer = this.layer;
+    if (this.coach < 0 || !s || !layer) return;
+    let at: { x: number; y: number } | null = null, pose = '';
+    if (!this.drag && !s.transitioning && Modal.openCount === 0) {
+      if (this.coach === 0 || (this.coach === 1 && this.colours() < 2)) {
+        // The two main pigments of the region: the first mix already comes out close to the original.
+        const want = Object.entries(this.art!.groups[Math.max(0, this.region)].recipe).sort((a, b) => b[1] - a[1]).map(([id]) => s.pigments.indexOf(+id)).filter((i) => i >= 0);
+        const have = s.sim.totals();
+        const next = want.find((i) => have[i] < 0.05) ?? have.findIndex((x) => x < 0.05);
+        at = s.toolScreen('tube', Math.max(0, next));
+        if (this.freshTube()) {
+          const f = this.freeSpot(this.tubeIndex);
+          at = s.gridToScreen(f.x, f.y);
+        }
+        pose = 'press';
+      } else if (this.coach === 1 && this.tool !== 'knife') [at, pose] = [s.toolScreen('knife'), 'tap'];
+      else if (this.coach === 2 && this.tool !== 'brush') [at, pose] = [s.toolScreen('brush'), 'tap'];
+      else if (this.coach === 1) [at, pose] = [s.gridToScreen(this.spot.x, this.spot.y), 'stir'];
+      else if (this.coach === 2) [at, pose] = [s.gridToScreen(this.spot.x, this.spot.y), 'tap'];
+      else {
+        const p = layer.interiorPoint(Math.max(0, this.region));
+        [at, pose] = [s.toScreen(s.paintingToWorld(p.u, p.v)), this.fillMode ? 'tap' : 'stroke'];
+      }
+    }
+    this.coachText();
+    this.hand.classList.toggle('show', !!at);
+    if (!at) return;
+    if (pose !== this.handPose) {
+      this.handPose = pose;
+      this.hand.dataset.pose = pose;
+    }
+    const t = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+    if (this.hand.style.transform !== t) this.hand.style.transform = t;
   }
 
   /** Move the coach on when the step it asks for has been done. */
@@ -863,7 +991,7 @@ export class PaintStudio {
   /** A line in the coach's place for a moment. It floats over the table edge: nothing moves. */
   private tip(text: string, ms: number): void {
     clearTimeout(this.tipTimer);
-    this.coachEl.textContent = text;
+    this.coachMsg.textContent = text;
     this.coachEl.classList.add('show');
     this.tipTimer = window.setTimeout(() => this.clearTip(), ms);
   }
@@ -871,8 +999,8 @@ export class PaintStudio {
   private clearTip(): void {
     clearTimeout(this.tipTimer);
     this.tipTimer = 0;
-    const text = this.COACH[this.coach] ?? '';
-    if (text) this.coachEl.textContent = text;
+    const text = this.coachLine();
+    if (text) this.coachMsg.textContent = text;
     else this.coachEl.classList.remove('show');
   }
 
@@ -901,6 +1029,7 @@ export class PaintStudio {
     orig.setAttribute('role', 'img');
     orig.setAttribute('aria-label', 'The original');
     this.deps.audio.levelComplete(3);
+    const end = this.deps.finished(a, layer.tints());
     const m = new Modal(this.root.parentElement ?? this.root, '', 'paint-finale', false);
     m.card.setAttribute('aria-label', `${a.title}: finished`);
     this.finale = m;
@@ -916,7 +1045,7 @@ export class PaintStudio {
       }
       return saved;
     };
-    const save = h('button', { class: 'btn primary', onClick: () => {
+    const save = h('button', { class: 'btn', onClick: () => {
       if (!saved) return void keep(false);
       m.close();
       this.deps.museum(a);
@@ -929,15 +1058,17 @@ export class PaintStudio {
       h('div', { class: 'pf-stats' },
         h('div', {}, h('span', {}, 'Completion'), h('b', {}, '100%')),
         this.showSimilarity ? h('div', {}, h('span', {}, 'Colour fidelity'), h('b', {}, formatAccuracy(fid.total))) : null),
-      h('p', { class: 'pf-note' }, 'Faithful or reinvented, every finished painting counts the same.'),
+      end.moods.length ? h('div', { class: 'pf-moods' }, h('span', {}, 'Mood'), ...end.moods.map((x) => h('b', { class: x.fresh ? 'new' : '', style: `--c:${x.color}` }, x.name, x.fresh ? h('i', {}, 'New') : null)))
+        : h('p', { class: 'pf-note' }, 'Faithful or reinvented, every finished painting counts the same.'),
+      end.lines.length ? h('ul', { class: 'pf-lines' }, ...end.lines.map((l) => h('li', { class: l.good ? 'good' : '' }, svg(l.icon), h('span', {}, l.text)))) : '',
       h('div', { class: 'pf-actions' },
         save, saveNew,
-        h('button', { class: 'btn', onClick: () => {
+        h('button', { class: `btn primary${end.next ? ' pf-next' : ''}`, 'aria-label': `Next Painting${end.next ? `: ${end.next.title}` : ''}`, onClick: () => {
           // A first version is kept without asking; an existing one is only changed on request.
           if (!name) keep(false);
           m.close();
           this.deps.next(a);
-        } }, svg(ICONS.next), 'Next Painting'),
+        } }, end.next?.thumb ?? svg(ICONS.next), h('span', { class: 'pf-nx' }, 'Next Painting', end.next ? h('small', {}, end.next.title) : null)),
         h('button', { class: 'btn', onClick: () => m.close() }, svg(ICONS.brush), 'Keep Painting'),
         h('button', { class: 'btn', onClick: () => this.exportPng() }, svg(ICONS.download), 'Export PNG')));
     m.onClose = () => {
@@ -973,6 +1104,7 @@ export class PaintStudio {
       fill: this.fillMode,
       guided: this.guided,
       coach: this.coach,
+      guide: this.hand.classList.contains('show') ? this.handPose : '',
       undo: this.steps.length,
       tints: layer.tints(),
       pigments: s.pigments,

@@ -22,11 +22,16 @@ async function boot(): Promise<void> {
   app.cg.loadingStart();
   // The SDK (when on CrazyGames) and the authoritative save must be ready before
   // the player can touch anything. Off CrazyGames this resolves immediately.
+  // A first visit also opens the first painting here: the bar keeps moving meanwhile.
+  if (bar) bar.style.transition = 'width 5s cubic-bezier(0.1, 0.7, 0.3, 1)';
+  setProgress(0.92);
   await app.initPlatform();
+  if (bar) bar.style.transition = '';
   setProgress(1);
   if (import.meta.env.DEV) await import('./testing/TestHooks').then((m) => m.installTestHooks(app));
   await new Promise((r) => setTimeout(r, 200));
   app.cg.loadingStop();
+  app.ready();
   document.getElementById('loading')?.classList.add('done');
   setTimeout(() => document.getElementById('loading')?.remove(), 700);
 }

@@ -19,7 +19,8 @@ npm run preview    # serve dist/ on http://127.0.0.1:4188
 
 ## How to play
 
-1. **Squeeze.** Hold a tube: paint comes out for as long as you hold. Drag to choose where.
+1. **Squeeze.** Hold a tube: paint comes out for as long as you hold. Hold it where it
+   lies and it goes to a free spot of the palette, or tap it and hold on the palette to choose where.
 2. **Mix.** Take the knife and drag through the paint. It mixes only where the blade passes,
    subtractively (blue + yellow = green), from streaks to one even colour.
 3. **Dip and paint.** Take the brush, touch a colour, then paint the canvas. *Guided strokes*
@@ -31,8 +32,8 @@ npm run preview    # serve dist/ on http://127.0.0.1:4188
 
 *Original*, *Your colour* and *Similarity* are information, never a condition: there are no
 thresholds, errors, timers, lives or penalties. The light bulb suggests what to add, on
-request. Undo steps back through squeezes, knife strokes and brush strokes. The first
-painting has a four-step guide.
+request. Undo steps back through squeezes, knife strokes and brush strokes. A new
+player starts at the table, with a hand that shows the first steps (it can be skipped).
 
 Six pigments are available at the start; eight more arrive as works are finished. The table
 holds up to ten tubes (eight on the smallest phones), always including those the work needs.
@@ -44,6 +45,17 @@ painting can have several saved versions: view, compare with the original, repai
 export or delete them, or start a new one on a bare canvas. *My Versions* lists them all.
 Works in progress resume with their canvas; the paint on the palette is kept while the game
 is open.
+
+## Reasons to come back
+
+All optional; nothing is lost by not playing, and there are no streaks.
+
+* **Today's painting** (`src/art/Daily.ts`): one work a day from the whole collection, open even
+  if its hall is not. The finale announces tomorrow's.
+* **Moods** (`src/art/Moods.ts`): a finished canvas is recognised as true to life, sunset,
+  moonlight, pastel, carnival, midnight or one hue. Now and then one is suggested as an idea.
+* **Frames** (`src/art/Frames.ts`): nine frames for the museum, opened by finished paintings,
+  moods found and days of painting (total days, not consecutive).
 
 ## Architecture
 
@@ -133,7 +145,7 @@ npm run test:e2e   # Playwright: desktop, phone portrait and phone landscape
 * **E2E (desktop, phone portrait, phone landscape):** paints the first work with real input
   from the first squeeze to the next painting; refresh; hints and tools; museum and versions;
   repainting; layouts; quick switches; leaving at the last stroke; WebGL context loss; earlier
-  saves; an ad SDK that never answers; two devices on one cloud save. On desktop also: all 53
+  saves; the first visit; today's painting and frames; an ad SDK that never answers; two devices on one cloud save. On desktop also: all 53
   works open and can be finished.
 * **Tools:** `tools/viewport-sweep.cjs` (nine sizes), `tools/text-size-check.cjs` (≥ 11 px at
   the CrazyGames iframe sizes), `tools/measure-perf.cjs`, `tools/measure-load.cjs`,
@@ -142,6 +154,13 @@ npm run test:e2e   # Playwright: desktop, phone portrait and phone landscape
 
 If Playwright's pinned browser is not installed: `PW_CHROMIUM=/path/to/chromium npm run test:e2e`.
 
+## Store material
+
+`store/` holds the three covers, the two preview videos and the store text; it is not part of the
+build. `tools/store/make_covers.cjs` draws the covers with the game's own recolouring, and
+`tools/store/make_videos.cjs <workdir>` films real play frame by frame at normal speed (both need
+the dev server on :5188; the videos also need ffmpeg).
+
 ## CrazyGames
 
 `src/services/CrazyGamesService.ts` wraps SDK v3; the game runs identically without it.
@@ -149,6 +168,8 @@ If Playwright's pinned browser is not installed: `PW_CHROMIUM=/path/to/chromium 
 * The SDK script is loaded only on CrazyGames domains (hostname or referrer), or with
   `?useLocalSdk`; `?nosdk` disables it anywhere. Elsewhere the SDK would wait ~7 s and
   report `disabled`, so it is not fetched at all.
+* A new player lands on the first painting without a menu (`?menu` opens the menu instead);
+  everyone else sees the menu.
 * Boot waits for `SDK.init()` and `hasAdblock()` (each with a time-out) and for the authoritative save before the
   loading screen disappears, so nothing is interactive before the SDK is ready.
 * The game states what it wants (`setGameplay`, `loadingStart/Stop`); the wrapper keeps

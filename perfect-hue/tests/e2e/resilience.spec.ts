@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
  */
 const snap = (page: Page) => page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.snapshot());
 
-async function boot(page: Page, url = '/?nosdk') {
+async function boot(page: Page, url = '/?nosdk&menu') {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   (page as any).__errors = errors;
@@ -144,7 +144,7 @@ test('a silent ad SDK (no callback ever) does not block leaving a finished paint
       },
     };
   });
-  await boot(page, '/?useLocalSdk');
+  await boot(page, '/?useLocalSdk&menu');
   await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('finale'));
   await page.evaluate(() => ((window as any).__THREE_GAME_TEST_HOOKS__.app.paintingsSinceAd = 1));
   await expect(page.locator('.paint-finale')).toBeVisible({ timeout: 20000 });
@@ -205,7 +205,7 @@ test('progress survives a device change, a connection drop and refreshes (shared
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     (page as any).__errors = errors;
-    await boot(page, '/?useLocalSdk');
+    await boot(page, '/?useLocalSdk&menu');
     return { ctx, page, errors };
   };
   const restoreColour = (page: Page, g: number, score: number) =>

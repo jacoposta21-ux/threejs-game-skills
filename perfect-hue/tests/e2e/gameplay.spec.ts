@@ -11,7 +11,8 @@ test.beforeEach(async ({ page }) => {
   });
   (page as any).__errors = errors;
   (page as any).__external = external;
-  await page.goto('/?nosdk');
+  // The menu first; the first visit of a new player has its own test.
+  await page.goto('/?nosdk&menu');
   await page.waitForFunction(() => !!(window as any).__THREE_GAME_TEST_HOOKS__);
   await expect(page.locator('#loading')).toBeHidden({ timeout: 15000 });
 });
@@ -20,6 +21,75 @@ test.afterEach(async ({ page }) => {
   expect((page as any).__errors).toEqual([]);
   // Every image, mask and script is served locally: no third-party requests.
   expect((page as any).__external).toEqual([]);
+});
+
+test('a new player lands on the table, and the hand leads to the first painted colour', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => ((window as any).__THREE_GAME_TEST_HOOKS__.app.save.save = () => undefined));
+  await page.goto('about:blank');
+  await page.goto('/?nosdk');
+  await page.waitForFunction(() => !!(window as any).__THREE_GAME_TEST_HOOKS__);
+  await expect(page.locator('#loading')).toBeHidden({ timeout: 30000 });
+  expect(await snap(page)).toMatchObject({ screen: 'paint', art: 'fine-wind' });
+  const guide = (page: any) => page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.paint().guide);
+  const at = async (): Promise<Pt> => {
+    await still(page);
+    await expect(page.locator('.ps-hand.show')).toBeAttached();
+    return page.evaluate(() => { const r = document.querySelector('.ps-hand')!.getBoundingClientRect(); return { x: r.x, y: r.y }; });
+  };
+  // Holding the tube the hand points at is enough: no need to pick it up first.
+  expect(await guide(page)).toBe('press');
+  await hold(page, await at(), 1300);
+  expect((await D(page)).coach).toBe(1);
+  await hold(page, await at(), 1300);
+  expect((await D(page)).totals.filter((x) => x > 0.2).length).toBe(2);
+  await tap(page, await at()); // the knife
+  const c = await at();
+  expect(await guide(page)).toBe('stir');
+  await drag(page, [c, { x: c.x + 14, y: c.y }, { x: c.x, y: c.y + 6 }, c]);
+  await tap(page, await at()); // the brush
+  await tap(page, await at()); // dipped
+  await still(page, 'paint');
+  expect((await D(page)).brush).not.toBeNull();
+  const p = await at();
+  expect(await guide(page)).toBe('stroke');
+  await drag(page, [p, { x: p.x + 10, y: p.y }]);
+  expect((await D(page)).progress).toBeGreaterThan(0);
+  await expect(page.locator('.ps-hand.show')).toHaveCount(0);
+});
+
+test('the guide can be skipped, and does not come back', async ({ page }) => {
+  await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.setState('tutorial'));
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(page.locator('.ps-coach.show')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.save.data.stats.tutorialSeen)).toBe(true);
+});
+
+test("today's painting, the days painted and the frames work together", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.setState('returning'));
+  await page.getByRole('button', { name: /^Today's painting/ }).click();
+  await expect.poll(async () => (await snap(page)).screen, { timeout: 15000 }).toBe('paint');
+  const day = await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.save.data.daily);
+  expect((await snap(page)).art).toBe(day.art);
+  await loadBrush(page, 0);
+  await toolBtn(page, 'fill').click();
+  await still(page, 'paint');
+  for (let g = 0; g < (await D(page)).settled.length; g++) await tap(page, await regionScreen(page, g));
+  const end = page.locator('.paint-finale');
+  await expect(end).toBeVisible({ timeout: 10000 });
+  // The second day of painting opens the gilded frame; tomorrow's painting is announced.
+  await expect(end).toContainText('New frame for your museum: Gilded');
+  await expect(end).toContainText('Tomorrow: ');
+  await end.getByRole('button', { name: 'Save to Museum' }).click();
+  await end.getByRole('button', { name: 'See in Museum' }).click();
+  await page.getByRole('button', { name: 'Frames and moods' }).click();
+  await page.getByRole('button', { name: 'Gilded frame' }).click();
+  await expect(page.getByRole('button', { name: 'Gilded frame' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--kit-frame'))).toContain('gilded');
+  await page.getByRole('button', { name: /^Crimson frame/ }).click({ force: true }); // still closed
+  expect(await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.save.data.frame)).toBe('gilded');
 });
 
 test('menu fits the viewport and offers the painting loop', async ({ page }) => {

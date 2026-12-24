@@ -40,22 +40,16 @@ const ticks = (p, ms) => p.evaluate((ms) => new Promise((res) => { let n = 0; co
     const nav = await p.evaluate(() => { const n = performance.getEntriesByType('navigation')[0]; const fcp = performance.getEntriesByName('first-contentful-paint')[0]; return { fcp: fcp ? Math.round(fcp.startTime) : null, domContentLoaded: Math.round(n.domContentLoadedEventEnd) }; });
     const bootBytes = bytes;
     const menuHeap = await heap(cdp);
-    const menuTicks = await ticks(p, 3000);
-    // Open the first painting with a real click and wait until it is shown.
-    const t1 = Date.now();
-    await p.getByRole('button', { name: /^(Play|Continue)\b/ }).click();
+    // A new player lands on the table: when the loading screen goes, the first tube can be squeezed.
     await p.locator('.paint-screen canvas').waitFor({ state: 'visible' });
-    await p.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 30000 }).catch(() => undefined);
-    const openMs = Date.now() - t1;
     await p.waitForTimeout(3500);
     const restTicks = await ticks(p, 3000);
     const restoreHeap = await heap(cdp);
     const gpu = await p.evaluate(() => { const c = document.createElement('canvas').getContext('webgl'); const d = c.getExtension('WEBGL_debug_renderer_info'); return d ? c.getParameter(d.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER); });
     out[name] = {
       viewport: `${p.viewportSize().width}x${p.viewportSize().height}`, dpr: await p.evaluate(() => devicePixelRatio), cpuSlowdown: prof.cpu, network: prof.net ? '9 Mbit/s, 60 ms RTT' : 'localhost', gpu,
-      firstContentfulPaintMs: nav.fcp, domContentLoadedMs: nav.domContentLoaded, playableMenuMs: ready, transferredAtBootKB: Math.round(bootBytes / 1024),
-      openFirstPaintingMs: openMs, transferredAfterFirstPaintingKB: Math.round(bytes / 1024),
-      menuRafPerSec: menuTicks, restoreRafPerSecAtRest: restTicks, heapMenu: menuHeap, heapRestoring: restoreHeap,
+      firstContentfulPaintMs: nav.fcp, domContentLoadedMs: nav.domContentLoaded, playableTableMs: ready, transferredUntilPlayableKB: Math.round(bootBytes / 1024),
+      rafPerSecAtRest: restTicks, heapPlayable: menuHeap, heapRestoring: restoreHeap,
     };
     console.error(name, JSON.stringify(out[name]));
     await ctx.close();
@@ -65,7 +59,7 @@ const ticks = (p, ms) => p.evaluate((ms) => new Promise((res) => { let n = 0; co
   const p = await ctx.newPage();
   const cdp = await ctx.newCDPSession(p);
   await cdp.send('Performance.enable');
-  await p.goto('http://127.0.0.1:5188/?nosdk');
+  await p.goto('http://127.0.0.1:5188/?nosdk&menu');
   await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__);
   const series = [];
   for (let i = 0; i < 12; i++) {

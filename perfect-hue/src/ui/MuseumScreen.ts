@@ -27,6 +27,8 @@ export interface MuseumHooks {
   exportPng(a: ArtworkDef, tints: Record<string, string>, name: string): void;
   rename(c: Creation, name: string): void;
   remove(c: Creation): void;
+  /** Choose the frames of the museum. */
+  frames(): void;
 }
 
 /** A framed thumbnail in the player's colours: bare grey canvas where there is no paint yet. */
@@ -86,6 +88,7 @@ export class MuseumScreen {
   private tour: ArtworkDef[] = [];
   private tourAt = 0;
   private btnGallery: HTMLButtonElement;
+  private btnFrames: HTMLButtonElement;
   private btnLayout: HTMLButtonElement;
   private tabs = h('nav', { class: 'hall-tabs', 'aria-label': 'Museum halls' });
   /** One hall is on show at a time (with its neighbours a tap away). */
@@ -94,6 +97,10 @@ export class MuseumScreen {
 
   constructor(parent: HTMLElement, private hooks: MuseumHooks) {
     this.btnGallery = h('button', { class: 'chip-toggle', 'aria-label': 'Gallery View: your finished works, full screen', title: 'Gallery View', onClick: () => this.gallery() }, svg(ICONS.frame), h('span', {}, 'Gallery View'));
+    this.btnFrames = h('button', { class: 'chip-toggle', 'aria-label': 'Frames and moods', title: 'Frames and moods', onClick: () => {
+      this.newFrame(false);
+      hooks.frames();
+    } }, svg(ICONS.palette), h('span', {}, 'Frames'));
     this.btnLayout = h('button', { class: 'chip-toggle', 'aria-pressed': 'false', 'aria-label': 'Compact view', title: 'Compact view', onClick: () => {
       this.compact = !this.compact;
       this.btnLayout.setAttribute('aria-pressed', String(this.compact));
@@ -102,7 +109,7 @@ export class MuseumScreen {
     this.root = h('div', { class: 'screen museum', role: 'region', 'aria-label': 'Museum' },
       h('header', { class: 'screen-head' },
         h('button', { class: 'icon-btn', 'aria-label': 'Back', onClick: () => hooks.back() }, svg(ICONS.back)),
-        h('h1', {}, 'Your Museum'), h('span', { class: 'grow' }), this.count, this.btnLayout, this.btnGallery),
+        h('h1', {}, 'Your Museum'), h('span', { class: 'grow' }), this.count, this.btnFrames, this.btnLayout, this.btnGallery),
       this.tabs,
       this.body);
     this.viewer = h('div', { class: 'viewer', role: 'dialog', 'aria-label': 'Painting viewer', tabindex: '-1' });
@@ -135,6 +142,11 @@ export class MuseumScreen {
       const dx = e.clientX - sx, dy = e.clientY - sy;
       if (Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.5) this.goHall(this.hallAt + (dx < 0 ? 1 : -1));
     });
+  }
+
+  /** A dot on the button while a new frame has not been looked at. */
+  newFrame(on: boolean): void {
+    this.btnFrames.classList.toggle('has-new', on);
   }
 
   /** The save changed while the museum is open. */
@@ -209,7 +221,7 @@ export class MuseumScreen {
   private render(): void {
     const isDone = this.isDone;
     const done = ARTWORKS.filter(isDone).length;
-    this.count.textContent = `${done} / ${ARTWORKS.length} painted`;
+    this.count.replaceChildren(`${done} / ${ARTWORKS.length}`, h('span', { class: 'word' }, ' painted'));
     this.btnGallery.disabled = done === 0;
     const halls = this.halls();
     this.tabs.innerHTML = '';

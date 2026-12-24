@@ -131,10 +131,9 @@ export function nextArtwork(arts: readonly ArtworkDef[], all: Record<string, Art
   return arts.find((a) => artStatus(a, arts, all) === 'available') ?? null;
 }
 
-/** Pigments the player has met so far. */
+/** Pigments the player has met so far: it is the museum's own pace that brings them, not a visiting painting of the day. */
 export function unlockedPigments(arts: readonly ArtworkDef[], all: Record<string, ArtProgress>): number[] {
-  let order = 0;
-  for (const a of arts) if (artStatus(a, arts, all) !== 'locked') order = Math.max(order, a.order);
+  const order = Math.min(arts.length - 1, completedCount(arts, all) + 1);
   return PIGMENT_UNLOCK_ORDER.slice(0, unlockedCount(order));
 }
 

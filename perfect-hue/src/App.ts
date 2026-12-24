@@ -10,17 +10,23 @@ import { ARTWORKS, artworkById } from './art/ArtworkDB';
 import { loadArtwork, pinArtwork, prefetchArtwork, type ArtworkAssets } from './art/ArtworkAssets';
 import { download, renderVersion, toPng } from './art/TintRenderer';
 import {
-  artStatus, canvasFull, canvasTints, completedCount, nextArtwork, recordCanvas, restoredGroups, restoredPercent, tubesFor,
+  artStatus, canvasFull, canvasTints, completedCount, isComplete, nextArtwork, recordCanvas, restoredGroups, restoredPercent, tubesFor,
+  unlockedCount, unlockedPigments,
   MAX_TUBES, MAX_TUBES_SMALL, type ArtProgress,
 } from './art/Progression';
+import { dailyFor, dailyMood, dayKey, type Daily } from './art/Daily';
+import { frameLeft, frameOpen, nextFrame, openFrames, type FrameGoal } from './art/Frames';
+import { moodIdea, moodsOf } from './art/Moods';
 import { MainMenu } from './ui/MainMenu';
-import { MuseumScreen, infoCard, sameColours } from './ui/MuseumScreen';
+import { openFramesPanel } from './ui/FramesPanel';
+import { frameUrl } from './ui/kit';
+import { MuseumScreen, artThumb, infoCard, sameColours } from './ui/MuseumScreen';
 import { VersionsScreen } from './ui/VersionsScreen';
 import { Toasts } from './ui/Toasts';
 import { Modal, confirmDialog } from './ui/Modal';
 import { openSettings } from './ui/Settings';
-import { h } from './ui/dom';
-import type { PaintStudio } from './paint/PaintStudio';
+import { h, ICONS } from './ui/dom';
+import type { FinishInfo, PaintStudio } from './paint/PaintStudio';
 
 type Screen = 'menu' | 'museum' | 'versions' | 'paint';
 
@@ -55,6 +61,11 @@ export class App {
   /** Every async open captures it: an older painting can never appear over a newer choice. */
   private session = 0;
   private navBusy = false;
+  private newFrame = false;
+  /** False until the loading screen goes: play is not reported before that. */
+  private booted = false;
+  /** Works finished for the first time in this visit (what they unlock is told once). */
+  private justFinished = new Set<string>();
 
   constructor(private canvas: HTMLCanvasElement) {
     this.save = new SaveManager(this.cg, typeof localStorage !== 'undefined' ? localStorage : null, {
@@ -67,6 +78,7 @@ export class App {
       museum: () => this.go('museum'),
       versions: () => this.go('versions'),
       settings: () => this.openSettings(),
+      daily: () => void this.openArtwork(artworkById(this.today().art)!),
     });
     this.museum = new MuseumScreen(this.ui, {
       back: () => this.go('menu'),
@@ -78,6 +90,14 @@ export class App {
         this.save.save();
       },
       remove: (c) => this.removeVersion(c),
+      frames: () => {
+        this.newFrame = false;
+        openFramesPanel(this.ui, this.goals(), this.save.data.frame, this.moodsFound(), (id) => {
+          this.save.data.frame = id;
+          this.applyFrame();
+          this.save.save(true);
+        });
+      },
     });
     this.versions = new VersionsScreen(this.ui, {
       back: () => this.go('menu'),
@@ -131,6 +151,14 @@ export class App {
 
   /** Called once the page is ready: initialise the SDK in the background. */
   async initPlatform(): Promise<void> {
+    const q = new URLSearchParams(location.search);
+    // A first visit starts at the table: everything it needs comes while the platform answers.
+    const fresh = () => !q.has('menu') && !q.has('paint') && !this.save.data.creations.length
+      && Object.values(this.save.data.restoration).every((p) => !Object.keys(p.groups).length && !Object.keys(p.tints ?? {}).length);
+    if (fresh()) {
+      void this.loadPaint().catch(() => undefined);
+      void loadArtwork(ARTWORKS[0]).catch(() => undefined);
+    }
     await this.cg.init();
     if (this.cg.active) {
       this.save.reloadFromCloud();
@@ -139,10 +167,17 @@ export class App {
     }
     this.importTrial();
     if (this.screen === 'menu') this.refreshMenu();
-    const q = new URLSearchParams(location.search).get('paint');
-    if (q !== null) void this.openArtwork(artworkById(q) ?? ARTWORKS[0]);
+    const id = q.get('paint');
+    if (id !== null) void this.openArtwork(artworkById(id) ?? ARTWORKS[0]);
+    else if (fresh()) await this.openArtwork(ARTWORKS[0]);
     // The painting table is fetched while the player looks at the menu.
     else setTimeout(() => void this.loadPaint().catch(() => undefined), 1200);
+  }
+
+  /** The loading screen is gone: play may be reported. */
+  ready(): void {
+    this.booted = true;
+    this.syncGameplay();
   }
 
   /** Canvases from the first trial of the paint studio join the save (and so the cloud). */
@@ -166,7 +201,7 @@ export class App {
   // ------------------------------------------------------------ navigation
   /** Report gameplay to the platform only while the player is actually painting. */
   private syncGameplay(): void {
-    this.cg.setGameplay(this.screen === 'paint' && Modal.openCount === 0 && !this.navBusy);
+    this.cg.setGameplay(this.screen === 'paint' && Modal.openCount === 0 && !this.navBusy && this.booted);
   }
 
   go(screen: Screen): void {
@@ -179,6 +214,7 @@ export class App {
     this.screen = screen;
     if (screen === 'paint') this.paint?.show(true);
     this.menu.show(screen === 'menu');
+    this.museum.newFrame(this.newFrame);
     if (screen === 'museum') this.museum.open(this.save.data.restoration, this.save.data.creations, this.art?.id);
     else this.museum.close();
     if (screen === 'versions') this.versions.open(this.save.data.restoration, this.save.data.creations);
@@ -192,7 +228,9 @@ export class App {
   private refreshMenu(): void {
     const all = this.save.data.restoration;
     const next = nextArtwork(ARTWORKS, all, this.save.data.lastArt);
+    const today = this.today(), dayArt = artworkById(today.art)!;
     this.menu.update({
+      daily: { art: dayArt, tints: canvasTints(dayArt, all[dayArt.id]), status: artStatus(dayArt, ARTWORKS, all), done: isComplete(dayArt, all[dayArt.id]) },
       next,
       nextStatus: next ? artStatus(next, ARTWORKS, all) : 'available',
       nextPercent: next ? restoredPercent(next, all[next.id]) : 0,
@@ -228,6 +266,11 @@ export class App {
         save: (a, tints, asNew) => this.saveVersion(a, tints, asNew),
         next: () => void this.afterPainting('next'),
         museum: () => void this.afterPainting('museum'),
+        guided: () => {
+          this.save.data.stats.tutorialSeen = true;
+          this.save.save();
+        },
+        finished: (a, tints) => this.finished(a, tints),
       });
       this.toasts.root.parentElement?.append(this.toasts.root); // toasts stay on top
       this.applySettings();
@@ -243,7 +286,7 @@ export class App {
    */
   async openArtwork(a: ArtworkDef, version?: Creation): Promise<void> {
     const sid = ++this.session;
-    const hide = this.toasts.show(`Opening ${a.title}…`, undefined, 6000);
+    const hide = this.booted ? this.toasts.show(`Opening ${a.title}…`, undefined, 6000) : () => undefined;
     let assets: ArtworkAssets, paint: PaintStudio;
     try {
       [assets, paint] = await Promise.all([loadArtwork(a), this.loadPaint()]);
@@ -275,6 +318,7 @@ export class App {
       tints,
       mixes: [...Object.values(p.jars), ...(p.reserve ? [p.reserve] : [])],
       tutorial: !this.save.data.stats.tutorialSeen && Object.keys(tints).length === 0,
+      idea: completedCount(ARTWORKS, this.save.data.restoration) > 0 && !canvasFull(a, tints) ? this.ideaFor(a) : undefined,
     });
     if (a.newPigment !== undefined && first) {
       const pg = PIGMENTS[a.newPigment];
@@ -316,10 +360,75 @@ export class App {
     if (first) {
       this.save.data.stats.paintingsCompleted++;
       this.save.data.stats.tutorialSeen = true;
+      this.justFinished.add(a.id);
       this.paintingsSinceAd++;
       this.cg.happytime();
     }
     this.save.save(first);
+  }
+
+  // ------------------------------------------------------------ days, moods, frames
+  /** Today's painting. The record is renewed when the day changes. */
+  private today(): Daily {
+    const d = this.save.data;
+    const now = dailyFor(d.daily, dayKey(), ARTWORKS, d.restoration, this.art && this.screen === 'paint' ? [this.art.id] : []);
+    if (now !== d.daily) {
+      d.daily = now;
+      this.save.save();
+    }
+    return now;
+  }
+
+  private moodsFound(): string[] {
+    return [...new Set(this.save.data.moods.map((m) => m.split(':')[1]))];
+  }
+
+  private goals(): FrameGoal {
+    return { days: this.save.data.days.length, paintings: completedCount(ARTWORKS, this.save.data.restoration), moods: this.moodsFound().length };
+  }
+
+  /** An optional idea for a work: the day's own for the painting of the day, else a mood not found yet. */
+  private ideaFor(a: ArtworkDef): string {
+    const t = this.today();
+    if (t.art === a.id) {
+      const m = dailyMood(t.day);
+      return `Idea of the day, if you like: ${m.name}, ${m.idea}`;
+    }
+    const m = moodIdea(a.order, this.moodsFound());
+    return `An idea, if you like: ${m.name}, ${m.idea}`;
+  }
+
+  /** A finished canvas: record the day and its moods, and say what comes next. */
+  private finished(a: ArtworkDef, tints: Record<string, string>): FinishInfo {
+    const d = this.save.data, day = dayKey(), today = this.today();
+    // The first painting of the whole game counts as finished now, so compare with the moment before it.
+    const before = this.goals(), found = this.moodsFound();
+    const first = this.justFinished.delete(a.id);
+    if (first) before.paintings--;
+    if (!d.days.includes(day)) d.days.push(day);
+    const moods = moodsOf(a, tints);
+    for (const m of moods) if (!d.moods.includes(`${a.id}:${m.id}`)) d.moods.push(`${a.id}:${m.id}`);
+    this.save.save(true);
+    const now = this.goals();
+    const lines: FinishInfo['lines'] = [];
+    for (const f of openFrames(now)) if (!frameOpen(f, before)) {
+      this.newFrame = true;
+      lines.push({ icon: ICONS.frame, text: `New frame for your museum: ${f.name}`, good: true });
+    }
+    const paints = unlockedPigments(ARTWORKS, d.restoration);
+    if (first && paints.length > unlockedCount(now.paintings)) lines.push({ icon: ICONS.palette, text: `New paint in your box: ${PIGMENTS[paints[paints.length - 1]].name}`, good: true });
+    if (today.art === a.id) lines.push({ icon: ICONS.check, text: "Today's painting: done", good: true });
+    const goal = nextFrame(now);
+    if (goal) lines.push({ icon: ICONS.frame, text: `${frameLeft(goal, now)} for the ${goal.name} frame` });
+    const tomorrow = artworkById(today.next);
+    if (tomorrow) lines.push({ icon: ICONS.calendar, text: `Tomorrow: ${tomorrow.title}, ${tomorrow.artist}` });
+    const next = this.upNext();
+    return {
+      moods: moods.map((m) => ({ name: m.name, color: m.color, fresh: !found.includes(m.id) })),
+      // The two or three most telling lines; tomorrow's painting always closes.
+      lines: lines.length > 3 ? [...lines.slice(0, 2), lines[lines.length - 1]] : lines,
+      next: next ? { title: next.title, thumb: artThumb(next, artStatus(next, ARTWORKS, d.restoration), canvasTints(next, d.restoration[next.id])) } : null,
+    };
   }
 
   // ------------------------------------------------------------ versions
@@ -399,11 +508,15 @@ export class App {
   }
 
   /** The next unfinished work the player may open, looking on from the current one first. */
-  private nextPainting(): void {
+  private upNext(): ArtworkDef | null {
     const all = this.save.data.restoration;
     const open = (a: ArtworkDef) => ['available', 'in-progress'].includes(artStatus(a, ARTWORKS, all));
     const from = this.art?.order ?? -1;
-    const next = ARTWORKS.find((a) => a.order > from && open(a)) ?? ARTWORKS.find(open);
+    return ARTWORKS.find((a) => a.order > from && open(a)) ?? ARTWORKS.find(open) ?? null;
+  }
+
+  private nextPainting(): void {
+    const next = this.upNext();
     if (next) void this.openArtwork(next);
     else {
       this.go('museum');
@@ -455,7 +568,13 @@ export class App {
     this.paint.settingsChanged();
   }
 
+  /** Every framed picture hangs in the chosen frame. */
+  private applyFrame(): void {
+    document.documentElement.style.setProperty('--kit-frame', `url("${frameUrl(this.save.data.frame)}")`);
+  }
+
   private applyLook(): void {
+    this.applyFrame();
     const a = this.save.data.settings.appearance;
     const dark = a === 'dark' || (a === 'auto' && this.darkQuery.matches);
     const pal = dark ? ATELIER.dark : ATELIER.light;
