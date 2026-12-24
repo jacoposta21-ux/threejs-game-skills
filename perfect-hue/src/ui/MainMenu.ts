@@ -8,6 +8,8 @@ export interface MenuHooks {
   play(): void;
   museum(): void;
   studio(): void;
+  /** The new paint studio (vertical slice). */
+  paint(): void;
   settings(): void;
 }
 
@@ -55,7 +57,8 @@ export class MainMenu {
       this.playBtn,
       h('nav', { class: 'menu-nav', 'aria-label': 'Main menu' },
         row(ICONS.museum, 'Museum', this.museumNote, () => hooks.museum()),
-        this.studioBtn),
+        this.studioBtn,
+        row(ICONS.brush, 'Paint Studio · New', h('small', {}, 'Squeeze, mix and paint freely'), () => hooks.paint())),
     );
     (this.col.querySelector('.logo-stroke') as HTMLElement).innerHTML = LOGO_STROKE;
     const gear = h('button', { class: 'icon-btn gear', 'aria-label': 'Settings', title: 'Settings', onClick: () => hooks.settings() }, kitImg('iconSettings', 'kit-ico'));

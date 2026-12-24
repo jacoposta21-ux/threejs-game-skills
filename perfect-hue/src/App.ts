@@ -30,8 +30,10 @@ import { Toasts } from './ui/Toasts';
 import { Modal } from './ui/Modal';
 import { openSettings } from './ui/Settings';
 import { h } from './ui/dom';
+import { PaintStudio } from './paint/PaintStudio';
+import { PIGMENT_UNLOCK_ORDER } from './colors/Pigments';
 
-type Screen = 'menu' | 'museum' | 'studio' | 'restore';
+type Screen = 'menu' | 'museum' | 'studio' | 'restore' | 'paint';
 
 const ATELIER: { light: Palette; dark: Palette } = {
   // Sage plaster wall, warm wood (wallLow feeds the glass's dark grazing edges), cream cards, emerald action.
@@ -60,6 +62,8 @@ export class App {
   private menu: MainMenu;
   private museum: MuseumScreen;
   private studio: StudioScreen;
+  /** Vertical slice of the new gameplay: squeeze, mix with a knife, paint with a brush. */
+  readonly paint: PaintStudio;
   readonly restore: RestoreScreen;
   private toasts: Toasts;
   private screen: Screen = 'menu';
@@ -137,6 +141,7 @@ export class App {
       play: () => this.continueRestoration(),
       museum: () => this.go('museum'),
       studio: () => this.go('studio'),
+      paint: () => void this.openPaint(ARTWORKS.find((a) => a.id === 'starry-night') ?? ARTWORKS[0]),
       settings: () => this.openSettings(),
     });
     this.museum = new MuseumScreen(this.ui, {
@@ -154,6 +159,17 @@ export class App {
       },
     });
     this.toasts = new Toasts(this.ui);
+    this.paint = new PaintStudio(this.ui, {
+      audio: this.audio,
+      toast: (t, c, ms) => this.toasts.show(t, c, ms),
+      back: () => this.go('menu'),
+      saveToMuseum: (a, tints, sim) => this.savePainted(a, tints, sim),
+      next: (a) => {
+        const next = ARTWORKS.find((x) => x.order === a.order + 1);
+        if (next) void this.openPaint(next);
+        else this.go('museum');
+      },
+    });
 
     // Every UI button press unlocks audio (autoplay policy) and clicks softly.
     this.ui.addEventListener('click', (e) => {
@@ -167,7 +183,7 @@ export class App {
     window.addEventListener('keydown', (e) => this.onKey(e));
     document.addEventListener('visibilitychange', () => {
       this.audio.setMute('hidden', document.hidden);
-      this.scene.paused = document.hidden || this.adPlaying;
+      this.scene.paused = document.hidden || this.adPlaying || this.screen === 'paint';
       if (document.hidden) {
         this.flushJar();
         this.save.save(true);
@@ -199,7 +215,7 @@ export class App {
       onEnd: () => {
         this.adPlaying = false;
         this.audio.setMute('ad', false);
-        this.scene.paused = document.hidden;
+        this.scene.paused = document.hidden || this.screen === 'paint';
         this.input.enabled = true;
       },
     };
@@ -213,6 +229,8 @@ export class App {
     this.applySettings();
     this.applyLook();
     this.go('menu');
+    const q = new URLSearchParams(location.search).get('paint');
+    if (q !== null) void this.openPaint(ARTWORKS.find((a) => a.id === q) ?? ARTWORKS.find((a) => a.id === 'starry-night') ?? ARTWORKS[0]);
   }
 
   /** Called once the page is ready: initialise the SDK in the background. */
@@ -251,6 +269,8 @@ export class App {
       pinArtwork(null);
     }
     this.screen = screen;
+    this.paint.show(screen === 'paint');
+    this.scene.paused = screen === 'paint' || document.hidden || this.adPlaying;
     this.menu.show(screen === 'menu');
     this.restore.show(screen === 'restore');
     if (screen === 'museum') this.museum.open(this.save.data.restoration, this.art?.id);
@@ -323,6 +343,7 @@ export class App {
   private layout(): void {
     if (this.screen === 'restore') this.restore.layout();
     else if (this.screen === 'menu') this.fitMenuScene();
+    else if (this.screen === 'paint') this.paint.layout();
   }
 
   private continueRestoration(): void {
@@ -780,6 +801,7 @@ export class App {
       q = mobile ? 'medium' : 'high';
     } else q = s.quality;
     this.scene.setQuality(q);
+    this.paint.quality = q;
     this.restore.renderer.maxPixelRatio = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
     if (this.screen === 'restore') {
       this.restore.layout();
@@ -808,6 +830,44 @@ export class App {
     this.audio.setMusicTheme('calm');
   }
 
+
+  // ------------------------------------------------------------ paint studio (vertical slice)
+  /** Pigments in the new studio: the work's own palette plus every pigment unlocked so far. */
+  private paintPigments(a: ArtworkDef): number[] {
+    const set = new Set([...a.pigments, ...unlockedPigments(ARTWORKS, this.save.data.restoration)]);
+    return PIGMENT_UNLOCK_ORDER.filter((p) => set.has(p)).slice(0, 8);
+  }
+
+  async openPaint(a: ArtworkDef): Promise<void> {
+    this.go('paint');
+    this.art = a;
+    this.cg.setGameplay(true);
+    await this.paint.open(a, this.paintPigments(a));
+    requestAnimationFrame(() => this.paint.layout());
+  }
+
+  /**
+   * A finished painting counts as completed whatever its colours: it unlocks the
+   * next work exactly like a faithful restoration, and joins the museum as a version.
+   */
+  private savePainted(a: ArtworkDef, tints: Record<string, string>, sim: Record<string, number>): void {
+    const p = this.progressFor(a);
+    const first = !p.completed;
+    a.groups.forEach((_g, i) => {
+      const v = sim[String(i)];
+      if (v !== undefined) p.groups[String(i)] = Math.max(0, Math.min(100, v));
+    });
+    p.jars = {};
+    if (first) {
+      p.completed = new Date().toISOString();
+      this.save.data.stats.paintingsCompleted++;
+    }
+    this.save.data.creations.push({ id: `c-${Date.now().toString(36)}`, art: a.id, name: `${a.title} — my version`, tints: { ...tints }, date: new Date().toISOString() });
+    this.save.data.lastArt = a.id;
+    this.save.save(true);
+    this.toasts.show('Saved to your museum');
+  }
+
 }
 
 function hexToRgb3(hex: string): [number, number, number] {
@@ -818,4 +878,5 @@ function recipeUnitsOf(p: number): number[] {
   const u = new Array(PIGMENT_COUNT).fill(0);
   u[p] = 1;
   return u;
+
 }

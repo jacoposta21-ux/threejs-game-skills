@@ -112,10 +112,18 @@ export function installTestHooks(app: any): void {
           }
           app.refreshWorkspace();
           await settle(200);
+        } else if (name === 'paint' || name === 'paint-mobile') {
+          localStorage.removeItem('perfect-hue.paint-slice');
+          await app.openPaint(artworkById('starry-night')!);
+          await settle(400);
         } else throw new Error(`Unknown state ${name}`);
         await settle();
         return { state: name };
       },
+      /** New paint studio: tool positions, palette totals, coverage, completion. */
+      paint: () => app.paint.debug(),
+      paintPoint: (u: number, v: number) => app.paint.paintingPoint(u, v),
+      regionPoint: (g: number) => app.paint.regionPoint(g),
       /** Difference between the painting on screen and the untouched original. */
       artDiff: () => app.restore.renderer.diffFromOriginal(),
       /** Read-only snapshot for e2e tests. */

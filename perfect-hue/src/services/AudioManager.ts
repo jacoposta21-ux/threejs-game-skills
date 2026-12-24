@@ -483,4 +483,88 @@ export class AudioManager {
     }
     this.padNodes = null;
   }
+
+  // ------------------------------------------------------------ paint studio
+  /**
+   * A continuous paint texture that follows the gesture: 'squeeze' (wet squelch
+   * of a tube), 'knife' (the slick scrape of a palette knife through paint),
+   * 'brush' (bristles on canvas). `set(level, speed)` each frame; `stop()` fades out.
+   */
+  paintLoop(kind: 'squeeze' | 'knife' | 'brush'): { set(level: number, speed?: number): void; stop(): void } {
+    const none = { set: () => undefined, stop: () => undefined };
+    if (!this.ctx) return none;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const f1 = ctx.createBiquadFilter();
+    const f2 = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    g.gain.value = 0.0001;
+    let lfo: OscillatorNode | null = null;
+    if (kind === 'squeeze') {
+      f1.type = 'lowpass'; f1.frequency.value = 520; f1.Q.value = 6;
+      f2.type = 'peaking'; f2.frequency.value = 260; f2.gain.value = 8;
+      lfo = ctx.createOscillator();
+      lfo.frequency.value = rand(5, 8);
+      const lg = ctx.createGain();
+      lg.gain.value = 180;
+      lfo.connect(lg).connect(f1.frequency);
+      lfo.start(t);
+    } else if (kind === 'knife') {
+      f1.type = 'bandpass'; f1.frequency.value = 1400; f1.Q.value = 0.9;
+      f2.type = 'lowpass'; f2.frequency.value = 3200; f2.Q.value = 0.7;
+    } else {
+      f1.type = 'highpass'; f1.frequency.value = 2200; f1.Q.value = 0.5;
+      f2.type = 'bandpass'; f2.frequency.value = 5200; f2.Q.value = 0.6;
+    }
+    src.connect(f1).connect(f2).connect(g).connect(this.out(1, kind === 'brush' ? 0.15 : 0.25));
+    src.start(t, rand(0, 1.8));
+    const peak = kind === 'squeeze' ? 0.5 : kind === 'knife' ? 0.32 : 0.16;
+    let stopped = false;
+    return {
+      set: (level: number, speed = 1) => {
+        if (stopped || !this.ctx) return;
+        const now = ctx.currentTime;
+        const v = Math.max(0.0001, Math.min(1, level) * peak);
+        g.gain.setTargetAtTime(v, now, 0.04);
+        if (kind === 'knife') f1.frequency.setTargetAtTime(900 + 1600 * Math.min(1, speed), now, 0.05);
+        if (kind === 'brush') f2.frequency.setTargetAtTime(3800 + 2600 * Math.min(1, speed), now, 0.05);
+      },
+      stop: () => {
+        if (stopped || !this.ctx) return;
+        stopped = true;
+        const now = ctx.currentTime;
+        g.gain.cancelScheduledValues(now);
+        g.gain.setTargetAtTime(0.0001, now, 0.06);
+        src.stop(now + 0.4);
+        lfo?.stop(now + 0.4);
+      },
+    };
+  }
+
+  /** A soft blob of paint landing on the palette. */
+  plop(size = 1): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    const f0 = rand(180, 240) / Math.sqrt(size);
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f0 * 1.8, t);
+    o.frequency.exponentialRampToValueAtTime(f0, t + 0.07);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.16, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g).connect(this.out(1, 0.2));
+    o.start(t);
+    o.stop(t + 0.18);
+  }
+
+  /** The brush dipping into paint: a tiny wet tick. */
+  dip(): void {
+    if (!this.ctx) return;
+    this.plop(0.5);
+    this.softClick(0.35);
+  }
 }
