@@ -112,7 +112,8 @@ export class App {
     this.darkQuery.addEventListener?.('change', () => this.save.data.settings.appearance === 'auto' && this.applyLook());
     this.cg.onMuteChange = (m) => this.audio.setMute('platform', m);
     // A popup over the workspace (painting info, finale…) is a break in play.
-    Modal.onCountChange = () => this.syncGameplay();
+    // After the click is handled: a button that closes a popup and leaves the table is one change, not two.
+    Modal.onCountChange = () => queueMicrotask(() => this.syncGameplay());
     this.cg.adHooks = {
       onStart: () => {
         this.audio.setMute('ad', true);
@@ -165,7 +166,7 @@ export class App {
   // ------------------------------------------------------------ navigation
   /** Report gameplay to the platform only while the player is actually painting. */
   private syncGameplay(): void {
-    this.cg.setGameplay(this.screen === 'paint' && Modal.openCount === 0);
+    this.cg.setGameplay(this.screen === 'paint' && Modal.openCount === 0 && !this.navBusy);
   }
 
   go(screen: Screen): void {

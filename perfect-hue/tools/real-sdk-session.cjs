@@ -57,10 +57,13 @@ async function session(b, url, steps, log) {
     await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__);
     mark('test hook: jump to a finished painting (finale)');
     await p.evaluate(() => window.__THREE_GAME_TEST_HOOKS__.setState('finale'));
-    await p.locator('.finale-card.on').waitFor({ timeout: 20000 });
+    await p.locator('.paint-finale').waitFor({ timeout: 20000 });
     await p.waitForTimeout(800);
-    mark('click "Museum" on the finale card');
-    await p.locator('.finale-card .btn', { hasText: 'Museum' }).click();
+    mark('test hook: count one painting finished in this session, as a real last stroke does');
+    await p.evaluate(() => (window.__THREE_GAME_TEST_HOOKS__.app.paintingsSinceAd = 1));
+    mark('save to the museum, then click "See in Museum"');
+    await p.getByRole('button', { name: 'Save to Museum' }).click();
+    await p.getByRole('button', { name: 'See in Museum' }).click();
     const t = Date.now();
     await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__.snapshot().screen === 'museum', null, { timeout: 120000 });
     mark(`museum reached after ${((Date.now() - t) / 1000).toFixed(1)} s`);

@@ -160,6 +160,8 @@ test('a silent ad SDK (no callback ever) does not block leaving a finished paint
   const gp = ev.filter((e) => e.startsWith('gameplay'));
   for (let i = 1; i < gp.length; i++) expect(gp[i]).not.toBe(gp[i - 1]);
   expect(gp.at(-1)).toBe('gameplayStop');
+  // Closing the finale to leave is not a return to the game.
+  expect(gp).toEqual(['gameplayStart', 'gameplayStop']);
 });
 
 test('progress survives a device change, a connection drop and refreshes (shared Data Module)', async ({ browser }, info) => {
