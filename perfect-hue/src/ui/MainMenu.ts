@@ -59,7 +59,7 @@ export class MainMenu {
     this.col = h('div', { class: 'menu-col' },
       h('div', { class: 'logo' },
         h('h1', {}, h('span', { class: 'logo-stroke' }), 'Perfect ', h('em', {}, 'Hue')),
-        h('div', { class: 'logo-sub' }, 'Squeeze · Mix · Paint')),
+        h('div', { class: 'logo-sub' }, 'Pour · Mix · Paint')),
       this.playBtn,
       h('nav', { class: 'menu-nav', 'aria-label': 'Main menu' },
         this.dailyBtn,
