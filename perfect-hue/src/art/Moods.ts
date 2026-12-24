@@ -1,5 +1,6 @@
 import type { ArtworkDef } from './ArtworkTypes';
 import { fidelityOf } from './Progression';
+import { eachZone, tintAt } from './Zones';
 import { hexToRgb, labToLch, rgbToLab } from '../colors/ColorMath';
 
 /**
@@ -41,17 +42,17 @@ export const moodById = (id: string): Mood | undefined => MOODS.find((m) => m.id
 
 export function moodStats(a: ArtworkDef, tints: Record<string, string>): MoodStats {
   let area = 0, L = 0, C = 0, warm = 0, cool = 0, x = 0, y = 0, w = 0;
-  a.groups.forEach((g, i) => {
-    const [l, c, h] = labToLch(rgbToLab(hexToRgb(tints[String(i)] ?? g.original)));
-    area += g.area;
-    L += l * g.area;
-    C += c * g.area;
+  eachZone(a, (gi, zi, share) => {
+    const [l, c, h] = labToLch(rgbToLab(hexToRgb(tintAt(tints, gi, zi) ?? a.groups[gi].original)));
+    area += share;
+    L += l * share;
+    C += c * share;
     if (c > 10) {
-      if (h < 105 || h > 335) warm += g.area;
-      else if (h > 135 && h < 315) cool += g.area;
+      if (h < 105 || h > 335) warm += share;
+      else if (h > 135 && h < 315) cool += share;
     }
     // Greys have no hue to speak of; large, colourful regions speak loudest.
-    const k = c * g.area, r = (h * Math.PI) / 180;
+    const k = c * share, r = (h * Math.PI) / 180;
     x += Math.cos(r) * k;
     y += Math.sin(r) * k;
     w += k;

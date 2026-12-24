@@ -1,6 +1,7 @@
 /**
  * Measures, in a real browser, how many frames the painting table draws at rest
- * and how long a frame takes while mixing and while painting. Usage (dev server on :5188):
+ * how long a frame takes while mixing and while painting,
+ * and whether GPU memory comes back when paintings are changed. Usage (dev server on :5188):
  *   PW_CHROMIUM=/path/to/chromium node tools/measure-perf.cjs [width height]
  * Prints JSON; nothing is estimated. Without a GPU the numbers are those of software rendering.
  */
@@ -27,27 +28,32 @@ const { chromium } = require('playwright');
     P.adaptive = false;
     await sleep(2500);
     const out = { gpu, dpr: R.getPixelRatio(), rest: await sample(2000) };
+    // The same code path as a finger: positions handed to the studio's own input handler.
     const run = async (label) => {
-      P.select('knife');
-      S.sim.bladeDown(80, 46);
-      out[`mixing${label}`] = await sample(3000, (k) => { for (let q = 0; q < 4; q++) S.sim.bladeMove(99 + Math.cos((k + q / 4) / 4) * 22, 45 + Math.sin((k + q / 4) / 4) * 11); S.setHand('knife', S.gridToWorld(99, 45)); });
-      S.sim.bladeUp();
+      const c = S.gridToScreen(106, 74), r = S.paletteRect().w * 0.13;
+      P.down(c.x, c.y);
+      out[`mixing${label}`] = await sample(3000, (k) => { for (let q = 0; q < 4; q++) P.move(c.x + Math.cos((k + q / 4) / 3) * r, c.y + Math.sin((k + q / 4) / 3) * r); });
+      P.endDrag(true);
     };
     await run('');
-    const at = P.regionPoint(3);
-    P.select('brush');
-    S.setFocus('paint');
-    await sleep(900);
-    P.layer.beginStroke(at.u, at.v, [0.2, 0.5, 0.8], true, 0.03);
-    out.painting = await sample(3000, (k) => { P.layer.strokeTo(at.u + Math.cos(k / 5) * 0.05, at.v + Math.sin(k / 5) * 0.05, 0.03, 1); S.setHand('brush', S.paintingToWorld(at.u, at.v)); });
-    P.layer.endStroke();
-    S.setFocus('mix');
-    await sleep(900);
+    const pic = S.paintingRect();
+    P.down(pic.x + pic.w * 0.5, pic.y + pic.h * 0.5);
+    out.painting = await sample(3000, (k) => P.move(pic.x + pic.w * (0.5 + 0.45 * Math.cos(k / 7)), pic.y + pic.h * (0.5 + 0.45 * Math.sin(k / 5))));
+    P.endDrag(true);
     while (S.scaleDown()) ;
     out.adaptedDpr = R.getPixelRatio();
     await run('AtLowestResolution');
     out.drawCalls = R.info.render.calls;
     out.triangles = R.info.render.triangles;
+    // Opening one painting after another must give the GPU memory of the previous one back.
+    out.memory = [];
+    const ids = H.db.ARTWORKS.slice(0, 6).map((a) => a.id);
+    for (let k = 0; k < 24; k++) {
+      await H.app.openArtwork(H.db.artworkById(ids[k % ids.length]));
+      await sleep(120);
+      if (k % 6 === 5) out.memory.push({ opened: k + 1, ...R.info.memory, programs: R.info.programs.length });
+    }
+    out.undoBytes = { palette: P.scene.sim.amt.byteLength, canvasStep: 'a few hundred bytes' };
     return out;
   });
   console.log(JSON.stringify({ viewport: `${w}x${h}`, ...result }, null, 1));

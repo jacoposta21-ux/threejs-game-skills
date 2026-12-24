@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { D, drag, hold, loadBrush, regionScreen, snap, still, tap, toolBtn, type Pt } from './helpers';
+import { btn, D, drag, lay, paintAll, ready, snap, sum, tap, zoneScreen, type Pt } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
@@ -32,30 +32,27 @@ test('a new player lands on the table, and the hand leads to the first painted c
   await page.waitForFunction(() => !!(window as any).__THREE_GAME_TEST_HOOKS__);
   await expect(page.locator('#loading')).toBeHidden({ timeout: 30000 });
   expect(await snap(page)).toMatchObject({ screen: 'paint', art: 'fine-wind' });
-  const guide = (page: any) => page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.paint().guide);
   const at = async (): Promise<Pt> => {
-    await still(page);
+    await ready(page);
     await expect(page.locator('.ps-hand.show')).toBeAttached();
     return page.evaluate(() => { const r = document.querySelector('.ps-hand')!.getBoundingClientRect(); return { x: r.x, y: r.y }; });
   };
-  // Holding the tube the hand points at is enough: no need to pick it up first.
-  expect(await guide(page)).toBe('press');
-  await hold(page, await at(), 1300);
-  expect((await D(page)).coach).toBe(1);
-  await hold(page, await at(), 1300);
+  // Two taps where the hand points: two colours on the palette.
+  await tap(page, await at());
+  await ready(page);
+  expect((await D(page)).coach).toBe(0);
+  await tap(page, await at());
+  await expect.poll(async () => (await D(page)).coach, { timeout: 15000 }).toBe(1);
   expect((await D(page)).totals.filter((x) => x > 0.2).length).toBe(2);
-  await tap(page, await at()); // the knife
-  const c = await at();
-  expect(await guide(page)).toBe('stir');
-  await drag(page, [c, { x: c.x + 14, y: c.y }, { x: c.x, y: c.y + 6 }, c]);
-  await tap(page, await at()); // the brush
-  await tap(page, await at()); // dipped
-  await still(page, 'paint');
-  expect((await D(page)).brush).not.toBeNull();
-  const p = await at();
-  expect(await guide(page)).toBe('stroke');
-  await drag(page, [p, { x: p.x + 10, y: p.y }]);
-  expect((await D(page)).progress).toBeGreaterThan(0);
+  let d = await D(page);
+  expect(d.guide).toBe('stir');
+  // Mixing is one drag through both.
+  await drag(page, [d.spots[0], d.spots[1], d.middle, d.spots[0], d.middle], 3);
+  await expect.poll(async () => (await D(page)).coach, { timeout: 15000 }).toBe(2);
+  await tap(page, await at());
+  d = await D(page);
+  expect(d.progress).toBeGreaterThan(0);
+  expect(d.zones.filter((c) => c)).toEqual([d.colour]);
   await expect(page.locator('.ps-hand.show')).toHaveCount(0);
 });
 
@@ -73,10 +70,8 @@ test("today's painting, the days painted and the frames work together", async ({
   await expect.poll(async () => (await snap(page)).screen, { timeout: 15000 }).toBe('paint');
   const day = await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.save.data.daily);
   expect((await snap(page)).art).toBe(day.art);
-  await loadBrush(page, 0);
-  await toolBtn(page, 'fill').click();
-  await still(page, 'paint');
-  for (let g = 0; g < (await D(page)).settled.length; g++) await tap(page, await regionScreen(page, g));
+  await lay(page, 0);
+  await paintAll(page);
   const end = page.locator('.paint-finale');
   await expect(end).toBeVisible({ timeout: 10000 });
   // The second day of painting opens the gilded frame; tomorrow's painting is announced.
@@ -102,53 +97,35 @@ test('menu fits the viewport and offers the painting loop', async ({ page }) => 
   await expect(page.getByRole('button', { name: /Settings/ })).toBeVisible();
 });
 
-test('paints the first work with real input: squeeze, mix, dip, paint, finish, keep it, next', async ({ page }) => {
+test('paints the first work with real input: tubes, mix, paint, finish, keep it, next', async ({ page }) => {
   test.setTimeout(120_000);
   await page.getByRole('button', { name: /^Play\b/ }).click();
   await expect.poll(async () => (await snap(page)).screen, { timeout: 15000 }).toBe('paint');
-  await still(page);
-  let d = await D(page);
+  await ready(page);
   expect((await snap(page)).art).toBe('fine-wind');
-  expect(d.coach).toBe(0);
-  // Two colours side by side, in amounts chosen by holding.
-  const c = d.palette.c, off = (dx: number): Pt => ({ x: c.x + dx, y: c.y });
-  const step = Math.abs(d.palette.r.x - d.palette.l.x) * 0.07;
-  await tap(page, d.tubes[3]);
-  await hold(page, off(-step), 900);
-  await still(page);
-  d = await D(page);
-  expect(d.coach).toBe(1);
-  const blue = d.totals[3];
-  expect(blue).toBeGreaterThan(0.3);
-  await tap(page, d.tubes[0]);
-  await hold(page, off(step), 900);
+  expect((await D(page)).coach).toBe(0);
+  await lay(page, 3);
+  await lay(page, 0);
+  let d = await D(page);
+  const pure = d.colour, laid = sum(d.totals);
   // Mixing with the knife keeps every bit of paint.
-  await toolBtn(page, 'knife').click();
-  await still(page);
-  d = await D(page);
-  const sum = (t: number[]) => t.reduce((a, b) => a + b, 0);
-  const laid = sum(d.totals);
-  const pts: Pt[] = [];
-  for (let k = 0; k <= 36; k++) pts.push({ x: d.palette.c.x + Math.cos(k / 2.2) * step * 1.6, y: d.palette.c.y + Math.sin(k / 2.2) * step * 0.8 });
+  const pts: Pt[] = [d.spots[0], d.middle, d.spots[1]], rx = d.palette.w * 0.1;
+  for (let k = 0; k <= 30; k++) pts.push({ x: d.middle.x + Math.cos(k / 2.2) * rx, y: d.middle.y + Math.sin(k / 2.2) * rx * 0.8 });
   await drag(page, pts);
-  expect(sum((await D(page)).totals)).toBeCloseTo(laid, 3);
-  await expect(page.locator('.ps-sim-val')).toContainText('%');
-  // The brush takes the mix: neither of the two tube colours.
-  await toolBtn(page, 'brush').click();
-  await still(page);
-  await hold(page, (await D(page)).palette.c, 150);
-  await still(page, 'paint');
   d = await D(page);
-  expect(d.brush).not.toBeNull();
-  // Free strokes on the canvas, then undo.
-  const p0 = await regionScreen(page, 0);
-  await drag(page, [p0, { x: p0.x + 12, y: p0.y + 3 }, { x: p0.x + 24, y: p0.y }]);
-  expect((await D(page)).progress).toBeGreaterThan(0);
-  await toolBtn(page, 'undo').click();
+  expect(sum(d.totals)).toBeCloseTo(laid, 3);
+  expect(d.undo).toBe(3);
+  await expect(page.locator('.ps-sim-val')).toContainText('%');
+  // A tap on the mix takes it: neither of the two tube colours.
+  await tap(page, d.middle);
+  d = await D(page);
+  expect(d.colour).not.toBe(pure);
+  await expect(btn(page, 'paint')).toHaveAttribute('aria-pressed', 'true');
+  await tap(page, await zoneScreen(page, 0));
+  expect((await D(page)).zones[0]).toBe(d.colour);
+  await btn(page, 'undo').click();
   expect((await D(page)).progress).toBe(0);
-  // Fill: one tap for each region.
-  await toolBtn(page, 'fill').click();
-  for (let g = 0; g < 3; g++) await tap(page, await regionScreen(page, g));
+  await paintAll(page);
   await expect(page.locator('.paint-finale')).toBeVisible({ timeout: 10000 });
   await expect(page.locator('.paint-finale')).toContainText('100%');
   expect((await snap(page)).status).toBe('completed');
@@ -165,9 +142,8 @@ test('paints the first work with real input: squeeze, mix, dip, paint, finish, k
 
 test('canvas and version survive a refresh', async ({ page }) => {
   await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('paint'));
-  await loadBrush(page, 4);
-  await toolBtn(page, 'fill').click();
-  await tap(page, await regionScreen(page, 0));
+  await lay(page, 4);
+  await tap(page, await zoneScreen(page, 0));
   await expect.poll(async () => Object.keys((await D(page)).tints).length).toBe(1);
   const tints = (await D(page)).tints;
   await page.waitForTimeout(700);
@@ -178,24 +154,37 @@ test('canvas and version survive a refresh', async ({ page }) => {
   await expect.poll(async () => (await snap(page)).screen, { timeout: 15000 }).toBe('paint');
   expect((await snap(page)).art).toBe('starry-night');
   expect((await D(page)).tints).toEqual(tints);
-  await expect(page.locator('.ps-dot.done')).toHaveCount(1);
+  expect((await D(page)).zones.filter((c) => c)).toHaveLength(1);
 });
 
 test('hint, tools and settings work from the studio', async ({ page }) => {
   await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('active-play'));
   await page.locator('.ps-hint').click();
   await expect(page.locator('.ps-coach.show')).toContainText(/original/);
-  // Brush sizes cycle; wiping the palette can be undone.
-  await toolBtn(page, 'brush').click();
-  await expect(toolBtn(page, 'brush')).toContainText('Brush M');
-  await toolBtn(page, 'brush').click();
-  await expect(toolBtn(page, 'brush')).toContainText('Brush L');
-  const sum = async () => (await D(page)).totals.reduce((a, b) => a + b, 0);
-  const paint = await sum();
-  await toolBtn(page, 'clean').click();
-  expect(await sum()).toBe(0);
-  await toolBtn(page, 'undo').click();
-  expect(await sum()).toBeCloseTo(paint, 3);
+  // Wiping the palette can be undone.
+  const all = async () => sum((await D(page)).totals), paint = await all();
+  await btn(page, 'clean').click();
+  expect(await all()).toBe(0);
+  await btn(page, 'undo').click();
+  expect(await all()).toBeCloseTo(paint, 3);
+  // The original shows for as long as the button is held.
+  const box = (await btn(page, 'compare').boundingBox())!, shown = () => page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.paint.layer.material.uniforms.uOriginal.value);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(500);
+  expect(await shown()).toBe(1);
+  await page.mouse.up();
+  expect(await shown()).toBe(0);
+  // A press on the progress lights up what is left; the keyboard reaches everything.
+  await page.locator('.ps-head').click();
+  await expect(page.locator('.ps-coach.show')).toContainText(/left to paint/);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('1');
+  await ready(page);
+  const left = (await D(page)).left;
+  await page.keyboard.press('n');
+  await page.keyboard.press('Enter');
+  expect((await D(page)).left).toBe(left - 1);
   // Similarity is optional.
   await page.locator('.ps-top').getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('switch', { name: /Similarity/ }).click();
@@ -245,6 +234,19 @@ test('museum walks hall by hall through all 53 works, locked works explain thems
   await expect(m.locator('.art-card[data-id="fine-wind"]')).toContainText('Finished');
 });
 
+test('Escape closes a popup even before it has the focus, and does not leave the painting', async ({ page }) => {
+  await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('active-play'));
+  await ready(page);
+  const open = await page.evaluate(() => {
+    (document.querySelector('.ps-top [aria-label*="ettings"]') as HTMLElement).click();
+    const was = document.querySelectorAll('.modal.open').length;
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    return [was, document.querySelectorAll('.modal.open').length];
+  });
+  expect(open).toEqual([1, 0]);
+  expect((await snap(page)).screen).toBe('paint');
+});
+
 test('a new version starts on a bare canvas and never loses the finished one', async ({ page }) => {
   await page.evaluate(() => {
     const h = (window as any).__THREE_GAME_TEST_HOOKS__;
@@ -257,13 +259,13 @@ test('a new version starts on a bare canvas and never loses the finished one', a
   const s = await snap(page);
   expect(s.creations).toBe(1); // the finished canvas was kept first
   expect(s.status).toBe('completed');
-  expect((await D(page)).completion).toBe(0);
+  expect((await D(page)).progress).toBe(0);
 });
 
 test('every studio state renders without overlap', async ({ page }) => {
   for (const state of ['tutorial', 'active-play', 'portrait-work']) {
     await page.evaluate(async (st) => (window as any).__THREE_GAME_TEST_HOOKS__.setState(st), state);
-    await still(page);
+    await ready(page);
     const vw = page.viewportSize()!;
     const bar = (await page.locator('.ps-bar').boundingBox())!, info = (await page.locator('.ps-info').boundingBox())!, top = (await page.locator('.ps-top').boundingBox())!;
     expect(bar.x).toBeGreaterThanOrEqual(0);
@@ -273,14 +275,24 @@ test('every studio state renders without overlap', async ({ page }) => {
     // Title and colour panel do not cover each other.
     expect(top.x + top.width <= info.x || top.y + top.height <= info.y).toBe(true);
     const d = await D(page);
-    // Every tool and the whole palette stay clear of the HUD and on screen.
-    for (const p of [...d.tubes, d.brushAt, d.knife, ...Object.values(d.palette)]) {
-      expect(p.x).toBeGreaterThanOrEqual(0);
-      expect(p.x).toBeLessThanOrEqual(vw.width - d.insets.right + 4);
-      expect(p.y).toBeGreaterThanOrEqual(d.insets.top - 4);
-      expect(p.y).toBeLessThanOrEqual(vw.height - d.insets.bottom + 4);
+    // Painting, palette and tubes are on screen together, clear of the HUD and of each other.
+    const R = (b: any) => ({ l: b.x, t: b.y, r: b.x + (b.w ?? b.width), b: b.y + (b.h ?? b.height) });
+    const apart = (a: any, b: any, m = 0) => a.r <= b.l + m || b.r <= a.l + m || a.b <= b.t + m || b.b <= a.t + m;
+    const pic = R(d.painting), pal = R(d.palette), row = { l: d.tubes[0].x, r: d.tubes.at(-1)!.x, t: d.tubes[0].y - 20, b: d.tubes[0].y + 20 };
+    for (const b of [pic, pal, row]) {
+      expect(b.l).toBeGreaterThanOrEqual(0);
+      expect(b.r).toBeLessThanOrEqual(vw.width);
+      expect(b.t).toBeGreaterThanOrEqual(Math.min(d.insets.top, info.y + info.height) - 2);
+      expect(b.b).toBeLessThanOrEqual(vw.height);
+      for (const t of await page.locator('.ps-tool, .ps-bar .ps-pill').all()) expect(apart(b, R(await t.boundingBox()), 9), `${state}: a tool covers the table`).toBe(true);
     }
-    // Tubes are far enough apart for a finger.
-    for (let i = 1; i < d.tubes.length; i++) expect(Math.abs(d.tubes[i].x - d.tubes[i - 1].x)).toBeGreaterThan(18);
+    expect(apart(pic, pal, 1)).toBe(true);
+    expect(pic.r - pic.l).toBeGreaterThan(vw.width * (vw.width > vw.height ? 0.2 : 0.42));
+    // Every control is large enough for a finger, tubes included.
+    for (const t of await page.locator('.ps-tool, .ps-pill, .ps-hint, .ps-top .icon-btn').all()) {
+      const b = (await t.boundingBox())!;
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(43.9);
+    }
+    for (const t of d.tubes) expect(t.w).toBeGreaterThan(36);
   }
 });

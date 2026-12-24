@@ -1,6 +1,7 @@
 import type { ArtworkDef } from './ArtworkTypes';
 import { accuracy } from '../colors/ColorAccuracy';
 import { hexToRgb, rgbToLab } from '../colors/ColorMath';
+import { eachZone, groupPainted, packTints, tintAt, zoneCount, zoneProgress } from './Zones';
 import { PIGMENT_COUNT, PIGMENT_UNLOCK_ORDER } from '../colors/Pigments';
 
 /** Saved state of one artwork. Group keys are group indices as strings. */
@@ -15,8 +16,9 @@ export interface ArtProgress {
   /** A mix kept aside in the earlier version (pigment units). */
   reserve?: number[];
   /**
-   * The canvas on the easel: colour (hex) of every painted region. Missing in
-   * saves from the earlier version, where a restored colour is the original one.
+   * The canvas on the easel: colour (hex) of every painted zone, "g" for a whole
+   * colour group and "g.k" for its k-th zone (see Zones.ts). Missing in saves from
+   * the earlier version, where a restored colour is the original one.
    */
   tints?: Record<string, string>;
   /** Id of the saved version the canvas on the easel belongs to, when it was opened from one. */
@@ -45,13 +47,8 @@ export function restoredGroups(a: ArtworkDef, p: ArtProgress | undefined): numbe
 /** Painted percentage, weighted by canvas area (what the player sees come back). */
 export function restoredPercent(a: ArtworkDef, p: ArtProgress | undefined): number {
   if (!p) return 0;
-  let done = 0, all = 0;
-  a.groups.forEach((g, i) => {
-    all += g.area;
-    if (p.groups[i] !== undefined) done += g.area;
-  });
   if (restoredGroups(a, p) === a.groups.length) return 100;
-  return all > 0 ? Math.min(99, Math.floor((done / all) * 100)) : 0;
+  return Math.min(99, Math.floor(zoneProgress(a, canvasTints(a, p)).share * 100));
 }
 
 export function isComplete(a: ArtworkDef, p: ArtProgress | undefined): boolean {
@@ -71,21 +68,26 @@ export function canvasTints(a: ArtworkDef, p: ArtProgress | undefined): Record<s
 
 /** Every region of the canvas on the easel has a colour. */
 export function canvasFull(a: ArtworkDef, tints: Record<string, string>): boolean {
-  return a.groups.every((_g, i) => tints[String(i)] !== undefined);
+  return a.groups.every((_g, i) => groupPainted(a, tints, i));
 }
 
-/** Similarity (%) of each painted region to the original, and the area-weighted total. Informative only. */
+/** Similarity (%) of each fully painted group to the original, and the area-weighted total. Informative only. */
 export function fidelityOf(a: ArtworkDef, tints: Record<string, string>): { total: number; perGroup: Record<string, number> } {
   let s = 0, t = 0;
   const perGroup: Record<string, number> = {};
-  a.groups.forEach((g, i) => {
-    const hex = tints[String(i)];
+  const sums = a.groups.map(() => ({ s: 0, t: 0, n: 0 }));
+  eachZone(a, (g, k, area) => {
+    const hex = tintAt(tints, g, k);
     if (!hex) return;
-    const acc = accuracy(rgbToLab(hexToRgb(hex)), rgbToLab(hexToRgb(g.original)));
-    perGroup[String(i)] = Math.round(acc * 10) / 10;
-    s += acc * g.area;
-    t += g.area;
+    const acc = accuracy(rgbToLab(hexToRgb(hex)), rgbToLab(hexToRgb(a.groups[g].original)));
+    sums[g].s += acc * area;
+    sums[g].t += area;
+    sums[g].n++;
+    s += acc * area;
+    t += area;
   });
+  // A group counts once all of its zones have paint.
+  sums.forEach((x, g) => x.n === zoneCount(a, g) && (perGroup[String(g)] = Math.round((x.s / x.t) * 10) / 10));
   return { total: t > 0 ? s / t : 0, perGroup };
 }
 
@@ -97,11 +99,11 @@ export function fidelityOf(a: ArtworkDef, tints: Record<string, string>): { tota
 export function recordCanvas(a: ArtworkDef, p: ArtProgress, tints: Record<string, string>, now = new Date().toISOString()): boolean {
   const done = isComplete(a, p);
   const sim = fidelityOf(a, tints).perGroup;
-  p.tints = { ...tints };
+  p.tints = packTints(a, (g, k) => tintAt(tints, g, k));
   if (done) for (const [g, v] of Object.entries(sim)) p.groups[g] = Math.max(p.groups[g] ?? 0, v);
   else p.groups = sim;
   // An old unfinished mix has served once its region is painted.
-  for (const g of Object.keys(tints)) delete p.jars[g];
+  for (const g of Object.keys(tints)) delete p.jars[g.split('.')[0]];
   const first = !done && isComplete(a, p);
   if (first || (done && !p.completed)) p.completed = p.completed ?? now;
   return first;
@@ -118,7 +120,7 @@ export function completedCount(arts: readonly ArtworkDef[], all: Record<string, 
 export function artStatus(a: ArtworkDef, arts: readonly ArtworkDef[], all: Record<string, ArtProgress>): ArtStatus {
   const p = all[a.id];
   if (isComplete(a, p)) return 'completed';
-  if (p && (restoredGroups(a, p) > 0 || Object.keys(p.jars).length > 0)) return 'in-progress';
+  if (p && (restoredGroups(a, p) > 0 || Object.keys(p.jars).length > 0 || Object.keys(p.tints ?? {}).length > 0)) return 'in-progress';
   return a.order < completedCount(arts, all) + 2 ? 'available' : 'locked';
 }
 

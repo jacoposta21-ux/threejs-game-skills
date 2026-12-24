@@ -18,7 +18,8 @@ import { FastKM } from './FastKM';
  * mix with every pass. Mass is conserved exactly: whatever the blade still
  * carries when lifted goes back onto the palette.
  */
-export const SLOTS = 9;
+export const SLOTS = 13;
+const NICKS = Array.from({ length: SLOTS }, (_, i) => 1.05 + 0.36 * Math.sin(i * 2.4 + 0.6));
 
 export interface SpatulaTuning {
   pick: number;
@@ -27,6 +28,8 @@ export interface SpatulaTuning {
   deposit: number;
   lateral: number;
   bladeLen: number;
+  /** Share of the paint standing above the film that a scoop lifts at every half cell. */
+  lift: number;
 }
 
 export class PaintSim {
@@ -45,10 +48,10 @@ export class PaintSim {
   /** Height in world units as half floats (displacement texture data). */
   readonly height: Uint16Array;
   /** World height of one unit of paint in one cell. */
-  hScale = 7;
+  hScale = 34;
   /** World size of one cell (for normals). */
   cellWorld = 0.02;
-  tune: SpatulaTuning = { pick: 0.35, film: 0.0013, deposit: 0.08, lateral: 0.08, bladeLen: 13 };
+  tune: SpatulaTuning = { pick: 0.42, film: 0.00105, deposit: 0.006, lateral: 0.07, bladeLen: 26, lift: 0.36 };
   private dx0 = Infinity; private dy0 = Infinity; private dx1 = -Infinity; private dy1 = -Infinity;
   version = 0;
 
@@ -223,7 +226,7 @@ export class PaintSim {
     const dx = x - this.bx, dy = y - this.by;
     const len = Math.hypot(dx, dy);
     if (len < 1e-3) return 0;
-    const steps = Math.min(80, Math.ceil(len / 0.5));
+    const steps = Math.min(600, Math.ceil(len / 0.5));
     const sx = dx / steps, sy = dy / steps;
     const ux = dx / len, uy = dy / len;
     // The edge turns to face the motion (perpendicular), keeping its handedness.
@@ -268,7 +271,7 @@ export class PaintSim {
           const d = Math.hypot(ix + 0.5 - cx, iy + 0.5 - cy);
           if (d >= rs) continue;
           const w = 1 - d / rs;
-          const lift = (Math.max(0, t - film) * 0.9 + Math.min(t, film) * pick) * w;
+          const lift = (Math.max(0, t - film) * this.tune.lift + Math.min(t, film) * pick) * w;
           const f = Math.min(1, lift / t);
           let got = 0;
           for (let p = 0; p < K; p++) {
@@ -288,7 +291,8 @@ export class PaintSim {
       const lx = cx - this.dirx * back + this.ax * end * 0.9;
       const ly = cy - this.diry * back + this.ay * end * 0.9;
       const rr = rs * 0.8;
-      const want = film * (end ? 1.6 : 1.05);
+      // Every scoop has its own nick in the edge: the smear shows the lines of the stroke.
+      const want = film * (end ? 1.7 : NICKS[s]) * Math.min(1, 0.45 + carried * 14);
       let room = 0;
       const cells: number[] = [];
       const needs: number[] = [];
@@ -338,7 +342,7 @@ export class PaintSim {
   bladeUp(): void {
     if (!this.bladeOn) return;
     this.bladeOn = false;
-    const rs = (this.tune.bladeLen / (SLOTS - 1)) * 0.9;
+    const rs = (this.tune.bladeLen / (SLOTS - 1)) * 2.2;
     for (let s = 0; s < SLOTS; s++) {
       const [cx, cy] = this.slotCenter(s);
       const v = this.load.subarray(s * this.K, (s + 1) * this.K);
@@ -391,7 +395,7 @@ export class PaintSim {
       if (t > 1e-5) {
         this.km.mixTo(this.amt, i * K, this.color, i * 4);
         // Even a thin smear reads as paint; only a faint film fades out.
-        const a = Math.min(1, Math.max(0, (t - 0.00008) / 0.0009));
+        const a = Math.min(1, Math.max(0, (t - 0.00005) / 0.0006));
         this.color[i * 4 + 3] = Math.round(a * a * (3 - 2 * a) * 255);
       } else {
         this.color[i * 4 + 3] = 0;

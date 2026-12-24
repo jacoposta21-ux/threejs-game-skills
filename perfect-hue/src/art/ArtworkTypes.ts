@@ -19,6 +19,8 @@ export interface ColorGroup {
   /** Mean linear luminance of the group's original pixels (for Live Preview). */
   lum: number;
   regions: number;
+  /** Share of the canvas of every zone of the group, largest first (see Zones.ts). */
+  zones?: number[];
   /** A point deep inside the largest region (uv), where restoration starts. */
   seed: [number, number];
 }

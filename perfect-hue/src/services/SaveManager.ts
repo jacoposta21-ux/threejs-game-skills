@@ -15,9 +15,10 @@ export const SAVE_KEY = 'perfect-hue.save';
 /**
  * v4–v5: Art Restoration (v5 adds save lineage/revision). v6: free painting — the canvas
  * colours are saved with the work and any similarity counts as painted.
+ * v7: colours can also be saved per zone ("g.k"), next to the whole groups ("g") of v6.
  * Earlier versions belonged to the colour-puzzle game.
  */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const MAX_CREATIONS = 200;
 
 export interface Settings {
@@ -34,7 +35,7 @@ export interface Settings {
   colorHints: boolean;
   /** Tint the selected area of the painting with the current mix while mixing. */
   livePreview: boolean;
-  /** Brush strokes stay inside the region they start in. */
+  /** Kept from v6 saves (strokes are always guided by the zones now). */
   guided: boolean;
 }
 
@@ -78,6 +79,8 @@ export interface SaveData {
 export interface CatalogInfo {
   /** artwork id → number of colour groups */
   groups: Record<string, number>;
+  /** artwork id → number of zones of each group */
+  zones?: Record<string, readonly number[]>;
   jarCapacity: number;
   /** artwork id → pigments in that painting's kit (jars may hold only these) */
   pigments?: Record<string, readonly number[]>;
@@ -108,6 +111,8 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 const ID = /^[a-z0-9-]{1,48}$/;
 const HEX = /^#[0-9A-F]{6}$/i;
 const GKEY = /^\d{1,2}$/;
+/** "g" (a whole colour group) or "g.k" (its k-th zone). */
+const ZKEY = /^\d{1,2}(\.\d{1,2})?$/;
 const CID = /^[A-Za-z0-9_-]{1,40}$/;
 /** An ISO-like date string that parses and is not absurd (2000 .. now + 1 day); else the fallback. */
 function date(v: unknown, d: string): string {
@@ -155,6 +160,7 @@ function cleanTints(v: unknown, ok: (k: string) => boolean): Record<string, stri
  *  - v1–v3 (the colour-puzzle game): their levels no longer exist; settings carry over.
  *  - v4 → v5: adds meta (save lineage/revision) and new stats; progress is kept.
  *  - v5 → v6: no pass mark any more; canvas colours (tints) and the version being edited are kept.
+ *  - v6 → v7: nothing to convert, a group colour ("g") covers all of its zones.
  * Unknown artworks, group indices beyond a painting's groups and jars holding more
  * than the jar can contain are dropped.
  */
@@ -184,6 +190,12 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
     lineage: typeof m.lineage === 'string' && /^[a-z0-9]{6,40}$/.test(m.lineage) ? m.lineage : d.meta.lineage,
   };
   if (typeof r.version !== 'number' || r.version < 4) return d;
+  const okZone = (id: string, nGroups: number) => (key: string) => {
+    if (!ZKEY.test(key)) return false;
+    const [g, k] = key.split('.');
+    const zones = catalog?.zones?.[id]?.[+g];
+    return +g < nGroups && (k === undefined || zones === undefined || +k < zones);
+  };
   const cap = catalog?.jarCapacity ?? 16;
   let works = 0;
   for (const [id, v] of Object.entries(obj(r.restoration))) {
@@ -206,7 +218,7 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
     }
     const res = cleanJar(o.reserve, cap, kit);
     if (res) p.reserve = res;
-    if (o.tints && typeof o.tints === 'object') p.tints = cleanTints(o.tints, okGroup);
+    if (o.tints && typeof o.tints === 'object') p.tints = cleanTints(o.tints, okZone(id, nGroups));
     if (typeof o.version === 'string' && CID.test(o.version)) p.version = o.version;
     // "completed" only stands when every colour is really restored; a full painting without the date gets one.
     const full = catalog ? Object.keys(p.groups).length === nGroups : true;
@@ -222,7 +234,7 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
       const o = obj(c);
       const art = str(o.art, '');
       if (!ID.test(art) || (catalog && catalog.groups[art] === undefined)) continue;
-      const tints = cleanTints(o.tints, (k) => GKEY.test(k) && (!catalog || +k < catalog.groups[art]));
+      const tints = cleanTints(o.tints, okZone(art, catalog ? catalog.groups[art] : 64));
       let cid = typeof o.id === 'string' && CID.test(o.id) ? o.id : `c-${d.creations.length}`;
       while (seen.has(cid)) cid = `${cid.slice(0, 34)}-${d.creations.length}`;
       seen.add(cid);

@@ -21,6 +21,15 @@ export const KIT_FILES = {
   panelWood: 'ui/panel-wood.webp',
   badgeRestored: 'ui/badge-restored.webp',
   badgeLocked: 'ui/badge-locked.webp',
+  btnRound: 'ui/button-round-cream.webp',
+  btnRoundOn: 'ui/button-round-green.webp',
+  btnPill: 'ui/button-pill-cream.webp',
+  btnPillOn: 'ui/button-pill-teal.webp',
+  iconDrop: 'ui/icon-drop.webp',
+  iconUndo: 'ui/icon-undo.webp',
+  paletteOak: 'props/palette-oak.webp',
+  paletteKnife: 'props/palette-knife.webp',
+  paintbrush: 'props/paintbrush.webp',
   iconSettings: 'ui/icon-settings.webp',
 } as const;
 

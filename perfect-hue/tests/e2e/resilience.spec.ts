@@ -32,7 +32,7 @@ test('rapidly switching paintings ends on the last one, with its own regions', a
   const s = await snap(page);
   expect(s.screen).toBe('paint');
   expect(s.art).toBe('fine-wind');
-  await expect(page.locator('.ps-dot')).toHaveCount(3);
+  expect(await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.paint.layer.art.id)).toBe('fine-wind');
   // Leaving while a painting is still loading: it must not pop up later.
   await page.evaluate(() => {
     const { app, db } = (window as any).__THREE_GAME_TEST_HOOKS__;
@@ -50,10 +50,10 @@ test('leaving right after the last region saves the work and never shows a stale
     const h = (window as any).__THREE_GAME_TEST_HOOKS__;
     h.put('great-wave', h.db.artworkById('great-wave').groups.length - 1, true);
     await h.app.openArtwork(h.db.artworkById('great-wave'));
-    const p = h.app.paint, last = p.layer.settled.length - 1;
-    p.brush = { rgb: [0.9, 0.2, 0.2], mix: [], where: '' };
-    const at = h.regionPoint(last);
-    p.fillRegion(last, at.u, at.v);
+    const p = h.app.paint;
+    p.startPour(0, p.home(0), false);
+    p.finishPour();
+    p.layer.colors.forEach((c: string | null, z: number) => c ?? p.paintZone(z));
   });
   await expect.poll(async () => (await snap(page)).status, { timeout: 8000 }).toBe('completed');
   await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.go('menu'));
@@ -62,7 +62,7 @@ test('leaving right after the last region saves the work and never shows a stale
   await expect(page.locator('.paint-finale')).toHaveCount(0);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('perfect-hue.save')!).restoration['great-wave']);
   expect(saved.completed).toBeTruthy();
-  expect(Object.keys(saved.tints).length).toBe(Object.keys(saved.groups).length);
+  expect(new Set(Object.keys(saved.tints).map((k) => k.split('.')[0])).size).toBe(Object.keys(saved.groups).length);
 });
 
 test('losing the WebGL context while painting keeps the canvas and the palette', async ({ page }) => {

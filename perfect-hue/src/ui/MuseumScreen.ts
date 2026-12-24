@@ -9,6 +9,7 @@ import { formatAccuracy } from '../colors/ColorAccuracy';
 import { PIGMENTS } from '../colors/Pigments';
 import { loadArtwork } from '../art/ArtworkAssets';
 import { renderVersion, versionThumb } from '../art/TintRenderer';
+import { fullTints, recoloured } from '../art/Zones';
 import type { Creation } from '../services/SaveManager';
 
 const STATUS_TEXT: Record<ArtStatus, string> = {
@@ -36,7 +37,7 @@ export function artThumb(a: ArtworkDef, status: ArtStatus, tints: Record<string,
   const img = h('img', { src: artUrl(a, 'thumb.webp'), alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) as HTMLImageElement;
   const done = status === 'completed';
   if (!done && !Object.keys(tints).length) img.style.filter = `grayscale(1) sepia(0.16)${status === 'locked' ? ' brightness(0.8) contrast(0.75)' : ''}`;
-  else if (!done || a.groups.some((g, i) => tints[String(i)] && tints[String(i)].toUpperCase() !== g.original.toUpperCase())) {
+  else if (!done || recoloured(a, tints)) {
     img.style.visibility = 'hidden';
     versionThumb(a, tints, done ? 'original' : 'grey').then((url) => (img.src = url)).catch(() => undefined).finally(() => (img.style.visibility = ''));
   }
@@ -49,7 +50,7 @@ export function artThumb(a: ArtworkDef, status: ArtStatus, tints: Record<string,
 
 /** Whether two versions of a work look the same (regions not listed keep the original colour). */
 export const sameColours = (a: ArtworkDef, x: Record<string, string>, y: Record<string, string>): boolean =>
-  a.groups.every((g, i) => (x[String(i)] ?? g.original).toUpperCase() === (y[String(i)] ?? g.original).toUpperCase());
+  JSON.stringify(fullTints(a, x)) === JSON.stringify(fullTints(a, y));
 
 /** What a finished work hangs in the museum with: the canvas last painted, else the latest saved version. */
 export function onShow(a: ArtworkDef, p: ArtProgress | undefined, all: readonly Creation[]): { tints: Record<string, string>; name: string; version: Creation | null } {
@@ -344,7 +345,7 @@ export class MuseumScreen {
   }
 
   private full(a: ArtworkDef, tints: Record<string, string>): Record<string, string> {
-    return Object.fromEntries(a.groups.map((g, i) => [String(i), tints[String(i)] ?? g.original]));
+    return fullTints(a, tints);
   }
 
   private rename(c: Creation, done: () => void): void {
@@ -377,7 +378,7 @@ export class MuseumScreen {
     const show = tints ? { tints, name: name ?? '' } : onShow(a, this.progress[a.id], this.creations);
     const orig = h('img', { src: artUrl(a, 'image.webp'), alt: `${a.title} by ${a.artist}`, draggable: 'false', style: `aspect-ratio:${a.width}/${a.height}` });
     const frame = h('div', { class: 'viewer-pic' }, orig);
-    const changed = a.groups.some((g, i) => show.tints[String(i)] && show.tints[String(i)].toUpperCase() !== g.original.toUpperCase());
+    const changed = recoloured(a, show.tints);
     const hint = tour ? `${this.tourAt + 1} / ${this.tour.length} · tap the sides or use the arrow keys · Esc to leave` : changed ? 'Drag the line to compare. Tap outside the picture to close.' : 'Original colours. Tap anywhere to close.';
     this.viewer.replaceChildren(h('figure', { class: 'viewer-fig' }, h('div', { class: 'viewer-frame' }, frame), h('figcaption', {}, h('strong', {}, a.title), h('span', {}, `${a.artist}, ${a.year}`), h('small', {}, hint))));
     if (changed) {

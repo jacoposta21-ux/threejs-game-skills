@@ -9,6 +9,7 @@ import { JAR_CAPACITY, type ArtworkDef } from './art/ArtworkTypes';
 import { ARTWORKS, artworkById } from './art/ArtworkDB';
 import { loadArtwork, pinArtwork, prefetchArtwork, type ArtworkAssets } from './art/ArtworkAssets';
 import { download, renderVersion, toPng } from './art/TintRenderer';
+import { fullTints, zoneCount } from './art/Zones';
 import {
   artStatus, canvasFull, canvasTints, completedCount, isComplete, nextArtwork, recordCanvas, restoredGroups, restoredPercent, tubesFor,
   unlockedCount, unlockedPigments,
@@ -70,6 +71,7 @@ export class App {
   constructor(private canvas: HTMLCanvasElement) {
     this.save = new SaveManager(this.cg, typeof localStorage !== 'undefined' ? localStorage : null, {
       groups: Object.fromEntries(ARTWORKS.map((a) => [a.id, a.groups.length])),
+      zones: Object.fromEntries(ARTWORKS.map((a) => [a.id, a.groups.map((_g, i) => zoneCount(a, i))])),
       jarCapacity: JAR_CAPACITY,
       pigments: Object.fromEntries(ARTWORKS.map((a) => [a.id, a.pigments])),
     });
@@ -121,14 +123,20 @@ export class App {
     window.addEventListener('keydown', () => this.audio.unlock());
     document.addEventListener('visibilitychange', () => {
       this.audio.setMute('hidden', document.hidden);
-      if (document.hidden) this.save.save(true);
+      if (!document.hidden) return;
+      // The gesture under way ends (and is recorded) before the save is written.
+      this.paint?.interrupt();
+      this.save.save(true);
     });
     const relayout = () => requestAnimationFrame(() => this.screen === 'paint' && this.paint?.layout());
     window.addEventListener('resize', relayout);
     window.addEventListener('orientationchange', () => setTimeout(relayout, 250));
     // Browser / CrazyGames bars change the visible height: follow the real viewport.
     watchViewport(relayout);
-    window.addEventListener('pagehide', () => this.save.save(true));
+    window.addEventListener('pagehide', () => {
+      this.paint?.interrupt();
+      this.save.save(true);
+    });
     this.darkQuery.addEventListener?.('change', () => this.save.data.settings.appearance === 'auto' && this.applyLook());
     this.cg.onMuteChange = (m) => this.audio.setMute('platform', m);
     // A popup over the workspace (painting info, finale…) is a break in play.
@@ -254,7 +262,8 @@ export class App {
   }
 
   private loadPaint(): Promise<PaintStudio> {
-    this.paintLoading ??= import('./paint/PaintStudio').then(({ PaintStudio }) => {
+    this.paintLoading ??= import('./paint/PaintStudio').then(async ({ PaintStudio, loadPictures }) => {
+      await loadPictures();
       this.paint = new PaintStudio(this.ui, this.canvas, {
         audio: this.audio,
         toast: (t, c, ms) => void this.toasts.show(t, c, ms),
@@ -302,9 +311,7 @@ export class App {
     const p = this.progressFor(a);
     if (version) {
       // Regions a version does not list keep the original colour.
-      const tints: Record<string, string> = {};
-      a.groups.forEach((g, i) => (tints[String(i)] = version.tints[String(i)] ?? g.original));
-      recordCanvas(a, p, tints);
+      recordCanvas(a, p, fullTints(a, version.tints));
       p.version = version.id;
     }
     this.art = a;
@@ -314,7 +321,7 @@ export class App {
     const first = restoredGroups(a, p) === 0;
     this.go('paint');
     paint.open(a, assets, {
-      pigments: tubesFor(a, ARTWORKS, this.save.data.restoration, Math.min(innerWidth, innerHeight) < 380 ? MAX_TUBES_SMALL : MAX_TUBES),
+      pigments: tubesFor(a, ARTWORKS, this.save.data.restoration, Math.min(innerWidth, innerHeight) < 480 ? MAX_TUBES_SMALL : MAX_TUBES),
       tints,
       mixes: [...Object.values(p.jars), ...(p.reserve ? [p.reserve] : [])],
       tutorial: !this.save.data.stats.tutorialSeen && Object.keys(tints).length === 0,
@@ -562,7 +569,6 @@ export class App {
     this.paint.quality = s.quality === 'auto' ? (mobile ? 'medium' : 'high') : s.quality;
     this.paint.adaptive = s.quality === 'auto';
     this.paint.reducedMotion = s.reducedMotion;
-    this.paint.guided = s.guided;
     this.paint.showSimilarity = s.showNumbers;
     this.paint.hints = s.colorHints;
     this.paint.settingsChanged();

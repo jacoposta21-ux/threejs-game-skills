@@ -38,17 +38,23 @@ export function installTestHooks(app: any): void {
         await settle(300);
       };
       /** Paint laid and half mixed with the knife, as in the middle of play. */
-      const mixing = () => {
-        const s = app.paint.scene, sim = s.sim, K = s.pigments;
-        const at = (p: number) => Math.max(0, K.indexOf(p));
-        const blob = (p: number, x: number, y: number, u: number) => { for (let k = 0; k < 40; k++) sim.deposit(at(p), x + Math.cos(k / 3) * k * 0.13, y + Math.sin(k / 3) * k * 0.12, u / 40, 3.1); };
-        blob(4, 70, 84, 2.6); blob(0, 104, 88, 3); blob(2, 140, 80, 2.4); blob(3, 160, 56, 1.8);
-        blob(4, 88, 46, 1.6); blob(0, 110, 44, 2);
-        sim.bladeDown(80, 46);
-        for (let k = 0; k < 120; k++) sim.bladeMove(99 + Math.cos(k / 7) * 19, 45 + Math.sin(k / 7) * 9);
+      const mixing = async () => {
+        const p = app.paint, K = p.scene.pigments, at = (id: number) => Math.max(0, K.indexOf(id));
+        for (const id of [4, 3, 0, 2]) {
+          p.startPour(at(id), p.home(at(id)), false);
+          p.finishPour();
+        }
+        const sim = p.scene.sim;
+        sim.bladeDown(92, 112);
+        sim.bladeMove(116, 110);
+        sim.bladeMove(110, 74);
+        for (let k = 0; k < 70; k++) sim.bladeMove(110 + Math.cos(k / 5) * 24 * (1 - k / 160), 66 + Math.sin(k / 5) * 15);
         sim.bladeUp();
-        s.invalidate();
-        app.paint.look(99, 40);
+        p.look(110, 66, 5);
+        p.steps = [];
+        p.syncButtons();
+        p.scene.setHand('knife', p.scene.gridToWorld(128, 58), true, false);
+        p.scene.setActive('knife');
       };
       if (name === 'menu') app.go('menu');
       else if (name === 'returning') {
@@ -78,17 +84,14 @@ export function installTestHooks(app: any): void {
         await table(id);
         app.paint.stash = null;
         app.paint.scene.sim.clear();
-        if (name !== 'paint') mixing();
+        app.paint.used = [];
+        if (name !== 'paint') await mixing();
         if (name === 'painting') {
-          app.paint.select('brush');
-          app.paint.dip(99, 40, true);
-          app.paint.scene.setFocus('paint');
-          app.paint.syncButtons();
-          const p = app.paint.regionPoint(3);
-          app.paint.layer.beginStroke(p.u - 0.12, p.v, app.paint.brush.rgb, true, 0.03);
-          for (let k = 0; k <= 24; k++) app.paint.layer.strokeTo(p.u - 0.12 + k * 0.01, p.v + Math.sin(k / 3) * 0.03, 0.03, 1);
-          app.paint.layer.endStroke();
-          app.paint.scene.setHand('brush', app.paint.scene.paintingToWorld(p.u + 0.12, p.v));
+          app.paint.pick(110, 66);
+          app.paint.paintZone(app.paint.nextBare(0));
+          app.paint.paintZone(app.paint.nextBare(0));
+          const p = app.paint.zonePoint(app.paint.zone);
+          app.paint.scene.setHand('brush', app.paint.scene.paintingToWorld(p.u, p.v), true, false);
         }
         await settle(700);
       } else if (name === 'finale') {
@@ -103,7 +106,7 @@ export function installTestHooks(app: any): void {
     /** Tool positions, palette totals, coverage, completion. */
     paint: () => app.paint?.debug() ?? { ready: false },
     paintPoint: (u: number, v: number) => app.paint.paintingPoint(u, v),
-    regionPoint: (g: number) => app.paint.regionPoint(g),
+    zonePoint: (z: number) => app.paint.zonePoint(z),
     recipeHex: (a: string, g: number) => rgbToHex(mixPigments(recipeUnits(artworkById(a)!.groups[g].recipe)).rgb),
     /** Read-only snapshot for e2e tests. */
     snapshot: () => ({

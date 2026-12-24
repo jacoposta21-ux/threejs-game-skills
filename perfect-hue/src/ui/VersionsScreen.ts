@@ -2,6 +2,7 @@ import { h, svg, ICONS } from './dom';
 import type { ArtworkDef } from '../art/ArtworkTypes';
 import { artworkById } from '../art/ArtworkDB';
 import { fidelityOf, type ArtProgress } from '../art/Progression';
+import { fullTints } from '../art/Zones';
 import { formatAccuracy } from '../colors/ColorAccuracy';
 import { artThumb } from './MuseumScreen';
 import type { Creation } from '../services/SaveManager';
@@ -40,7 +41,7 @@ export class VersionsScreen {
         if (!a) continue;
         const thumb = artThumb(a, 'completed', c.tints);
         thumb.querySelector('.seal')?.remove();
-        const full = Object.fromEntries(a.groups.map((g, i) => [String(i), c.tints[String(i)] ?? g.original]));
+        const full = fullTints(a, c.tints);
         wall.append(h('button', { class: 'art-card st-completed', 'aria-label': `${c.name}, ${a.title}`, onClick: () => this.hooks.open(a) }, thumb,
           h('div', { class: 'art-card-text' }, h('div', { class: 'ac-title' }, c.name), h('div', { class: 'ac-sub' }, a.title),
             h('div', { class: 'pl-foot' }, h('span', { class: 'ac-badge b-completed' }, `Fidelity ${formatAccuracy(fidelityOf(a, full).total)}`)))));

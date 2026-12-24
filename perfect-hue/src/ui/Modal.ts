@@ -10,7 +10,14 @@ export class Modal {
   static openCount = 0;
   static onCountChange: ((n: number) => void) | null = null;
 
-  constructor(parent: HTMLElement, title: string, cls = '', closable = true) {
+  /** Escape pressed before the focus has moved in (it does on the next frame), or after it was lost. */
+  private readonly early = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape' || (e.target !== document.body && e.target !== this.prevFocus)) return;
+    e.stopImmediatePropagation();
+    if (this.closable) this.close();
+  };
+
+  constructor(parent: HTMLElement, title: string, cls = '', private readonly closable = true) {
     this.card = h('div', { class: `modal-card panel ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
     if (title) {
       const head = h('div', { style: 'display:flex;align-items:center;gap:8px' }, h('h3', { style: 'flex:1' }, title));
@@ -34,6 +41,7 @@ export class Modal {
     if (this.root.classList.contains('open')) return;
     this.prevFocus = document.activeElement as HTMLElement;
     this.root.classList.add('open');
+    window.addEventListener('keydown', this.early, true);
     Modal.openCount++;
     Modal.onCountChange?.(Modal.openCount);
     requestAnimationFrame(() => (this.card.querySelector('.btn.primary, input, button, [tabindex]') as HTMLElement | null)?.focus({ preventScroll: true }));
@@ -42,6 +50,7 @@ export class Modal {
   close(): void {
     if (!this.root.classList.contains('open')) return;
     this.root.classList.remove('open');
+    window.removeEventListener('keydown', this.early, true);
     Modal.openCount = Math.max(0, Modal.openCount - 1);
     Modal.onCountChange?.(Modal.openCount);
     this.prevFocus?.focus?.({ preventScroll: true });
@@ -55,6 +64,7 @@ export class Modal {
   destroy(): void {
     if (this.root.classList.contains('open')) {
       this.root.classList.remove('open');
+      window.removeEventListener('keydown', this.early, true);
       Modal.openCount = Math.max(0, Modal.openCount - 1);
       Modal.onCountChange?.(Modal.openCount);
     }

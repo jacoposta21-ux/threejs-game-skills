@@ -1,64 +1,71 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import woodUrl from '../assets/textures/wood.webp';
-import canvasUrl from '../assets/textures/canvas.webp';
+import linenUrl from '../assets/textures/canvas.webp';
 import { paintMaterial } from './PaintMaterial';
 import { PIGMENTS } from '../colors/Pigments';
 import { mixCached } from '../colors/PigmentMixer';
 import type { RGB } from '../colors/ColorMath';
+import { kitUrl } from '../ui/kit';
 import { PaintSim } from './PaintSim';
+import { GRID_H, GRID_W, PAINT, PALETTE_ASPECT, WOOD } from './paletteMask';
 
 /**
- * The painter's table, seen from above with a slight tilt: a big wooden palette
- * (the protagonist while mixing), real paint tubes, a palette knife, a brush and
- * the canvas being painted. Everything is lit by one warm window light with soft
- * shadows and a room environment for the gloss of metal and wet paint.
+ * The painter's desk, seen from above: the canvas, a big oak palette (the
+ * picture of the art kit), metal tubes on a linen cloth, a brush and a palette
+ * knife. One warm window light with soft shadows.
  *
- * World units: the table is y = 0, x to the right, z towards the viewer.
+ * World units: the desk is y = 0, x to the right, z towards the viewer. The view
+ * never moves while playing: everything is framed once per layout.
  */
 
-export type Focus = 'mix' | 'paint';
-export type ToolKind = 'tube' | 'knife' | 'brush';
+export { GRID_W, GRID_H };
+export type ToolKind = 'knife' | 'brush';
 
 export interface Insets { top: number; right: number; bottom: number; left: number }
 
-/** Palette outline (local x, z; centred on the palette). */
-const PAL = { rx: 1.86, rz: 1.24, notch: { x: -1.62, z: 0.62, r: 0.5 }, thumb: { x: -1.02, z: 0.42, r: 0.2 } };
-const PAL_TOP = 0.1;
-/** Window light direction. */
-const SUN = new THREE.Vector3(-5, 9, -3.5);
+/** Palette size at scale 1. */
+const PAL_W = 3.9;
+const PAL_D = PAL_W / PALETTE_ASPECT;
+const PAL_TOP = 0.09;
 const CANVAS_TOP = 0.13;
-/** Palette paint grid. */
-export const GRID_W = 192;
-export const GRID_H = 128;
+/** Width of the palette-and-tubes block, and depth of the tube row. */
+const BLOCK = 4.1;
+const ROW = 1.02;
+/** Window light direction. */
+const SUN = new THREE.Vector3(-4.5, 9, -4);
+const FLOOR = 0;
 
-function inPaletteShape(x: number, z: number, margin: number): boolean {
-  const e = (x / (PAL.rx - margin)) ** 2 + (z / (PAL.rz - margin)) ** 2;
-  if (e > 1) return false;
-  if (Math.hypot(x - PAL.notch.x, z - PAL.notch.z) < PAL.notch.r + margin) return false;
-  if (Math.hypot(x - PAL.thumb.x, z - PAL.thumb.z) < PAL.thumb.r + margin) return false;
-  return true;
+/** The wood under a palette point given as grid cells (y up). The only place where the picture's rows are flipped. */
+function cell(mask: Uint8Array, x: number, y: number): boolean {
+  const ix = Math.floor(x), iy = GRID_H - 1 - Math.floor(y);
+  return ix >= 0 && iy >= 0 && ix < GRID_W && iy < GRID_H && mask[iy * GRID_W + ix] === 1;
 }
 
-function paletteShape(): THREE.Shape {
-  const pts: THREE.Vector2[] = [];
-  const N = 160;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    let x = Math.cos(a) * PAL.rx, z = Math.sin(a) * PAL.rz;
-    const dx = x - PAL.notch.x, dz = z - PAL.notch.z, d = Math.hypot(dx, dz);
-    if (d < PAL.notch.r) {
-      x = PAL.notch.x + (dx / d) * PAL.notch.r;
-      z = PAL.notch.z + (dz / d) * PAL.notch.r;
-    }
-    // Shape lives in x / -z (it is rotated to lie on the table).
-    pts.push(new THREE.Vector2(x, -z));
-  }
-  const s = new THREE.Shape(pts);
-  const hole = new THREE.Path();
-  hole.absarc(PAL.thumb.x, -PAL.thumb.z, PAL.thumb.r, 0, Math.PI * 2, true);
-  s.holes.push(hole);
-  return s;
+// ---------------------------------------------------------------- pictures
+const PICTURES = { palette: 'paletteOak', brush: 'paintbrush', knife: 'paletteKnife' } as const;
+type PictureKey = keyof typeof PICTURES;
+const pictures = new Map<PictureKey, HTMLImageElement>();
+let loading: Promise<void> | null = null;
+
+/** Fetch and decode the table's pictures; the studio opens once they are here. */
+export function loadPictures(): Promise<void> {
+  loading ??= Promise.all((Object.keys(PICTURES) as PictureKey[]).map(async (k) => {
+    const i = new Image();
+    i.src = kitUrl(PICTURES[k]);
+    await i.decode();
+    pictures.set(k, i);
+  })).then(() => undefined);
+  loading.catch(() => (loading = null));
+  return loading;
+}
+
+function pictureTexture(k: PictureKey, srgb: boolean): THREE.Texture {
+  const t = new THREE.Texture(pictures.get(k));
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
 }
 
 const css = (rgb: readonly number[]) => `rgb(${rgb.map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255)).join(',')})`;
@@ -69,7 +76,7 @@ function pigmentCss(id: number): { mass: string; tint: string } {
   return { mass: css(mix(0)), tint: css(mix(0.35)) };
 }
 
-/** Sleeve wrapped round the tube. The middle of the texture faces up when the tube lies on the table. */
+/** Sleeve wrapped round the tube. The middle of the texture faces up when the tube lies on the desk. */
 function labelTexture(id: number): THREE.CanvasTexture {
   const p = PIGMENTS[id];
   const { mass, tint } = pigmentCss(id);
@@ -77,209 +84,286 @@ function labelTexture(id: number): THREE.CanvasTexture {
   c.width = 512;
   c.height = 416;
   const g = c.getContext('2d')!;
-  // The real paint colour all round (masstone at the shoulder, a white tint at the foot, as on a colour chart).
-  const gr = g.createLinearGradient(0, 0, 0, 416);
-  gr.addColorStop(0, mass);
-  gr.addColorStop(0.45, mass);
-  gr.addColorStop(1, tint);
-  g.fillStyle = gr;
+  // The real paint colour in a broad band at the shoulder, its white tint at the foot, as on a colour chart.
+  g.fillStyle = tint;
   g.fillRect(0, 0, 512, 416);
+  g.fillStyle = mass;
+  g.fillRect(0, 0, 512, 84);
   // Cream label with the name along the tube.
-  g.fillStyle = '#F5ECD8';
-  g.beginPath();
-  g.roundRect(214, 62, 84, 338, 14);
-  g.fill();
-  g.strokeStyle = 'rgba(60,40,20,0.55)';
-  g.lineWidth = 3;
-  g.stroke();
-  g.fillStyle = '#33241A';
+  g.fillStyle = '#F6EDD8';
+  g.fillRect(0, 84, 512, 314);
+  g.fillStyle = 'rgba(70,45,20,0.55)';
+  g.fillRect(0, 82, 512, 4);
+  g.fillRect(0, 396, 512, 4);
+  g.fillStyle = '#2E2018';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.save();
-  g.translate(257, 231);
+  g.translate(257, 241);
   g.rotate(-Math.PI / 2);
-  let size = 50;
-  do g.font = `700 ${size}px "Fraunces Variable", Georgia, serif`; while (g.measureText(p.name).width > 312 && --size > 24);
-  g.fillText(p.name, 0, 0);
-  g.restore();
+  // The sleeve is 512 round and 416 long on a tube 1.35 round and 0.59 long: letters are drawn wide to look right.
+  const words = p.name.split(' '), k = 1.86;
+  let size = 36;
+  const font = () => (g.font = `800 ${size}px "Nunito Variable", system-ui, sans-serif`);
+  g.scale(k, 1);
+  font();
+  while (Math.max(...words.map((x) => g.measureText(x).width)) * k > 304 && --size > 20) font();
+  words.forEach((x, i) => g.fillText(x, 0, (i - (words.length - 1) / 2) * size * 1.02));
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   t.wrapS = THREE.RepeatWrapping;
-  // A cylinder's seam is on its front: turn the sleeve half round so the label faces it.
+  // A cylinder's seam is on its front: turn the sleeve half round so the label faces up.
   t.offset.x = 0.5;
   return t;
 }
+
+const TUBE_R = 0.215;
+const TUBE_L = 0.98;
 
 /** A paint tube along local +Y: crimped end at y = 0, cap at the top. */
 function makeTube(id: number): { group: THREE.Group; body: THREE.Group; tipY: number; cap: THREE.Mesh } {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
-  const r = 0.12, L = 0.92;
-  const metal = new THREE.MeshStandardMaterial({ color: 0xd9dbe0, metalness: 0.85, roughness: 0.32 });
+  const r = TUBE_R, L = TUBE_L, shoulder = L * 0.82;
+  const metal = new THREE.MeshStandardMaterial({ color: 0xe3e5ea, metalness: 0.75, roughness: 0.34 });
   const prof: THREE.Vector2[] = [];
-  const shoulder = L * 0.84;
-  for (let i = 0; i <= 24; i++) {
-    const y = (i / 24) * shoulder;
-    prof.push(new THREE.Vector2(r * (0.985 + 0.015 * Math.sin(i)), y));
-  }
-  prof.push(new THREE.Vector2(r * 0.72, shoulder + 0.05), new THREE.Vector2(r * 0.34, shoulder + 0.085), new THREE.Vector2(r * 0.3, shoulder + 0.13), new THREE.Vector2(0.0, shoulder + 0.13));
+  for (let i = 0; i <= 24; i++) prof.push(new THREE.Vector2(r * (0.985 + 0.015 * Math.sin(i)), (i / 24) * shoulder));
+  prof.push(new THREE.Vector2(r * 0.7, shoulder + 0.05), new THREE.Vector2(r * 0.34, shoulder + 0.08), new THREE.Vector2(r * 0.3, shoulder + 0.12), new THREE.Vector2(0, shoulder + 0.12));
   const lathe = new THREE.LatheGeometry(prof, 40);
   // Flatten the back into the crimped seam.
   const pos = lathe.getAttribute('position');
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
-    if (y < 0.24) {
-      const t = y / 0.24;
-      const k = 0.08 + 0.92 * Math.sqrt(t);
-      pos.setZ(i, pos.getZ(i) * k);
-      pos.setX(i, pos.getX(i) * (1 + 0.22 * (1 - t)));
-    }
+    if (y >= 0.2) continue;
+    const t = y / 0.2;
+    pos.setZ(i, pos.getZ(i) * (0.08 + 0.92 * Math.sqrt(t)));
+    pos.setX(i, pos.getX(i) * (1 + 0.1 * (1 - t)));
   }
   lathe.computeVertexNormals();
   const tube = new THREE.Mesh(lathe, metal);
   tube.castShadow = true;
-  body.add(tube);
-  const seam = new THREE.Mesh(new THREE.BoxGeometry(r * 2.5, 0.05, 0.03), metal);
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(r * 2.24, 0.06, 0.03), metal);
   seam.position.y = 0.012;
   seam.castShadow = true;
-  body.add(seam);
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.004, r * 1.004, L * 0.62, 40, 1, true), new THREE.MeshStandardMaterial({ map: labelTexture(id), roughness: 0.55, metalness: 0.05 }));
-  sleeve.position.y = L * 0.53;
-  body.add(sleeve);
-  const capMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(pigmentCss(id).mass), roughness: 0.4 });
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.56, r * 0.62, 0.14, 20), capMat);
-  cap.position.y = shoulder + 0.13 + 0.06;
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.004, r * 1.004, L * 0.6, 40, 1, true), new THREE.MeshStandardMaterial({ map: labelTexture(id), roughness: 0.55, metalness: 0.05 }));
+  sleeve.position.y = L * 0.51;
+  body.add(tube, seam, sleeve);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.52, r * 0.58, 0.12, 20), new THREE.MeshStandardMaterial({ color: new THREE.Color(pigmentCss(id).mass), roughness: 0.4 }));
+  cap.position.y = shoulder + 0.14;
   cap.castShadow = true;
   group.add(cap);
-  return { group, body, tipY: shoulder + 0.13, cap };
+  return { group, body, tipY: shoulder + 0.12, cap };
 }
 
-function makeKnife(): { group: THREE.Group; blade: THREE.Mesh } {
-  const group = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: 0x6e3f22, roughness: 0.45 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xe6e9ed, metalness: 0.72, roughness: 0.3, envMapIntensity: 1.5 });
-  // Handle along +Z from the blade (blade at origin, lying flat).
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.62, 16), wood);
-  handle.rotation.x = Math.PI / 2;
-  handle.position.set(0, 0.16, 0.86);
-  handle.castShadow = true;
-  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.08, 16), steel);
-  ferrule.rotation.x = Math.PI / 2;
-  ferrule.position.set(0, 0.16, 0.52);
-  // Cranked neck: down from the handle to the blade.
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.3), steel);
-  neck.position.set(0, 0.09, 0.37);
-  neck.rotation.x = 0.5;
-  // Trowel blade: a long rounded teardrop.
-  const s = new THREE.Shape();
-  s.moveTo(0, 0.24);
-  s.bezierCurveTo(0.16, 0.12, 0.13, -0.32, 0, -0.42);
-  s.bezierCurveTo(-0.13, -0.32, -0.16, 0.12, 0, 0.24);
-  const bg = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.03, bevelSegments: 3, curveSegments: 24 });
-  bg.rotateX(-Math.PI / 2);
-  bg.translate(0, 0.006, 0.0);
-  const blade = new THREE.Mesh(bg, steel);
-  blade.castShadow = true;
-  blade.rotation.y = Math.PI;
-  group.add(handle, ferrule, neck, blade);
-  return { group, blade };
-}
-
-function makeBrush(): { group: THREE.Group; tip: THREE.Mesh; tipMat: THREE.MeshStandardMaterial } {
-  const group = new THREE.Group();
-  const lacquer = new THREE.MeshStandardMaterial({ color: 0x8d2a20, roughness: 0.3, metalness: 0.0 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xc8b98f, metalness: 0.9, roughness: 0.28 });
-  // Tip at the origin, handle along +Y.
-  const hp: THREE.Vector2[] = [];
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12;
-    hp.push(new THREE.Vector2(0.028 + 0.022 * Math.sin(t * Math.PI * 0.75), 0.36 + t * 1.0));
-  }
-  hp.push(new THREE.Vector2(0.0, 1.37));
-  const handle = new THREE.Mesh(new THREE.LatheGeometry(hp, 18), lacquer);
-  handle.castShadow = true;
-  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.03, 0.2, 18), steel);
-  ferrule.position.y = 0.27;
-  ferrule.castShadow = true;
-  const tp: THREE.Vector2[] = [new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.012, 0.012), new THREE.Vector2(0.03, 0.06), new THREE.Vector2(0.038, 0.12), new THREE.Vector2(0.033, 0.18), new THREE.Vector2(0.0, 0.19)];
-  const tipMat = new THREE.MeshStandardMaterial({ color: 0xd9c7a2, roughness: 0.55 });
-  const tip = new THREE.Mesh(new THREE.LatheGeometry(tp, 18), tipMat);
-  tip.castShadow = true;
-  group.add(handle, ferrule, tip);
-  return { group, tip, tipMat };
-}
-
+// ---------------------------------------------------------------- hand tools
 /**
- * The wood photograph in another species: `sat` pulls it towards grey, `gain`
- * tints it. (A material colour alone can only multiply, which makes orange wood redder.)
+ * Brush and knife are the kit's pictures, lying in the plane of the desk. `u, v`
+ * is the point of the picture that touches the paint: it sits exactly on the
+ * pointer. `wet` is how far down the picture paint shows.
  */
-function woodTexture(sat: number, gain: [number, number, number], ready: () => void): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 4;
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  const img = new Image();
-  img.onload = () => {
-    const out = document.createElement('canvas');
-    out.width = img.naturalWidth;
-    out.height = img.naturalHeight;
-    const g = out.getContext('2d', { willReadFrequently: true })!;
-    g.drawImage(img, 0, 0);
-    const d = g.getImageData(0, 0, out.width, out.height), a = d.data;
-    for (let i = 0; i < a.length; i += 4) {
-      const y = a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11;
-      for (let k = 0; k < 3; k++) a[i + k] = (y + (a[i + k] - y) * sat) * gain[k];
-    }
-    g.putImageData(d, 0, 0);
-    t.dispose(); // the size changes: a fresh GPU texture is needed
-    t.image = out;
-    t.needsUpdate = true;
-    ready();
-  };
-  img.src = woodUrl;
-  return t;
+const TOOL = {
+  brush: { len: 1.62, ratio: 73 / 490, v: 0.012, wet: 0.095 },
+  knife: { len: 1.5, ratio: 97 / 484, v: 0.05, wet: 0.17 },
+} as const;
+
+const toolVert = /* glsl */ `
+varying vec2 vUv;
+void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+`;
+const toolFrag = /* glsl */ `
+precision highp float;
+uniform sampler2D uMap;
+uniform vec3 uPaint;
+uniform float uWet;
+uniform float uEdge;
+uniform float uFade;
+uniform float uShadow;
+varying vec2 vUv;
+void main() {
+  vec4 c = texture2D(uMap, vUv);
+  float a = c.a * uFade;
+  if (uShadow > 0.5) {
+    // Soft: a few taps around, no blur pass.
+    float s = 0.0;
+    for (int i = 0; i < 8; i++) { float k = float(i) * 0.7853982; s += texture2D(uMap, vUv + vec2(cos(k) * 0.1, sin(k) * 0.016)).a; }
+    gl_FragColor = vec4(0.1, 0.05, 0.02, (s / 8.0) * 0.34 * uFade);
+    return;
+  }
+  if (a < 0.01) discard;
+  float v = 1.0 - vUv.y;
+  float ragged = sin(vUv.x * 47.0) * 0.01 + sin(vUv.x * 19.0 + 1.0) * 0.014;
+  float wet = uWet * smoothstep(uEdge + ragged + 0.012, uEdge + ragged - 0.012, v);
+  float l = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+  // The loaded colour itself, with only a little of the bristles' own relief.
+  vec3 paint = uPaint * (0.72 + 0.4 * smoothstep(0.25, 0.9, l)) + 0.16 * smoothstep(0.12, 0.0, abs(vUv.x - 0.36)) * smoothstep(uEdge, 0.02, v);
+  gl_FragColor = vec4(mix(c.rgb, paint, wet), a);
 }
+`;
 
-interface Rest { pos: THREE.Vector3; rot: THREE.Euler }
-
-interface ToolObj {
+interface Tool {
+  kind: ToolKind;
   group: THREE.Group;
-  rest: Rest;
+  mat: THREE.ShaderMaterial;
+  shade: THREE.ShaderMaterial;
+  shadow: THREE.Mesh;
+  rest: { x: number; z: number; a: number; show: boolean };
   /** 0 resting, 1 in hand. */
   lift: number;
   active: boolean;
-  /** Where the business end should be when in hand. */
+  press: number;
+  pressed: boolean;
   hand: THREE.Vector3;
+  /** Handle direction (radians from "towards the viewer", anticlockwise). */
+  angle: number;
+  lean: number;
+  fade: number;
+}
+
+function makeTool(kind: ToolKind, tex: THREE.Texture): Tool {
+  const d = TOOL[kind], w = d.len * d.ratio;
+  const geo = new THREE.PlaneGeometry(w, d.len);
+  geo.rotateX(-Math.PI / 2);
+  // The contact point is the local origin.
+  geo.translate(0, 0, d.len / 2 - d.v * d.len);
+  const mat = (shadow: boolean) => {
+    const m = new THREE.ShaderMaterial({
+      vertexShader: toolVert,
+      fragmentShader: toolFrag,
+      uniforms: { uMap: { value: tex }, uPaint: { value: new THREE.Vector3(1, 1, 1) }, uWet: { value: 0 }, uEdge: { value: d.wet }, uFade: { value: 1 }, uShadow: { value: shadow ? 1 : 0 } },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    m.toneMapped = false;
+    return m;
+  };
+  const m = mat(false), s = mat(true);
+  const mesh = new THREE.Mesh(geo, m), shadow = new THREE.Mesh(geo, s);
+  mesh.renderOrder = 6;
+  shadow.renderOrder = 5;
+  const group = new THREE.Group();
+  group.add(shadow, mesh);
+  return { kind, group, mat: m, shade: s, shadow, rest: { x: 0, z: 0, a: 0, show: true }, lift: 0, active: false, press: 0, pressed: false, hand: new THREE.Vector3(), angle: 0.6, lean: 0, fade: 1 };
+}
+
+/**
+ * A photograph of wood in another species: `sat` pulls it towards grey, `gain`
+ * tints it (the material colour alone can only multiply, which makes orange wood redder).
+ */
+function wood(map: THREE.Texture, sat: number, gain: [number, number, number], o: THREE.MeshLambertMaterialParameters = {}): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ map, ...o });
+  m.onBeforeCompile = (p) => {
+    p.fragmentShader = p.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, ${sat.toFixed(3)}) * vec3(${gain.map((g) => g.toFixed(3)).join(', ')});`);
+  };
+  m.customProgramCacheKey = () => `wood${sat}${gain.join()}`;
+  return m;
+}
+
+/** A rumpled linen cloth with a frayed edge and its own soft shadow. */
+function clothTexture(): THREE.CanvasTexture {
+  const W = 1024, H = 288, M = 22;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const wave = (t: number, p: number) => Math.sin(t * 0.013 + p) * 4 + Math.sin(t * 0.037 + p * 3) * 2;
+  g.beginPath();
+  for (let x = M; x <= W - M; x += 8) g.lineTo(x, M + wave(x, 1));
+  for (let y = M; y <= H - M; y += 8) g.lineTo(W - M + wave(y, 2) * 0.7, y);
+  for (let x = W - M; x >= M; x -= 8) g.lineTo(x, H - M + wave(x, 4));
+  for (let y = H - M; y >= M; y -= 8) g.lineTo(M + wave(y, 5) * 0.7, y);
+  g.closePath();
+  g.shadowColor = 'rgba(25,12,3,0.6)';
+  g.shadowBlur = 14;
+  g.shadowOffsetX = 5;
+  g.shadowOffsetY = 6;
+  g.fillStyle = '#E4D8C1';
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.save();
+  g.clip();
+  // Broad folds, then the weave.
+  for (let i = 0; i < 9; i++) {
+    const x = rnd() * W, w = 40 + rnd() * 90, k = (rnd() - 0.5) * 160, lg = g.createLinearGradient(x, 0, x + w, w * 0.25);
+    lg.addColorStop(0, 'rgba(90,66,40,0)');
+    lg.addColorStop(0.42, 'rgba(90,66,40,0.17)');
+    lg.addColorStop(0.55, 'rgba(255,250,238,0.4)');
+    lg.addColorStop(1, 'rgba(255,250,238,0)');
+    g.fillStyle = lg;
+    g.beginPath();
+    g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w + k, H); g.lineTo(x + k, H);
+    g.fill();
+  }
+  for (let x = 0; x < W; x += 3) {
+    g.fillStyle = `rgba(${rnd() < 0.5 ? '96,74,48' : '255,250,240'},${0.05 + rnd() * 0.15})`;
+    g.fillRect(x, 0, 1.6, H);
+  }
+  for (let y = 0; y < H; y += 3) {
+    g.fillStyle = `rgba(${rnd() < 0.5 ? '96,74,48' : '255,250,240'},${0.05 + rnd() * 0.15})`;
+    g.fillRect(0, y, W, 1.6);
+  }
+  g.restore();
+  // Loose threads.
+  g.lineWidth = 1.4;
+  for (let i = 0; i < 260; i++) {
+    const side = rnd() < 0.5, along = M + rnd() * ((side ? H : W) - 2 * M), end = rnd() < 0.5, l = 4 + rnd() * 8;
+    g.strokeStyle = `rgba(${215 + rnd() * 25},${200 + rnd() * 25},${170 + rnd() * 25},0.9)`;
+    g.beginPath();
+    const x = side ? (end ? W - M : M) : along, y = side ? along : end ? H - M : M, d = end ? 1 : -1;
+    g.moveTo(x, y);
+    g.lineTo(side ? x + d * l : x + (rnd() - 0.5) * 5, side ? y + (rnd() - 0.5) * 5 : y + d * l);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+export interface Tube {
+  id: number;
+  group: THREE.Group;
+  body: THREE.Group;
+  tipY: number;
+  cap: THREE.Mesh;
+  rest: THREE.Vector3;
+  yaw: number;
+  size: number;
+  /** 0 on the cloth, 1 over the palette. */
+  lift: number;
+  active: boolean;
+  squeeze: number;
+  hand: THREE.Vector3;
+  nudge: number;
+  /** The little jump when touched. */
+  hop: number;
 }
 
 export class StudioScene {
   readonly canvas: HTMLCanvasElement;
   readonly renderer: THREE.WebGLRenderer;
-  /** Skip camera moves (Reduced motion). */
+  /** No glides (Reduced motion). */
   still = false;
   /** 1 = full resolution; lowered by the studio when the device cannot keep up. */
   private resScale = 1;
-  private contact: THREE.Mesh;
-  private cloth: THREE.Mesh;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(32, 1, 0.1, 80);
+  readonly camera = new THREE.PerspectiveCamera(26, 1, 0.1, 80);
   readonly sim: PaintSim;
   readonly pigments: readonly number[];
+  readonly tubes: Tube[] = [];
+  readonly knife: Tool;
+  readonly brush: Tool;
+  private cloth: THREE.Mesh;
   private palette = new THREE.Group();
-  private paintMesh: THREE.Mesh;
   private colorTex: THREE.DataTexture;
   private normalTex: THREE.DataTexture;
   private heightTex: THREE.DataTexture;
   private canvasGroup = new THREE.Group();
   private canvasSize = new THREE.Vector2(3, 2);
-  readonly tubes: (ToolObj & { id: number; body: THREE.Group; tipY: number; squeeze: number; cap: THREE.Mesh; nudge: number })[] = [];
-  readonly knife: ToolObj & { blade: THREE.Mesh };
-  readonly brush: ToolObj & { tipMat: THREE.MeshStandardMaterial };
-  private stream: THREE.Mesh;
   private key: THREE.DirectionalLight;
   private ray = new THREE.Raycaster();
   private ndc = new THREE.Vector2();
@@ -287,25 +371,17 @@ export class StudioScene {
   private w = 1;
   private h = 1;
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
-  focus: Focus = 'mix';
   private aspect = 1.5;
-  private camFrom = { target: new THREE.Vector3(), dist: 10, ox: 0, oy: 0 };
-  private camTo = { target: new THREE.Vector3(), dist: 10, ox: 0, oy: 0 };
-  private camT = 1;
-  private camStart = 0;
-  private portrait = false;
-  private time = 0;
+  /** Room kept free to the right of the palette, in pixels (tool column on phones). */
+  private side = 0;
+  portrait = false;
+  /** Camera elevation (radians): almost straight down, so paintings keep their proportions. */
+  private readonly TILT = 1.53;
+  /** Palette centre and scale. */
+  private pal = { x: 0, z: 0, s: 1 };
   private dirty = true;
   /** Whether the last frame() drew. */
   drawn = false;
-  /** Camera elevation from the table (radians): looking down with a slight tilt. */
-  private readonly TILT = 1.12;
-  private paletteCenter = new THREE.Vector3();
-  private gridX0 = 0;
-  private gridZ0 = 0;
-  private gridWW = 1;
-  private gridDD = 1;
-
   private maxDpr: number;
 
   constructor(renderer: THREE.WebGLRenderer, pigments: readonly number[], quality: 'low' | 'medium' | 'high' = 'high') {
@@ -314,141 +390,90 @@ export class StudioScene {
     this.renderer = renderer;
     this.canvas = renderer.domElement;
     renderer.shadowMap.enabled = quality !== 'low';
-    // Shadows are redrawn only when a tool moves.
+    // Shadows are redrawn only when a tube moves.
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
-    this.scene.background = new THREE.Color(0x2e2016);
+    this.scene.background = new THREE.Color(0x4a2f1c);
     this.scene.environment = roomEnvironment(renderer);
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.6;
 
-    // Light: warm window from the upper left, soft sky fill.
-    this.scene.add(new THREE.HemisphereLight(0xfff1dc, 0x6a4a30, 1.15));
-    this.key = new THREE.DirectionalLight(0xffe6c4, 2.3);
-    this.key.position.copy(SUN);
+    this.scene.add(new THREE.HemisphereLight(0xfff1dc, 0x7a5638, 1.3));
+    this.key = new THREE.DirectionalLight(0xffe9cc, 2.2);
     this.key.castShadow = true;
     this.key.shadow.mapSize.setScalar(quality === 'high' ? 2048 : 1024);
     this.key.shadow.radius = 4;
     this.key.shadow.bias = -0.0006;
     this.key.shadow.normalBias = 0.02;
-    const sc = this.key.shadow.camera;
-    sc.left = -5.5; sc.right = 5.5; sc.top = 5.5; sc.bottom = -5.5; sc.near = 1; sc.far = 24;
     this.scene.add(this.key, this.key.target);
 
-    // Table: dark walnut, so the pale palette and the canvas stand out. Large on screen, so a cheap material.
-    const loader = new THREE.TextureLoader();
-    const wood = woodTexture(0.42, [0.56, 0.5, 0.46], () => this.invalidate());
-    wood.repeat.set(2.6, 5);
-    wood.rotation = Math.PI / 2;
-    const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ map: wood, color: 0xffffff }));
-    table.rotation.x = -Math.PI / 2;
-    table.receiveShadow = true;
-    this.scene.add(table);
+    // Desk: dark walnut, so that canvas, palette and paint stand out.
+    const grain = new THREE.TextureLoader().load(woodUrl, () => this.invalidate());
+    grain.colorSpace = THREE.SRGBColorSpace;
+    grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
+    grain.anisotropy = 4;
+    grain.repeat.set(2.6, 5.2);
+    grain.rotation = Math.PI / 2;
+    const desk = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), wood(grain, 0.8, [0.19, 0.155, 0.17]));
+    desk.rotation.x = -Math.PI / 2;
+    desk.position.y = FLOOR;
+    desk.receiveShadow = true;
+    this.scene.add(desk);
+    this.sunlight = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: windowTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.sunlight.position.y = 0.004;
+    this.scene.add(this.sunlight);
 
-    // Linen cloth under the tubes and tools.
-    const weave = loader.load(canvasUrl, () => this.invalidate());
-    weave.colorSpace = THREE.SRGBColorSpace;
-    weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
-    weave.repeat.set(1.4, 1.4);
-    weave.anisotropy = 4;
-    const cw = 4.06, cd = 1.42, cr = 0.09;
-    const cs = new THREE.Shape();
-    cs.moveTo(-cw / 2 + cr, -cd / 2);
-    cs.lineTo(cw / 2 - cr, -cd / 2);
-    cs.quadraticCurveTo(cw / 2, -cd / 2, cw / 2, -cd / 2 + cr);
-    cs.lineTo(cw / 2, cd / 2 - cr);
-    cs.quadraticCurveTo(cw / 2, cd / 2, cw / 2 - cr, cd / 2);
-    cs.lineTo(-cw / 2 + cr, cd / 2);
-    cs.quadraticCurveTo(-cw / 2, cd / 2, -cw / 2, cd / 2 - cr);
-    cs.lineTo(-cw / 2, -cd / 2 + cr);
-    cs.quadraticCurveTo(-cw / 2, -cd / 2, -cw / 2 + cr, -cd / 2);
-    const cg = new THREE.ExtrudeGeometry(cs, { depth: 0.012, bevelEnabled: false });
-    cg.rotateX(-Math.PI / 2);
-    this.cloth = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: weave, color: 0x93a58c }));
-    this.cloth.castShadow = true;
+    // Linen cloth under the tubes.
+    this.cloth = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: clothTexture(), transparent: true, depthWrite: false }));
     this.cloth.receiveShadow = true;
     this.scene.add(this.cloth);
 
-    // Palette.
-    const pwood = woodTexture(0.6, [1.3, 1.31, 1.13], () => this.invalidate());
-    pwood.repeat.set(0.3, 0.3);
-    const geo = new THREE.ExtrudeGeometry(paletteShape(), { depth: PAL_TOP - 0.03, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.035, bevelSegments: 3, curveSegments: 48 });
-    geo.rotateX(-Math.PI / 2);
-    geo.translate(0, 0.01, 0);
-    const pmesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: pwood, color: 0xffffff }));
-    pmesh.castShadow = true;
-    pmesh.receiveShadow = true;
-    this.palette.add(pmesh);
+    // The oak palette: the kit's picture, its own outline casting the shadow.
+    const oak = pictureTexture('palette', true);
+    const pg = new THREE.PlaneGeometry(PAL_W, PAL_D);
+    pg.rotateX(-Math.PI / 2);
+    const board = new THREE.Mesh(pg, wood(oak, 0.7, [0.74, 0.86, 0.82], { transparent: true, alphaTest: 0.35 }));
+    board.position.y = PAL_TOP;
+    board.castShadow = true;
+    board.receiveShadow = true;
+    this.palette.add(board);
     this.scene.add(this.palette);
 
-    // Paint on the palette.
-    const gw = (PAL.rx - 0.08) * 2, gd = (PAL.rz - 0.06) * 2;
-    this.gridWW = gw;
-    this.gridDD = gd;
-    this.sim = new PaintSim(GRID_W, GRID_H, pigments, (u, v) => inPaletteShape(-gw / 2 + u * gw, gd / 2 - v * gd, 0.13));
-    this.sim.cellWorld = gw / GRID_W;
+    // Paint on it, on a grid that covers the picture exactly.
+    this.sim = new PaintSim(GRID_W, GRID_H, pigments, (u, v) => cell(PAINT, u * GRID_W, v * GRID_H));
+    this.sim.cellWorld = PAL_W / GRID_W;
     this.colorTex = new THREE.DataTexture(this.sim.color, GRID_W, GRID_H, THREE.RGBAFormat, THREE.UnsignedByteType);
-    this.colorTex.colorSpace = THREE.SRGBColorSpace;
+    this.colorTex.colorSpace = THREE.NoColorSpace;
     this.normalTex = new THREE.DataTexture(this.sim.normal, GRID_W, GRID_H, THREE.RGBAFormat, THREE.UnsignedByteType);
     this.heightTex = new THREE.DataTexture(this.sim.height, GRID_W, GRID_H, THREE.RedFormat, THREE.HalfFloatType);
+    this.heightTex.unpackAlignment = 2;
     for (const t of [this.colorTex, this.normalTex, this.heightTex]) {
       t.minFilter = t.magFilter = THREE.LinearFilter;
       t.generateMipmaps = false;
       t.needsUpdate = true;
     }
-    // Slightly fewer vertices than cells are enough for the relief; normals from the sim carry the fine detail.
-    const seg = quality === 'high' ? 0.85 : quality === 'medium' ? 0.65 : 0.5;
-    const pg = new THREE.PlaneGeometry(gw, gd, Math.round(GRID_W * seg), Math.round(GRID_H * seg));
-    pg.rotateX(-Math.PI / 2);
-    this.paintMesh = new THREE.Mesh(pg, paintMaterial(this.colorTex, this.normalTex, this.heightTex, GRID_W, GRID_H, SUN));
-    this.paintMesh.frustumCulled = false;
-    this.paintMesh.renderOrder = 1;
-    this.paintMesh.position.y = PAL_TOP + 0.004;
-    this.palette.add(this.paintMesh);
+    // Fewer vertices than cells are enough for the relief; normals from the sim carry the fine detail.
+    const seg = quality === 'high' ? 0.7 : 0.45;
+    const g = new THREE.PlaneGeometry(PAL_W, PAL_D, Math.round(GRID_W * seg), Math.round(GRID_H * seg));
+    g.rotateX(-Math.PI / 2);
+    const paint = new THREE.Mesh(g, paintMaterial(this.colorTex, this.normalTex, this.heightTex, GRID_W, GRID_H, SUN));
+    paint.frustumCulled = false;
+    paint.renderOrder = 2;
+    paint.position.y = PAL_TOP + 0.004;
+    this.palette.add(paint);
 
-    // Canvas (stretched on its frame).
     this.scene.add(this.canvasGroup);
 
-    // Tubes.
     pigments.forEach((id) => {
       const t = makeTube(id);
       this.scene.add(t.group);
-      this.tubes.push({ group: t.group, body: t.body, tipY: t.tipY, cap: t.cap, id, squeeze: 0, nudge: 0, rest: { pos: new THREE.Vector3(), rot: new THREE.Euler() }, lift: 0, active: false, hand: new THREE.Vector3() });
-      t.group.userData.tool = { kind: 'tube', index: this.tubes.length - 1 };
-      t.group.traverse((o) => (o.userData.tool = t.group.userData.tool));
+      this.tubes.push({ ...t, id, rest: new THREE.Vector3(), yaw: 0, size: 1, lift: 0, active: false, squeeze: 0, hand: new THREE.Vector3(), nudge: 0, hop: 0 });
     });
-    const k = makeKnife();
-    this.scene.add(k.group);
-    this.knife = { group: k.group, blade: k.blade, rest: { pos: new THREE.Vector3(), rot: new THREE.Euler() }, lift: 0, active: false, hand: new THREE.Vector3() };
-    k.group.traverse((o) => (o.userData.tool = { kind: 'knife' }));
-    const b = makeBrush();
-    this.scene.add(b.group);
-    this.brush = { group: b.group, tipMat: b.tipMat, rest: { pos: new THREE.Vector3(), rot: new THREE.Euler() }, lift: 0, active: false, hand: new THREE.Vector3() };
-    b.group.traverse((o) => (o.userData.tool = { kind: 'brush' }));
-
-    // Paint ribbon from a squeezed tube.
-    this.stream = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }));
-    this.stream.visible = false;
-    this.scene.add(this.stream);
-
-    // Soft contact shadow under the tool in hand (on paint and canvas, which take no shadow map).
-    const sh = document.createElement('canvas');
-    sh.width = sh.height = 64;
-    const sg = sh.getContext('2d')!;
-    const rg = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
-    rg.addColorStop(0, 'rgba(24,14,6,0.5)');
-    rg.addColorStop(0.5, 'rgba(24,14,6,0.22)');
-    rg.addColorStop(1, 'rgba(24,14,6,0)');
-    sg.fillStyle = rg;
-    sg.fillRect(0, 0, 64, 64);
-    const st = new THREE.CanvasTexture(sh);
-    st.colorSpace = THREE.SRGBColorSpace;
-    const cpg = new THREE.PlaneGeometry(1, 1);
-    cpg.rotateX(-Math.PI / 2);
-    this.contact = new THREE.Mesh(cpg, new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, toneMapped: false }));
-    this.contact.renderOrder = 2;
-    this.contact.visible = false;
-    this.scene.add(this.contact);
+    this.knife = makeTool('knife', pictureTexture('knife', false));
+    this.brush = makeTool('brush', pictureTexture('brush', false));
+    this.scene.add(this.knife.group, this.brush.group);
   }
+
+  private sunlight: THREE.Mesh;
 
   invalidate(): void {
     this.dirty = true;
@@ -456,31 +481,27 @@ export class StudioScene {
 
   // ------------------------------------------------------------ artwork
   setPainting(material: THREE.Material, aspect: number): void {
-    this.canvasGroup.clear();
     this.aspect = aspect;
-    // Unit sized here; layout() scales it to the space beside or above the palette.
-    const w = 1, d = 1;
-    const sideTex = new THREE.TextureLoader().load(canvasUrl, () => this.invalidate());
-    sideTex.colorSpace = THREE.SRGBColorSpace;
-    sideTex.wrapS = sideTex.wrapT = THREE.RepeatWrapping;
-    sideTex.repeat.set(6, 1);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(w, CANVAS_TOP - 0.004, d), new THREE.MeshLambertMaterial({ map: sideTex, color: 0xe9e0cf }));
+    const side = new THREE.TextureLoader().load(linenUrl, () => this.invalidate());
+    side.colorSpace = THREE.SRGBColorSpace;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1, CANVAS_TOP - 0.004, 1), new THREE.MeshLambertMaterial({ map: side, color: 0xf0e8d8 }));
     frame.position.y = (CANVAS_TOP - 0.004) / 2;
+    frame.scale.set(1.012, 1, 1.012);
     frame.castShadow = true;
-    frame.receiveShadow = true;
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
     face.rotation.x = -Math.PI / 2;
     face.position.y = CANVAS_TOP;
-    face.name = 'painting';
     this.canvasGroup.add(frame, face);
-    this.layout();
   }
 
   // ------------------------------------------------------------ layout
-  resize(w: number, h: number, insets: Insets): void {
+  /** `side`: pixels kept free at the right of the palette (phones held upright). */
+  resize(w: number, h: number, insets: Insets, portrait: boolean, side = 0): void {
     this.w = Math.max(1, w);
     this.h = Math.max(1, h);
     this.insets = insets;
+    this.portrait = portrait;
+    this.side = side;
     this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(this.w, this.h, false);
     this.canvas.style.width = `${this.w}px`;
@@ -505,218 +526,156 @@ export class StudioScene {
     return true;
   }
 
-  /** New HUD margins (the camera glides to the new framing). */
-  setInsets(insets: Insets): void {
-    this.insets = insets;
-    this.fit(false);
-  }
-
+  /**
+   * Everything is placed in a world rectangle with the proportions of the free
+   * area: canvas beside (landscape) or above (portrait) the palette, tubes under it.
+   */
   private layout(): void {
-    const availW = this.w - this.insets.left - this.insets.right;
-    const availH = this.h - this.insets.top - this.insets.bottom;
-    this.portrait = availW / Math.max(1, availH) < 1.15;
-    // Palette with the tool row right under it, as the painter's hands find them; the canvas
-    // stands to the left (landscape) or above (portrait), as large as the space allows.
-    const [maxW, maxD] = this.portrait ? [3.8, 2.75] : [3.95, 3.75];
-    const cw = Math.min(maxW, maxD * this.aspect), cd = cw / this.aspect;
-    this.canvasSize.set(cw, cd);
-    this.canvasGroup.scale.set(cw, 1, cd);
-    this.paletteCenter.set(0, 0, 0);
-    const row = PAL.rz + 0.2;
-    if (this.portrait) this.canvasGroup.position.set(0, 0, -PAL.rz - 0.22 - cd / 2);
-    else this.canvasGroup.position.set(-PAL.rx - 0.3 - cw / 2, 0, 0.62);
-    const mid = this.portrait ? new THREE.Vector3(0, 0, -0.6) : new THREE.Vector3(-1.8, 0, 0.6);
-    this.key.target.position.copy(mid);
-    this.key.position.copy(mid).add(SUN);
-    this.cloth.position.set(0, 0, row + 0.6);
-    const n = this.tubes.length;
-    const pitch = Math.min(0.37, 2.86 / n);
-    this.tubes.forEach((t, i) => {
-      // A slightly uneven row reads as laid by hand.
-      t.rest.pos.set(-1.86 + pitch / 2 + i * pitch, 0.13, row + 1.16 + (i % 2 ? 0.02 : -0.02));
-      t.rest.rot.set(-Math.PI / 2, 0, (((i * 37) % 7) - 3) * 0.006);
-    });
-    this.brush.rest.pos.set(1.36, 0.062, row - 0.18);
-    this.brush.rest.rot.set(Math.PI / 2, 0, 0.03);
-    this.knife.rest.pos.set(1.74, 0.016, row + 0.02);
-    this.knife.rest.rot.set(0, -0.02, 0);
-    this.palette.position.copy(this.paletteCenter);
-    this.gridX0 = this.paletteCenter.x - this.gridWW / 2;
-    this.gridZ0 = this.paletteCenter.z - this.gridDD / 2;
-    for (const t of [...this.tubes, this.knife, this.brush]) if (!t.active) this.placeRest(t);
-    this.renderer.shadowMap.needsUpdate = true;
-    this.fit(true);
-  }
-
-  private placeRest(t: ToolObj): void {
-    t.group.position.copy(t.rest.pos);
-    t.group.rotation.copy(t.rest.rot);
-  }
-
-  /** World points that must be framed for a focus. */
-  private framePoints(focus: Focus): THREE.Vector3[] {
-    const pts: THREE.Vector3[] = [];
-    const box = (cx: number, cz: number, hw: number, hd: number, y = 0.1) => {
-      pts.push(new THREE.Vector3(cx - hw, y, cz - hd), new THREE.Vector3(cx + hw, y, cz - hd), new THREE.Vector3(cx - hw, y, cz + hd), new THREE.Vector3(cx + hw, y, cz + hd));
-    };
-    const c = this.canvasGroup.position, [cw, cd] = [this.canvasSize.x, this.canvasSize.y];
-    const p = this.paletteCenter;
-    if (focus === 'paint') {
-      box(c.x, c.z, cw / 2 + 0.06, cd / 2 + 0.06, CANVAS_TOP);
-      // Keep the near part of the palette in view for dipping the brush.
-      if (this.portrait) box(p.x, p.z - PAL.rz * 0.3, PAL.rx * 0.9, PAL.rz * 0.7);
-      else box(p.x - PAL.rx * 0.4, p.z, PAL.rx * 0.6, PAL.rz * 0.8);
+    const aw = Math.max(50, this.w - this.insets.left - this.insets.right), ah = Math.max(50, this.h - this.insets.top - this.insets.bottom);
+    let W: number, H: number, px: number;
+    const block = PAL_D + 0.14 + ROW;
+    if (this.portrait) {
+      px = aw / BLOCK;
+      W = BLOCK;
+      H = ah / px;
+      const room = H - ROW - 0.24;
+      // The palette takes the width left by the tool column, but never starves the painting.
+      const pw = Math.min(W - this.side / px, (room - Math.min(2.1, W / this.aspect)) * PALETTE_ASPECT, PAL_W + 0.1);
+      const pd = pw / PALETTE_ASPECT;
+      const maxD = room - pd;
+      const cw = Math.min(W - 0.06, maxD * this.aspect), cd = cw / this.aspect;
+      const spare = Math.max(0, maxD - cd);
+      this.canvasSize.set(cw, cd);
+      this.canvasGroup.position.set(0, 0, -H / 2 + spare * 0.4 + cd / 2 + 0.02);
+      this.pal = { s: pw / PAL_W, x: this.side ? -W / 2 + pw / 2 : 0, z: -H / 2 + spare * 0.75 + cd + 0.12 + pd / 2 };
+      this.placeTubes(0, H / 2 - ROW / 2 - spare * 0.05);
     } else {
-      box(c.x, c.z, cw / 2 + 0.06, cd / 2 + 0.06, CANVAS_TOP);
-      // Palette and the cloth with the tools.
-      box(p.x, p.z + 0.68, PAL.rx + 0.1, PAL.rz + 0.72);
+      px = Math.min(ah / block, (0.45 * aw) / BLOCK);
+      W = aw / px;
+      H = ah / px;
+      // Many tubes on a small screen: the row grows wider, so each stays large enough for a finger.
+      const row = Math.max(BLOCK, Math.min(5, (this.tubes.length * 43) / px + 0.1));
+      const gap = 0.42, maxW = W - row - gap;
+      const cw = Math.min(maxW, H * this.aspect, 7), cd = cw / this.aspect;
+      this.canvasSize.set(cw, cd);
+      // A tall painting leaves room: share it, so the two halves sit together.
+      const slack = maxW - cw;
+      this.canvasGroup.position.set(-W / 2 + slack * 0.5 + cw / 2, 0, 0);
+      this.pal = { s: 1, x: W / 2 - slack * 0.18 - row / 2, z: -block / 2 + PAL_D / 2 };
+      this.placeTubes(this.pal.x, block / 2 - ROW / 2, row);
     }
-    return pts;
+    this.canvasGroup.scale.set(this.canvasSize.x, 1, this.canvasSize.y);
+    this.palette.position.set(this.pal.x, 0, this.pal.z);
+    this.palette.scale.set(this.pal.s, 1, this.pal.s);
+    // The tools lie by the palette's upper left edge, where its outline leaves the desk free.
+    const p = this.pal;
+    this.brush.rest = { x: p.x - 1.98 * p.s, z: p.z + 0.02, a: -0.1, show: !this.portrait };
+    this.knife.rest = { x: p.x + 1.14, z: p.z + 0.02, a: 0.3, show: !this.portrait };
+    // Nothing fades out from a place it never had.
+    for (const t of [this.brush, this.knife]) if (!t.rest.show && !t.pressed) t.fade = 0;
+    this.key.target.position.set(0, 0, 0);
+    this.key.position.copy(SUN);
+    const sc = this.key.shadow.camera, R = Math.hypot(W, H) / 2 + 0.4;
+    sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = 24;
+    sc.updateProjectionMatrix();
+    this.sunlight.scale.set(Math.max(W, H) * 1.5, 1, Math.max(W, H) * 1.5);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.frameRect(W, H);
   }
 
-  setFocus(f: Focus): void {
-    if (f === this.focus) return;
-    this.focus = f;
-    if (f === 'mix' && this.brush.active) {
-      // The brush comes back over the palette with the view, instead of staying on the canvas.
-      this.brush.hand.set(this.paletteCenter.x + 0.9, PAL_TOP + 0.02, this.paletteCenter.z + 0.55);
-    }
-    this.fit(false);
+  private placeTubes(cx: number, z: number, row = BLOCK): void {
+    const n = this.tubes.length, pitch = Math.min(0.62, (row - 0.1) / n), size = Math.min(1, (pitch * 0.93) / (TUBE_R * 2));
+    this.tubes.forEach((t, i) => {
+      t.size = size;
+      // A slightly uneven row reads as laid by hand.
+      t.rest.set(cx + (i - (n - 1) / 2) * pitch, TUBE_R * size + 0.012, z + TUBE_L * 0.5 + (i % 2 ? 0.014 : -0.014));
+      t.yaw = (((i * 37) % 7) - 3) * 0.008;
+    });
+    this.pitch = pitch;
+    this.cloth.position.set(cx, 0.007, z + 0.02);
+    this.cloth.scale.set(Math.min(row + 0.1, n * pitch + 0.3), 1, ROW + 0.1);
   }
+  private pitch = 0.5;
 
-  /** Fit the focus points into the free area between the HUD insets. */
-  private fit(instant: boolean): void {
-    const pts = this.framePoints(this.focus);
-    const availW = Math.max(50, this.w - this.insets.left - this.insets.right);
-    const availH = Math.max(50, this.h - this.insets.top - this.insets.bottom);
-    const box = new THREE.Box3().setFromPoints(pts);
-    const target = box.getCenter(new THREE.Vector3());
-    const cam = this.camera.clone();
+  /** Put the world rectangle W × H (centred on the origin) exactly in the free area. */
+  private frameRect(W: number, H: number): void {
+    const aw = Math.max(50, this.w - this.insets.left - this.insets.right), ah = Math.max(50, this.h - this.insets.top - this.insets.bottom);
+    const cam = this.camera, dir = new THREE.Vector3(0, Math.sin(this.TILT), Math.cos(this.TILT));
     cam.clearViewOffset();
-    const dir = new THREE.Vector3(0, Math.sin(this.TILT), Math.cos(this.TILT));
+    const pts = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3((x * W) / 2, 0.1, (z * H) / 2));
     const proj = (d: number) => {
-      cam.position.copy(target).addScaledVector(dir, d);
-      cam.lookAt(target);
+      cam.position.copy(dir).multiplyScalar(d);
+      cam.lookAt(0, 0, 0);
       cam.updateMatrixWorld();
       cam.updateProjectionMatrix();
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const p of pts) {
-        const v = p.clone().project(cam);
-        const x = (v.x * 0.5 + 0.5) * this.w, y = (-v.y * 0.5 + 0.5) * this.h;
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-      }
-      return { x0, y0, x1, y1 };
+      const s = pts.map((p) => p.clone().project(cam)), xs = s.map((v) => (v.x * 0.5 + 0.5) * this.w), ys = s.map((v) => (-v.y * 0.5 + 0.5) * this.h);
+      return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
     };
-    let lo = 1, hi = 60;
-    for (let i = 0; i < 28; i++) {
-      const m = (lo + hi) / 2;
-      const b = proj(m);
-      if (b.x1 - b.x0 <= availW * 0.97 && b.y1 - b.y0 <= availH * 0.97) hi = m;
+    let lo = 1, hi = 78;
+    for (let i = 0; i < 30; i++) {
+      const m = (lo + hi) / 2, b = proj(m);
+      if (b.x1 - b.x0 <= aw && b.y1 - b.y0 <= ah) hi = m;
       else lo = m;
     }
     const b = proj(hi);
-    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-    const wantX = this.insets.left + availW / 2, wantY = this.insets.top + availH / 2;
-    const to = { target, dist: hi, ox: cx - wantX, oy: cy - wantY };
-    if (instant || this.still) {
-      Object.assign(this.camFrom, { target: to.target.clone(), dist: to.dist, ox: to.ox, oy: to.oy });
-      Object.assign(this.camTo, { target: to.target.clone(), dist: to.dist, ox: to.ox, oy: to.oy });
-      this.camT = 1;
-    } else {
-      const cur = this.currentCam();
-      Object.assign(this.camFrom, cur);
-      Object.assign(this.camTo, to);
-      this.camT = 0;
-      this.camStart = performance.now();
-    }
-    this.applyCam();
-  }
-
-  private currentCam(): { target: THREE.Vector3; dist: number; ox: number; oy: number } {
-    const e = this.camT >= 1 ? 1 : 1 - (1 - this.camT) ** 3;
-    return {
-      target: this.camFrom.target.clone().lerp(this.camTo.target, e),
-      dist: this.camFrom.dist + (this.camTo.dist - this.camFrom.dist) * e,
-      ox: this.camFrom.ox + (this.camTo.ox - this.camFrom.ox) * e,
-      oy: this.camFrom.oy + (this.camTo.oy - this.camFrom.oy) * e,
-    };
-  }
-
-  private applyCam(): void {
-    const c = this.currentCam();
-    const dir = new THREE.Vector3(0, Math.sin(this.TILT), Math.cos(this.TILT));
-    this.camera.position.copy(c.target).addScaledVector(dir, c.dist);
-    this.camera.lookAt(c.target);
-    this.camera.setViewOffset(this.w, this.h, c.ox, c.oy, this.w, this.h);
-    this.camera.updateProjectionMatrix();
-    this.camera.updateMatrixWorld();
+    cam.setViewOffset(this.w, this.h, (b.x0 + b.x1) / 2 - this.insets.left - aw / 2, (b.y0 + b.y1) / 2 - this.insets.top - ah / 2, this.w, this.h);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
     this.invalidate();
   }
 
-  get transitioning(): boolean {
-    return this.camT < 1;
-  }
-
   // ------------------------------------------------------------ picking
-  private setRay(cx: number, cy: number): void {
+  private hit(cx: number, cy: number, y: number): THREE.Vector3 | null {
     const r = this.canvas.getBoundingClientRect();
     this.ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(this.ndc, this.camera);
+    this.plane.constant = -y;
+    return this.ray.ray.intersectPlane(this.plane, new THREE.Vector3());
   }
 
-  /** The tool under the pointer (tubes, knife, brush). */
-  pickTool(cx: number, cy: number): { kind: ToolKind; index?: number } | null {
-    this.setRay(cx, cy);
-    // The tool already in hand is never picked: it hovers over the palette, under the pointer.
-    const objs = [...this.tubes, this.knife, this.brush].filter((t) => !t.active && t.lift < 0.05).map((t) => t.group);
-    const hit = this.ray.intersectObjects(objs, true)[0];
-    if (hit) return hit.object.userData.tool ?? null;
-    // Generous touch: the resting tool whose axis passes nearest to the finger.
-    let best: { kind: ToolKind; index?: number } | null = null, bd = 20;
-    const tools: [ToolObj, number, { kind: ToolKind; index?: number }][] = [
-      ...this.tubes.map((t, i) => [t, 1.05, { kind: 'tube', index: i }] as [ToolObj, number, { kind: ToolKind; index?: number }]),
-      [this.knife, 0, { kind: 'knife' }],
-      [this.brush, 1.3, { kind: 'brush' }],
-    ];
-    for (const [t, len, info] of tools) {
-      if (t.active) continue;
-      const a = this.toScreen(t.rest.pos);
-      const end = info.kind === 'knife' ? new THREE.Vector3(0, 0, 1.1) : new THREE.Vector3(0, len, 0);
-      const b = this.toScreen(end.applyEuler(t.rest.rot).add(t.rest.pos));
-      const vx = b.x - a.x, vy = b.y - a.y, L2 = vx * vx + vy * vy || 1;
-      const k = Math.min(1, Math.max(0, ((cx - a.x) * vx + (cy - a.y) * vy) / L2));
-      const d = Math.hypot(a.x + vx * k - cx, a.y + vy * k - cy);
-      if (d < bd) { bd = d; best = info; }
+  /** The tube under the pointer (its whole slot on the cloth), or -1. */
+  pickTube(cx: number, cy: number): number {
+    const p = this.hit(cx, cy, 0.1);
+    if (!p) return -1;
+    return this.tubes.findIndex((t) => Math.abs(p.x - t.rest.x) <= this.pitch / 2 && p.z < t.rest.z + 0.1 && p.z > t.rest.z - TUBE_L * t.size - 0.12);
+  }
+
+  /** A hand tool lying on the desk under the pointer. */
+  pickTool(cx: number, cy: number): ToolKind | null {
+    const p = this.hit(cx, cy, 0.1);
+    if (!p) return null;
+    for (const t of [this.knife, this.brush]) {
+      if (t.active || t.lift > 0.1 || !t.rest.show) continue;
+      const dx = p.x - t.rest.x, dz = p.z - t.rest.z, along = dx * Math.sin(t.rest.a) + dz * Math.cos(t.rest.a), across = dx * Math.cos(t.rest.a) - dz * Math.sin(t.rest.a);
+      if (along > -0.1 && along < TOOL[t.kind].len && Math.abs(across) < 0.2) return t.kind;
     }
-    return best;
+    return null;
   }
 
-  /** Pointer on the palette's paint grid (cell coordinates), or null off the palette. */
+  /** Pointer on the palette's paint grid (cell coordinates, y up). Null off the wood and in the thumb hole, unless `loose`. */
   pickPalette(cx: number, cy: number, loose = false): { x: number; y: number; world: THREE.Vector3 } | null {
-    this.setRay(cx, cy);
-    this.plane.constant = -PAL_TOP;
-    const p = new THREE.Vector3();
-    if (!this.ray.ray.intersectPlane(this.plane, p)) return null;
-    const lx = p.x - this.paletteCenter.x, lz = p.z - this.paletteCenter.z;
-    if (!loose && !inPaletteShape(lx, lz, 0)) return null;
-    return { x: ((p.x - this.gridX0) / this.gridWW) * GRID_W, y: ((this.gridZ0 + this.gridDD - p.z) / this.gridDD) * GRID_H, world: p };
+    const p = this.hit(cx, cy, PAL_TOP);
+    if (!p) return null;
+    const x = ((p.x - this.pal.x) / (PAL_W * this.pal.s) + 0.5) * GRID_W, y = (0.5 - (p.z - this.pal.z) / (PAL_D * this.pal.s)) * GRID_H;
+    if (!loose && !cell(WOOD, x, y)) return null;
+    return { x, y, world: p };
   }
 
   /** Pointer on the painting (image uv: u right, v down), or null. */
   pickPainting(cx: number, cy: number): { u: number; v: number; world: THREE.Vector3 } | null {
-    this.setRay(cx, cy);
-    this.plane.constant = -CANVAS_TOP;
-    const p = new THREE.Vector3();
-    if (!this.ray.ray.intersectPlane(this.plane, p)) return null;
+    const p = this.hit(cx, cy, CANVAS_TOP);
+    if (!p) return null;
     const c = this.canvasGroup.position;
-    const u = (p.x - c.x) / this.canvasSize.x + 0.5;
-    const v = (p.z - c.z) / this.canvasSize.y + 0.5;
-    if (u < 0 || v < 0 || u > 1 || v > 1) return null;
-    return { u, v, world: p };
+    const u = (p.x - c.x) / this.canvasSize.x + 0.5, v = (p.z - c.z) / this.canvasSize.y + 0.5;
+    return u < 0 || v < 0 || u >= 1 || v >= 1 ? null : { u, v, world: p };
   }
 
-  gridToWorld(x: number, y: number, out = new THREE.Vector3()): THREE.Vector3 {
-    return out.set(this.gridX0 + (x / GRID_W) * this.gridWW, PAL_TOP + this.sim.heightOf(this.sim.amountAt(x, y)), this.gridZ0 + this.gridDD - (y / GRID_H) * this.gridDD);
+  deskPoint(cx: number, cy: number): THREE.Vector3 | null {
+    return this.hit(cx, cy, 0.1);
+  }
+
+  gridToWorld(x: number, y: number): THREE.Vector3 {
+    return new THREE.Vector3(this.pal.x + (x / GRID_W - 0.5) * PAL_W * this.pal.s, PAL_TOP + this.sim.heightOf(this.sim.amountAt(x, y)), this.pal.z + (0.5 - y / GRID_H) * PAL_D * this.pal.s);
   }
 
   paintingToWorld(u: number, v: number): THREE.Vector3 {
@@ -725,199 +684,165 @@ export class StudioScene {
   }
 
   toScreen(p: THREE.Vector3): { x: number; y: number } {
-    const v = p.clone().project(this.camera);
-    const r = this.canvas.getBoundingClientRect();
+    const v = p.clone().project(this.camera), r = this.canvas.getBoundingClientRect();
     return { x: r.left + (v.x * 0.5 + 0.5) * r.width, y: r.top + (-v.y * 0.5 + 0.5) * r.height };
   }
 
-  /** Screen rectangle of the painting (for tests and the HUD). */
-  paintingRect(): { x: number; y: number; w: number; h: number } {
-    const c = this.canvasGroup.position, [w, d] = [this.canvasSize.x, this.canvasSize.y];
-    const ps = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => this.toScreen(new THREE.Vector3(c.x + (a * w) / 2, CANVAS_TOP, c.z + (b * d) / 2)));
-    const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
-    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  private rectOf(x: number, z: number, w: number, d: number, y: number): { x: number; y: number; w: number; h: number } {
+    const a = this.toScreen(new THREE.Vector3(x - w / 2, y, z - d / 2)), b = this.toScreen(new THREE.Vector3(x + w / 2, y, z + d / 2));
+    return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
   }
 
-  /** Screen centre of a palette cell. */
+  /** Screen rectangles of the painting and of the palette. */
+  paintingRect(): { x: number; y: number; w: number; h: number } {
+    return this.rectOf(this.canvasGroup.position.x, this.canvasGroup.position.z, this.canvasSize.x, this.canvasSize.y, CANVAS_TOP);
+  }
+  paletteRect(): { x: number; y: number; w: number; h: number } {
+    return this.rectOf(this.pal.x, this.pal.z, PAL_W * this.pal.s, PAL_D * this.pal.s, PAL_TOP);
+  }
+
   gridToScreen(x: number, y: number): { x: number; y: number } {
     return this.toScreen(this.gridToWorld(x, y));
   }
 
-  /** Screen point of a resting tool. */
-  toolScreen(kind: ToolKind, index = 0): { x: number; y: number } {
-    const t = kind === 'tube' ? this.tubes[index] : kind === 'knife' ? this.knife : this.brush;
-    // Mid-body: where a player would naturally touch it.
-    const mid = kind === 'knife' ? new THREE.Vector3(0, 0.1, 0.8) : new THREE.Vector3(0, kind === 'tube' ? 0.45 : 0.8, 0);
-    return this.toScreen(mid.applyEuler(t.rest.rot).add(t.rest.pos));
+  /** Screen point in the middle of a resting tube, and the width it may be touched in. */
+  tubeScreen(i: number): { x: number; y: number; w: number } {
+    const t = this.tubes[i], mid = this.toScreen(new THREE.Vector3(t.rest.x, 0.1, t.rest.z - TUBE_L * t.size * 0.5));
+    return { ...mid, w: this.toScreen(new THREE.Vector3(t.rest.x + this.pitch, 0.1, t.rest.z)).x - this.toScreen(new THREE.Vector3(t.rest.x, 0.1, t.rest.z)).x };
   }
 
   // ------------------------------------------------------------ tools
-  /** Which tool is in hand (null: all resting). */
-  setActive(kind: ToolKind | null, index = 0): void {
-    this.tubes.forEach((t, i) => (t.active = kind === 'tube' && i === index));
+  tool(kind: ToolKind): Tool {
+    return kind === 'knife' ? this.knife : this.brush;
+  }
+
+  /** Take a tool in hand (null: both lie down). */
+  setActive(kind: ToolKind | null): void {
     this.knife.active = kind === 'knife';
     this.brush.active = kind === 'brush';
-    const t = kind === 'tube' ? this.tubes[index] : kind === 'knife' ? this.knife : kind === 'brush' ? this.brush : null;
-    if (t) {
-      // Start hovering over the near side of the palette until the pointer says where.
-      const p = this.paletteCenter;
-      if (t.hand.lengthSq() === 0 || !t.lift) t.hand.set(p.x + (this.portrait ? 0.4 : 0.6), PAL_TOP, p.z + (this.portrait ? 0.5 : 0.35));
+    this.invalidate();
+  }
+
+  /**
+   * The tip of the tool is at `world`. With a finger the handle points away from
+   * the hand, so the finger never hides the point of contact.
+   */
+  setHand(kind: ToolKind, world: THREE.Vector3, pressed: boolean, touch: boolean): void {
+    const t = this.tool(kind);
+    t.lean = Math.max(-0.5, Math.min(0.5, t.lean * 0.8 + (world.x - t.hand.x) * 1.2));
+    t.hand.copy(world);
+    t.pressed = pressed;
+    t.angle = touch ? 2.45 : kind === 'knife' ? 0.72 : 0.6;
+    if (t.lift < 0.02) {
+      // Coming from nowhere on a phone: it appears where it works.
+      if (!t.rest.show) t.fade = 0;
+      t.press = 0;
     }
     this.invalidate();
   }
 
-  setHand(kind: ToolKind, world: THREE.Vector3, index = 0): void {
-    const t = kind === 'tube' ? this.tubes[index] : kind === 'knife' ? this.knife : this.brush;
-    t.hand.copy(world);
-    this.renderer.shadowMap.needsUpdate = true;
+  release(): void {
+    this.knife.pressed = this.brush.pressed = false;
     this.invalidate();
   }
 
-  setSqueeze(index: number, v: number, rgb: RGB | null): void {
-    const t = this.tubes[index];
-    t.squeeze = v;
-    const show = !!rgb && v > 0.02;
-    this.stream.visible = show;
-    if (show) (this.stream.material as THREE.MeshStandardMaterial).color.setRGB(rgb![0], rgb![1], rgb![2], THREE.SRGBColorSpace);
+  /** Paint showing on a tool. */
+  setToolPaint(kind: ToolKind, rgb: RGB | null): void {
+    const u = this.tool(kind).mat.uniforms;
+    u.uWet.value = rgb ? 1 : 0;
+    if (rgb) u.uPaint.value.set(rgb[0], rgb[1], rgb[2]);
     this.invalidate();
   }
 
-  setBrushColor(rgb: RGB | null): void {
-    if (rgb) this.brush.tipMat.color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
-    else this.brush.tipMat.color.set(0xd9c7a2);
-    this.brush.tipMat.roughness = rgb ? 0.25 : 0.6;
+  /** Send a tube over the palette (nozzle on `world`), squeeze it, or let it go home. */
+  setTube(i: number, world: THREE.Vector3 | null, squeeze = 0): void {
+    this.tubes.forEach((t, k) => {
+      if (k !== i) return;
+      t.active = !!world;
+      t.squeeze = squeeze;
+      if (world) t.hand.copy(world);
+    });
+    this.invalidate();
+  }
+
+  hopTube(i: number): void {
+    this.tubes[i].hop = 1;
+    this.invalidate();
+  }
+
+  /** Draw attention to a tube: it slides forward and back. */
+  nudge(i: number): void {
+    if (this.tubes[i]) this.tubes[i].nudge = 1;
     this.invalidate();
   }
 
   // ------------------------------------------------------------ frame
   /** Advance animations and draw. Returns true while something is still moving. */
   frame(dt: number): boolean {
-    this.time += dt;
-    let moving = false;
-    if (this.camT < 1) {
-      // Wall-clock time, so the move never drags on slow frames.
-      this.camT = Math.min(1, (performance.now() - this.camStart) / 500);
-      this.applyCam();
-      moving = true;
-    }
+    let tubes = false, tools = false;
     if (this.sim.flush()) {
       this.colorTex.needsUpdate = this.normalTex.needsUpdate = this.heightTex.needsUpdate = true;
       this.dirty = true;
     }
-    for (const t of this.tubes) moving = this.animateTube(t, dt) || moving;
-    moving = this.animateTool(this.knife, dt, 'knife') || moving;
-    moving = this.animateTool(this.brush, dt, 'brush') || moving;
-    this.placeContact();
-    if (moving) {
-      this.dirty = true;
-      this.renderer.shadowMap.needsUpdate = true;
-    }
+    for (const t of this.tubes) tubes = this.animateTube(t, dt) || tubes;
+    tools = this.animateTool(this.knife, dt) || tools;
+    tools = this.animateTool(this.brush, dt) || tools;
+    if (tubes) this.renderer.shadowMap.needsUpdate = true;
+    if (tubes || tools) this.dirty = true;
     this.drawn = this.dirty;
     if (this.dirty) {
       this.renderer.render(this.scene, this.camera);
       this.dirty = false;
     }
-    return moving;
+    return tubes || tools;
   }
 
-  forceRender(): void {
-    this.renderer.render(this.scene, this.camera);
+  private glide(from: number, to: number, dt: number, rate: number): number {
+    const v = this.still ? to : from + (to - from) * (1 - Math.exp(-dt * rate));
+    return Math.abs(to - v) < 0.004 ? to : v;
   }
 
-  private placeContact(): void {
-    const t = this.knife.active ? this.knife : this.brush.active ? this.brush : null;
-    const show = !!t && t.lift > 0.9;
-    this.contact.visible = show;
-    if (!t || !show) return;
-    this.contact.position.set(t.hand.x + 0.03, t.hand.y + 0.006, t.hand.z + 0.03);
-    if (t === this.knife) {
-      this.contact.scale.set(0.42, 1, 0.95);
-      this.contact.rotation.y = this.bladeYaw();
-    } else {
-      this.contact.scale.setScalar(0.26);
-      this.contact.rotation.y = 0;
-    }
-  }
-
-  /** Draw attention to a tube: it slides forward and back. */
-  nudge(index: number): void {
-    const t = this.tubes[index];
-    if (t) t.nudge = 1;
-  }
-
-  private ride = 0;
-  private bladeYaw(): number {
-    const [ax, ay] = this.sim.bladeAxis;
-    return Math.atan2(ax, -ay);
-  }
-
-  private approach(t: ToolObj, dt: number): boolean {
-    const target = t.active ? 1 : 0;
-    const prev = t.lift;
-    t.lift += (target - t.lift) * Math.min(1, dt * 12);
-    if (Math.abs(target - t.lift) < 0.002) t.lift = target;
-    return t.lift !== prev;
-  }
-
-  private animateTube(t: ToolObj & { body: THREE.Group; tipY: number; squeeze: number; id: number; cap: THREE.Mesh; nudge: number }, dt: number): boolean {
-    let m = this.approach(t, dt);
-    // Cap off while the tube is in hand.
-    t.cap.visible = t.lift < 0.5;
-    const e = t.lift * t.lift * (3 - 2 * t.lift);
-    // In hand: nozzle down over the pointer, body leaning back towards the viewer.
-    const tilt = 0.55;
-    const hand = t.hand.clone();
-    const lift = 0.2 + 0.06 * (1 - t.squeeze);
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI - tilt, 0, 0));
-    const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
-    const handPos = hand.clone().add(new THREE.Vector3(0, lift, 0)).addScaledVector(axis, -t.tipY);
-    const restQ = new THREE.Quaternion().setFromEuler(t.rest.rot);
-    t.group.position.lerpVectors(t.rest.pos, handPos, e);
-    t.group.position.y += Math.sin(e * Math.PI) * 0.35;
-    if (t.nudge > 0) {
-      t.nudge = Math.max(0, t.nudge - dt / 1.6);
-      t.group.position.z -= Math.abs(Math.sin(t.nudge * Math.PI * 2)) * 0.2 * (1 - e);
-      m = true;
-    }
-    t.group.quaternion.slerpQuaternions(restQ, q, e);
+  private animateTube(t: Tube, dt: number): boolean {
+    const was = [t.lift, t.hop, t.nudge, t.body.scale.x];
+    t.lift = this.glide(t.lift, t.active ? 1 : 0, dt, 22);
+    t.hop = this.still ? 0 : Math.max(0, t.hop - dt / 0.28);
+    t.nudge = Math.max(0, t.nudge - dt / 1.6);
+    const e = t.lift * t.lift * (3 - 2 * t.lift), S = t.size;
+    // Over the palette the tube still points away from the viewer, nozzle low over the paint.
+    const tilt = -Math.PI / 2 - 0.42 * e;
+    const reach = (t.tipY + 0.05) * S;
+    const hx = t.hand.x, hy = t.hand.y + 0.16 + Math.sin(0.42) * reach, hz = t.hand.z + Math.cos(0.42) * reach;
+    t.group.position.set(t.rest.x + (hx - t.rest.x) * e, t.rest.y + (hy - t.rest.y) * e + Math.sin(e * Math.PI) * 0.25, t.rest.z + (hz - t.rest.z) * e);
+    t.group.position.z -= Math.sin(t.hop * Math.PI) * 0.07 + Math.abs(Math.sin(t.nudge * Math.PI * 2)) * 0.16 * (1 - e);
+    t.group.rotation.set(tilt, 0, t.yaw * (1 - e));
+    t.group.scale.setScalar(S * (1 + 0.06 * Math.sin(t.hop * Math.PI)));
+    t.cap.visible = t.lift < 0.35;
     // Squeeze: the body pinches in the middle and shortens a touch.
-    const s = t.squeeze;
-    t.body.scale.set(1 - 0.16 * s, 1 - 0.04 * s, 1 - 0.3 * s);
-    if (t.active && s > 0.02) {
-      const tip = handPos.clone().addScaledVector(axis, t.tipY + 0.13);
-      const ground = hand.clone();
-      ground.y += 0.005;
-      const mid = tip.clone().add(ground).multiplyScalar(0.5);
-      this.stream.position.copy(mid);
-      const len = tip.distanceTo(ground);
-      const rad = 0.018 + 0.016 * s;
-      this.stream.scale.set(rad, len, rad);
-      this.stream.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tip.clone().sub(ground).normalize());
-    }
-    return m || (t.active && s > 0);
+    const s = this.glide(1 - t.body.scale.x, 0.2 * t.squeeze + 0.12 * Math.sin(t.hop * Math.PI), dt, 26);
+    t.body.scale.set(1 - s, 1 - s * 0.2, 1 - s * 1.6);
+    return was[0] !== t.lift || was[1] !== t.hop || was[2] !== t.nudge || Math.abs(was[3] - t.body.scale.x) > 1e-4;
   }
 
-  private animateTool(t: ToolObj, dt: number, kind: 'knife' | 'brush'): boolean {
-    const m = this.approach(t, dt);
-    const e = t.lift * t.lift * (3 - 2 * t.lift);
-    const restQ = new THREE.Quaternion().setFromEuler(t.rest.rot);
-    let handQ: THREE.Quaternion;
-    const handPos = t.hand.clone();
-    if (kind === 'knife') {
-      // Blade flat on the paint, edge facing the motion.
-      handQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, this.bladeYaw(), 0, 'YXZ'));
-      // The blade rides on the thickest paint under it, so paint never pokes through the steel.
-      this.ride += (this.sim.bladeHeight() - this.ride) * 0.35;
-      handPos.y = PAL_TOP + 0.045 + this.ride;
-    } else {
-      // Brush held like a pen: tip on the point, handle leaning back and to the right.
-      handQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.62, 0, -0.38, 'XYZ'));
-      handPos.y += 0.01;
-    }
-    t.group.position.lerpVectors(t.rest.pos, handPos, e);
-    t.group.position.y += Math.sin(e * Math.PI) * 0.3;
-    t.group.quaternion.slerpQuaternions(restQ, handQ, e);
-    return m;
+  private animateTool(t: Tool, dt: number): boolean {
+    const was = t.lift + t.press * 3 + t.fade * 7 + t.lean * 11;
+    t.lift = this.glide(t.lift, t.active ? 1 : 0, dt, 20);
+    t.press = this.glide(t.press, t.pressed ? 1 : 0, dt, 24);
+    // Upright phones have no room for tools at rest: they fade in and out with the gesture.
+    t.fade = this.glide(t.fade, t.rest.show ? 1 : t.pressed ? 1 : 0, dt, t.pressed ? 26 : 5);
+    if (!t.pressed) t.lean = this.glide(t.lean, 0, dt, 6);
+    const e = t.rest.show ? t.lift * t.lift * (3 - 2 * t.lift) : 1;
+    const k = this.portrait ? 0.92 : 1;
+    // At rest the tip lies on the desk; in hand it is exactly under the pointer.
+    t.group.position.set(t.rest.x + (t.hand.x - t.rest.x) * e, 0.16 + (t.hand.y + 0.004 - 0.16) * e, t.rest.z + (t.hand.z - t.rest.z) * e);
+    t.group.rotation.y = t.rest.a + (t.angle + t.lean * 0.55 - t.rest.a) * e;
+    // Pressing: the bristles splay and shorten, the blade flexes.
+    t.group.scale.set(k * (1 + 0.1 * t.press * (t.kind === 'brush' ? 1 : 0.3)), 1, k * (1 - 0.05 * t.press));
+    // The shadow comes closer as the tool goes down on the paint.
+    const up = (0.05 + 0.1 * (1 - t.press) * e) / k, a = t.group.rotation.y, sx = up * 0.9, sz = up;
+    t.shadow.position.set(sx * Math.cos(a) - sz * Math.sin(a), 0, sx * Math.sin(a) + sz * Math.cos(a));
+    t.mat.uniforms.uFade.value = t.shade.uniforms.uFade.value = t.fade;
+    t.group.visible = t.fade > 0.01;
+    return was !== t.lift + t.press * 3 + t.fade * 7 + t.lean * 11;
   }
 
   /** The GPU context came back: everything three.js cannot restore by itself. */
@@ -941,11 +866,32 @@ export class StudioScene {
       (m as THREE.MeshStandardMaterial).map?.dispose();
       m.dispose();
     }
+    for (const t of [this.knife, this.brush]) t.mat.uniforms.uMap.value.dispose();
     this.key.shadow.map?.dispose();
+    this.key.dispose();
     this.colorTex.dispose();
     this.normalTex.dispose();
     this.heightTex.dispose();
   }
+}
+
+/** Light falling through a paned window, as a soft pattern on the desk. */
+function windowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 256, 256);
+  g.filter = 'blur(5px)';
+  g.setTransform(1, 0.16, -0.62, 1, 92, -14);
+  const lg = g.createLinearGradient(0, 0, 256, 200);
+  lg.addColorStop(0, 'rgba(255,196,120,0.36)');
+  lg.addColorStop(1, 'rgba(255,186,110,0.1)');
+  g.fillStyle = lg;
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) g.fillRect(x * 92, y * 58, 80, 50);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 /** Room reflections for the metal of the tubes and tools: built once per renderer. */

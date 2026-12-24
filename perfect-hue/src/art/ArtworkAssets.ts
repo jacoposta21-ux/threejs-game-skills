@@ -1,11 +1,14 @@
 import type { ArtworkDef } from './ArtworkTypes';
 import { artUrl } from './ArtworkDB';
+import { buildZones, type ZoneMap } from './Zones';
 
 export interface ArtworkAssets {
   id: string;
   image: ImageBitmap;
   /** One byte per pixel: colour group index (row 0 = top). */
   labels: Uint8Array;
+  /** What one touch paints: connected pieces of the groups. */
+  zones: ZoneMap;
   width: number;
   height: number;
 }
@@ -42,7 +45,7 @@ async function load(a: ArtworkDef): Promise<ArtworkAssets> {
   for (let i = 0, j = 0; i < labels.length; i++, j += 4) labels[i] = Math.min(max, Math.round(px[j] / a.labelScale));
   const width = lab.width, height = lab.height;
   lab.close();
-  return { id: a.id, image, labels, width, height };
+  return { id: a.id, image, labels, zones: buildZones(labels, width, height, a.groups.length), width, height };
 }
 
 /** Loads (and caches the two most recent) artworks; nothing is fetched until a work is opened. */
