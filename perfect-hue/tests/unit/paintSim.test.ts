@@ -74,3 +74,22 @@ describe('PaintSim', () => {
     expect(s.flush()).toBe(false);
   });
 });
+
+describe('undo on the palette', () => {
+  it('restores a snapshot exactly and knows when the palette is empty', () => {
+    const s = new PaintSim(96, 64, [0, 1, 2, 3, 4], () => true);
+    expect(s.empty).toBe(true);
+    s.deposit(1, 40, 30, 1.5, 4);
+    const before = s.totals();
+    const snap = s.snapshot();
+    s.bladeDown(36, 30);
+    s.bladeMove(60, 30);
+    s.bladeUp();
+    s.deposit(2, 60, 30, 1, 4);
+    s.restore(snap);
+    expect(s.totals()).toEqual(before);
+    expect(s.empty).toBe(false);
+    s.clear();
+    expect(s.empty).toBe(true);
+  });
+});

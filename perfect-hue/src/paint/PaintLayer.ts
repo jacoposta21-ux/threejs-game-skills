@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { ArtworkAssets } from '../art/ArtworkAssets';
 import type { ArtworkDef } from '../art/ArtworkTypes';
-import { MAX_GROUPS } from '../art/ArtworkRenderer';
 import { hexToRgb, rgbToHex, srgbToLinear, type RGB } from '../colors/ColorMath';
 
 /**
@@ -21,11 +20,14 @@ import { hexToRgb, rgbToHex, srgbToLinear, type RGB } from '../colors/ColorMath'
  * takes over when the new colour dominates.
  */
 
+/** Colour groups per painting the canvas shader can hold. */
+export const MAX_GROUPS = 24;
+
 const COARSE = 4;
 /** Share of a region that must be painted before the rest fills in by itself. */
-export const AUTO_FINISH = 0.9;
+export const AUTO_FINISH = 0.72;
 /** Share a new colour must cover on an already painted region to take it over. */
-export const TAKE_OVER = 0.85;
+export const TAKE_OVER = 0.72;
 
 interface Fill {
   g: number;
@@ -94,6 +96,20 @@ const quadVert = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
+
+/** Straight copy of one strokes target into another (undo steps). */
+const copyFrag = /* glsl */ `
+precision highp float;
+uniform sampler2D uSrc;
+varying vec2 vUv;
+void main() { gl_FragColor = texture2D(uSrc, vUv); }
+`;
+
+interface UndoStep {
+  rt: THREE.WebGLRenderTarget;
+  cells: Uint16Array;
+  settled: (number | null)[];
+}
 
 /** Bakes a finished fill into the strokes target (only the group's own pixels). */
 const bakeFrag = /* glsl */ `
@@ -203,6 +219,11 @@ export class PaintLayer {
   readonly material: THREE.ShaderMaterial;
   private renderer: THREE.WebGLRenderer;
   private rt: THREE.WebGLRenderTarget;
+  private steps: UndoStep[] = [];
+  private spare: UndoStep[] = [];
+  private copyMat: THREE.ShaderMaterial;
+  /** Undo steps kept (each is one copy of the paint layer). */
+  maxSteps = 8;
   private imageTex: THREE.Texture;
   private labelTex: THREE.DataTexture;
   private labels: Uint8Array;
@@ -294,6 +315,8 @@ export class PaintLayer {
       },
     });
     this.material.toneMapped = false;
+
+    this.copyMat = new THREE.ShaderMaterial({ vertexShader: quadVert, fragmentShader: copyFrag, uniforms: { uSrc: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
 
     // Instanced stamps.
     const base = new THREE.PlaneGeometry(2, 2);
@@ -505,14 +528,91 @@ export class PaintLayer {
     this.pendingGroup = this.strokeGroup;
   }
 
-  private renderInto(scene: THREE.Scene): void {
+  private renderInto(scene: THREE.Scene, target = this.rt): void {
     const prev = this.renderer.getRenderTarget();
     const ac = this.renderer.autoClear;
     this.renderer.autoClear = false;
-    this.renderer.setRenderTarget(this.rt);
+    this.renderer.setRenderTarget(target);
     this.renderer.render(scene, this.cam);
     this.renderer.setRenderTarget(prev);
     this.renderer.autoClear = ac;
+  }
+
+  private copy(from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget): void {
+    this.copyMat.uniforms.uSrc.value = from.texture;
+    this.bakeMesh.material = this.copyMat;
+    this.renderInto(this.bakeScene, to);
+    this.copyMat.uniforms.uSrc.value = null;
+  }
+
+  // ------------------------------------------------------------ undo
+  /** Remember the canvas as it is now; call before a stroke or a fill. */
+  mark(): void {
+    this.flushStamps();
+    for (const f of [...this.fills]) this.finishFill(f);
+    const s = this.spare.pop() ?? (this.steps.length >= this.maxSteps ? this.steps.shift()! : {
+      rt: new THREE.WebGLRenderTarget(this.W, this.H, { depthBuffer: false, stencilBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }),
+      cells: new Uint16Array(this.coarseId.length),
+      settled: [],
+    });
+    this.copy(this.rt, s.rt);
+    s.cells.set(this.coarseId);
+    s.settled = this.settled.slice();
+    this.steps.push(s);
+  }
+
+  get canUndo(): boolean {
+    return this.steps.length > 0;
+  }
+
+  /** Back to the last remembered canvas. */
+  undo(): boolean {
+    const s = this.steps.pop();
+    if (!s) return false;
+    this.pending.length = 0;
+    this.last = null;
+    this.strokeGroup = -1;
+    this.fills = [];
+    (this.material.uniforms.uFillProg.value as Float32Array).fill(0);
+    this.copy(s.rt, this.rt);
+    this.coarseId.set(s.cells);
+    s.settled.forEach((v, i) => (this.settled[i] = v));
+    this.recount();
+    this.spare.push(s);
+    return true;
+  }
+
+  private recount(): void {
+    for (const m of this.counts) m.clear();
+    for (let i = 0; i < this.coarseId.length; i++) {
+      const id = this.coarseId[i];
+      if (!id) continue;
+      const m = this.counts[this.coarseLabel[i]];
+      m.set(id, (m.get(id) ?? 0) + 1);
+    }
+    this.dirtyGroups.clear();
+  }
+
+  /** After a lost GPU context: lay every finished region again (loose strokes are gone). */
+  rebuild(): void {
+    for (const s of this.steps.splice(0)) s.rt.dispose();
+    for (const s of this.spare.splice(0)) s.rt.dispose();
+    this.pending.length = 0;
+    this.fills = [];
+    this.last = null;
+    (this.material.uniforms.uFillProg.value as Float32Array).fill(0);
+    this.clearTarget();
+    this.settled.forEach((id, g) => {
+      if (id === null) return;
+      const c = this.colorOf(id);
+      const mat = this.bakeOver;
+      mat.uniforms.uGroup.value = g;
+      mat.uniforms.uColor.value.set(c[0], c[1], c[2]);
+      this.bakeMesh.material = mat;
+      this.renderInto(this.bakeScene);
+    });
+    for (let i = 0; i < this.coarseId.length; i++) this.coarseId[i] = this.settled[this.coarseLabel[i]] ?? 0;
+    this.recount();
   }
 
   // ------------------------------------------------------------ fills
@@ -555,8 +655,11 @@ export class PaintLayer {
   /** Paint a region instantly (restoring saved work). */
   paintNow(g: number, rgb: RGB): void {
     const id = this.colorId(rgb);
+    const cb = this.onSettled;
+    this.onSettled = () => undefined;
     this.startFill(g, id, 0.5, 0.5, false, 0);
     this.finishFill(this.fills[this.fills.length - 1]);
+    this.onSettled = cb;
   }
 
   /** Share of region g painted, and by which colour most. */
@@ -632,10 +735,19 @@ export class PaintLayer {
 
   /** Area-weighted share of the canvas whose region has its colour. */
   completion(): number {
+    return this.areaShare((i) => (this.settled[i] !== null ? 1 : 0));
+  }
+
+  /** What the player sees painted, strokes in unfinished regions included (0–1). */
+  progress(): number {
+    return this.areaShare((i) => (this.settled[i] !== null ? 1 : Math.min(1, this.coverage(i).painted)));
+  }
+
+  private areaShare(of: (group: number) => number): number {
     let a = 0, t = 0;
     this.art.groups.forEach((g, i) => {
       t += g.area;
-      if (this.settled[i] !== null) a += g.area;
+      a += g.area * of(i);
     });
     return t > 0 ? a / t : 0;
   }
@@ -690,6 +802,8 @@ export class PaintLayer {
 
   dispose(): void {
     this.rt.dispose();
+    for (const s of [...this.steps, ...this.spare]) s.rt.dispose();
+    this.copyMat.dispose();
     this.imageTex.dispose();
     this.labelTex.dispose();
     this.material.dispose();

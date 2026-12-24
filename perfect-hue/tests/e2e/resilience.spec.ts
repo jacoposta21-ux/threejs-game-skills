@@ -19,87 +19,105 @@ test.afterEach(async ({ page }) => {
   expect((page as any).__errors ?? []).toEqual([]);
 });
 
-test('rapidly switching paintings ends on the last one, with its own colours', async ({ page }) => {
+test('rapidly switching paintings ends on the last one, with its own regions', async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
-    const h = (window as any).__THREE_GAME_TEST_HOOKS__;
-    await h.setState('museum');
-    const db = h.db;
-    const app = h.app;
+    const { app, db } = (window as any).__THREE_GAME_TEST_HOOKS__;
     // Three opens without waiting: only the last may win.
-    void app.openArtwork(db.artworkById('great-wave'), 'restore');
-    void app.openArtwork(db.artworkById('wheatfield-crows'), 'restore');
-    await app.openArtwork(db.artworkById('fine-wind'), 'restore');
+    void app.openArtwork(db.artworkById('great-wave'));
+    void app.openArtwork(db.artworkById('wheatfield-crows'));
+    await app.openArtwork(db.artworkById('fine-wind'));
   });
   await page.waitForTimeout(1500);
   const s = await snap(page);
-  expect(s.screen).toBe('restore');
+  expect(s.screen).toBe('paint');
   expect(s.art).toBe('fine-wind');
-  await expect(page.locator('.pchip')).toHaveCount(3);
-  // Switching straight from one open painting to another also works.
-  await page.evaluate(async () => {
-    const h = (window as any).__THREE_GAME_TEST_HOOKS__;
-    const db = h.db;
-    await h.app.openArtwork(db.artworkById('great-wave'), 'restore');
+  await expect(page.locator('.ps-dot')).toHaveCount(3);
+  // Leaving while a painting is still loading: it must not pop up later.
+  await page.evaluate(() => {
+    const { app, db } = (window as any).__THREE_GAME_TEST_HOOKS__;
+    app.go('menu');
+    void app.openArtwork(db.artworkById('starry-night'));
+    app.go('museum');
   });
-  await expect.poll(async () => (await snap(page)).art).toBe('great-wave');
+  await page.waitForTimeout(1200);
+  expect((await snap(page)).screen).toBe('museum');
 });
 
-test('leaving during the final restoration saves it and never shows a stale finale', async ({ page }) => {
+test('leaving right after the last region saves the work and never shows a stale finale', async ({ page }) => {
   await boot(page);
   await page.evaluate(async () => {
     const h = (window as any).__THREE_GAME_TEST_HOOKS__;
-    const app = h.app;
-    const db = h.db;
-    const a = db.artworkById('great-wave');
-    await h.setState('museum');
-    delete app.save.data.restoration[a.id];
-    const p = app.progressFor(a);
-    for (let g = 0; g < a.groups.length - 1; g++) p.groups[g] = 98;
-    p.current = a.groups.length - 1;
-    await app.openArtwork(a, 'restore');
-    await new Promise((r) => setTimeout(r, 400));
-    // Pour the last colour's recipe and restore it, then leave at once.
-    const units = db.recipeUnits(a.groups[a.groups.length - 1].recipe);
-    const pigs = app.pigmentsForMode();
-    const jar = app.ctrl.state.tubes.length - 1;
-    units.forEach((u: number, pg: number) => {
-      for (let k = 0; k < u; k++) {
-        const full = app.ctrl.state.tubes[pigs.indexOf(pg)].comp.slice();
-        app.ctrl.state.pour(pigs.indexOf(pg), jar);
-        app.ctrl.state.tubes[pigs.indexOf(pg)].comp = full;
-      }
-    });
-    app.ctrl.syncVisuals();
-    app.onMixChanged();
-    void app.restoreGroup();
-    await new Promise((r) => setTimeout(r, 150));
-    app.leaveWorkspace();
+    h.put('great-wave', h.db.artworkById('great-wave').groups.length - 1, true);
+    await h.app.openArtwork(h.db.artworkById('great-wave'));
+    const p = h.app.paint, last = p.layer.settled.length - 1;
+    p.brush = { rgb: [0.9, 0.2, 0.2], mix: [], where: '' };
+    const at = h.regionPoint(last);
+    p.fillRegion(last, at.u, at.v);
   });
-  await page.waitForTimeout(4500);
-  const s = await snap(page);
-  expect(s.screen).not.toBe('restore');
-  await expect(page.locator('.finale-card.on')).toHaveCount(0);
+  await expect.poll(async () => (await snap(page)).status, { timeout: 8000 }).toBe('completed');
+  await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.go('menu'));
+  await page.waitForTimeout(2000);
+  expect((await snap(page)).screen).toBe('menu');
+  await expect(page.locator('.paint-finale')).toHaveCount(0);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('perfect-hue.save')!).restoration['great-wave']);
-  expect(Object.keys(saved.groups).length).toBeGreaterThanOrEqual(3);
+  expect(saved.completed).toBeTruthy();
+  expect(Object.keys(saved.tints).length).toBe(Object.keys(saved.groups).length);
 });
 
-test('losing the WebGL context during a restoration never leaves the game waiting', async ({ page }) => {
+test('losing the WebGL context while painting keeps the canvas and the palette', async ({ page }) => {
   await boot(page);
-  const done = await page.evaluate(async () => {
+  const r = await page.evaluate(async () => {
     const h = (window as any).__THREE_GAME_TEST_HOOKS__;
     await h.setState('active-play');
-    const r = h.app.restore.renderer;
-    const anim = r.restore(h.app.group);
-    const ext = r.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
-    ext?.loseContext();
-    const res = await Promise.race([anim.then(() => 'resolved'), new Promise((x) => setTimeout(() => x('hung'), 3000))]);
-    ext?.restoreContext();
-    return res;
+    const p = h.app.paint, before = h.paint();
+    const centre = () => { const c = p.layer.snapshot(48); return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data]; };
+    const px = centre();
+    const ext = document.querySelector('canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    ext.loseContext();
+    await new Promise((x) => setTimeout(x, 400));
+    ext.restoreContext();
+    await new Promise((x) => setTimeout(x, 900));
+    const after = h.paint();
+    return { before: [before.tints, before.totals], after: [after.tints, after.totals], px, px2: centre(), lost: document.querySelector('canvas')!.getContext('webgl2')!.isContextLost() };
   });
-  expect(done).toBe('resolved');
-  await page.waitForTimeout(500);
-  expect((await snap(page)).screen).toBe('restore');
+  expect(r.lost).toBe(false);
+  expect(r.after).toEqual(r.before);
+  // The whole picture comes back, paint included.
+  expect(Math.max(...r.px.map((v: number, i: number) => Math.abs(v - r.px2[i])))).toBeLessThanOrEqual(3);
+});
+
+test('saves from the earlier version open with their progress, their mixes on the palette and their versions', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('seeded')) return;
+    localStorage.setItem('seeded', '1');
+    localStorage.setItem('perfect-hue.save', JSON.stringify({
+      version: 5, meta: { lineage: 'oldsave1', rev: 4, savedAt: 1 }, lastArt: 'starry-night',
+      restoration: {
+        'fine-wind': { groups: { '0': 95, '1': 97, '2': 99 }, jars: {}, current: 0, started: '2026-01-01T00:00:00.000Z', completed: '2026-01-02T00:00:00.000Z' },
+        'starry-night': { groups: { '0': 96 }, jars: { '1': [2, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, current: 1, started: '2026-01-01T00:00:00.000Z' },
+      },
+      creations: [{ id: 'c-old', art: 'fine-wind', name: 'Evening Fuji', tints: { '1': '#5533AA' }, date: '2026-01-03T00:00:00.000Z' }],
+      settings: { music: 0.2 }, stats: { tutorialSeen: true },
+    }));
+  });
+  await boot(page);
+  await page.getByRole('button', { name: /^Continue\b/ }).click();
+  await expect.poll(async () => (await snap(page)).screen, { timeout: 15000 }).toBe('paint');
+  const d = await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.paint());
+  expect(Object.keys(d.tints)).toEqual(['0']);
+  expect(d.totals.reduce((a: number, b: number) => a + b, 0)).toBeGreaterThan(0.3);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: /My Versions/ }).click();
+  await page.locator('.versions-screen .art-card').click();
+  await expect(page.locator('.version')).toContainText('Evening Fuji');
+  await page.getByRole('button', { name: 'Edit Evening Fuji' }).click();
+  await expect.poll(async () => (await snap(page)).screen, { timeout: 15000 }).toBe('paint');
+  // Regions the old version did not list keep the original colour.
+  const s = await snap(page);
+  expect(Object.keys(s.progress.tints)).toHaveLength(3);
+  expect(s.progress.tints['1']).toBe('#5533AA');
+  expect(s.status).toBe('completed');
 });
 
 test('a silent ad SDK (no callback ever) does not block leaving a finished painting', async ({ page }) => {
@@ -128,8 +146,10 @@ test('a silent ad SDK (no callback ever) does not block leaving a finished paint
   });
   await boot(page, '/?useLocalSdk');
   await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('finale'));
-  await expect(page.locator('.finale-card.on')).toBeVisible({ timeout: 20000 });
-  await page.locator('.finale-card .btn', { hasText: 'Museum' }).click();
+  await page.evaluate(() => ((window as any).__THREE_GAME_TEST_HOOKS__.app.paintingsSinceAd = 1));
+  await expect(page.locator('.paint-finale')).toBeVisible({ timeout: 20000 });
+  await page.locator('.paint-finale .btn', { hasText: 'Save to Museum' }).click();
+  await page.locator('.paint-finale .btn', { hasText: 'See in Museum' }).click();
   // The ad request times out (8 s) and the player arrives in the museum.
   await expect.poll(async () => (await snap(page)).screen, { timeout: 15000 }).toBe('museum');
   const ev: string[] = await page.evaluate(() => (window as any).__cgEvents);
@@ -140,25 +160,6 @@ test('a silent ad SDK (no callback ever) does not block leaving a finished paint
   const gp = ev.filter((e) => e.startsWith('gameplay'));
   for (let i = 1; i < gp.length; i++) expect(gp[i]).not.toBe(gp[i - 1]);
   expect(gp.at(-1)).toBe('gameplayStop');
-});
-
-test('free hints and the paint reserve work from the lab', async ({ page }) => {
-  await boot(page);
-  await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('active-play'));
-  const hint = page.locator('.hint-btn');
-  await hint.click();
-  await expect(page.locator('.hint-line')).not.toBeEmpty();
-  await hint.click();
-  await hint.click();
-  await expect(page.locator('.hint-line')).toContainText(/Add|Recipe|Empty|already/);
-  const reserve = page.locator('.reserve-btn');
-  await expect(reserve).toBeVisible();
-  await reserve.click();
-  const kept = await page.evaluate(() => {
-    const app = (window as any).__THREE_GAME_TEST_HOOKS__.app;
-    return app.progressFor(app.art).reserve;
-  });
-  expect(kept.some((u: number) => u > 0)).toBe(true);
 });
 
 test('progress survives a device change, a connection drop and refreshes (shared Data Module)', async ({ browser }, info) => {

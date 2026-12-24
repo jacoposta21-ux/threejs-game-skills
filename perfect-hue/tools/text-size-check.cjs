@@ -6,11 +6,13 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const SIZES = [[800, 450], [821, 462], [907, 510], [1077, 606], [1080, 607], [1216, 684], [1280, 720], [1366, 768], [1536, 864], [1920, 1080]];
-const STATES = ['menu', 'active-play', 'museum', 'studio-work', 'finale', 'settings'];
+const STATES = ['menu', 'tutorial', 'active-play', 'museum', 'versions', 'finale', 'settings'];
 (async () => {
   const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const report = [];
-  for (const [w, h] of SIZES) {
+  const queue = [...SIZES];
+  await Promise.all([0, 1, 2].map(async () => { for (let v = queue.shift(); v; v = queue.shift()) {
+    const [w, h] = v;
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     await p.goto('http://127.0.0.1:5188/?nosdk');
     await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__);
@@ -18,10 +20,10 @@ const STATES = ['menu', 'active-play', 'museum', 'studio-work', 'finale', 'setti
       await p.evaluate(async (st) => {
         const hk = window.__THREE_GAME_TEST_HOOKS__;
         document.querySelectorAll('.modal').forEach((m) => m.remove());
-        if (st === 'settings') { await hk.setState('menu'); [...document.querySelectorAll('button')].find((b) => /Settings/.test(b.textContent))?.click(); }
+        if (st === 'settings') { await hk.setState('menu'); document.querySelector('.menu-screen .gear').click(); }
         else await hk.setState(st);
       }, st);
-      await p.waitForTimeout(st === 'finale' ? 6000 : 900);
+      await p.waitForTimeout(700);
       const small = await p.evaluate(() => {
         const out = [];
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -45,7 +47,7 @@ const STATES = ['menu', 'active-play', 'museum', 'studio-work', 'finale', 'setti
       if (small.length) console.log(`${w}x${h} ${st}:`, JSON.stringify(small.slice(0, 6)));
     }
     await p.close();
-  }
+  } }));
   fs.writeFileSync('artifacts/text-size.json', JSON.stringify(report, null, 1));
   console.log('cases with text under 11 px:', report.filter((r) => r.small.length).length, 'of', report.length);
   await b.close();

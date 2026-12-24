@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+
+/**
+ * Wet oil paint on the palette.
+ *
+ * A purpose-made shader instead of a general PBR material, for two reasons. The
+ * colour of the paint is gameplay data: where the paint lies flat, the pixel is
+ * exactly the colour the engine computed (no tone mapping, no environment tint),
+ * and only the relief adds light and shade around it. And it is cheap: one sun,
+ * one sky, and the reflection of the studio window, which is what makes thick
+ * paint read as wet and creamy.
+ *
+ * The grid is sampled with a cubic B-spline (four bilinear taps), so ridges and
+ * edges stay smooth however large the palette is on screen.
+ */
+const vert = /* glsl */ `
+uniform sampler2D uHeight;
+varying vec2 vUv;
+varying vec3 vWorld;
+void main() {
+  vUv = uv;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  w.y += texture2D(uHeight, uv).r;
+  vWorld = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+const frag = /* glsl */ `
+precision highp float;
+uniform sampler2D uColor;
+uniform sampler2D uNormal;
+uniform vec2 uGrid;
+uniform vec3 uSun;
+varying vec2 vUv;
+varying vec3 vWorld;
+
+vec4 cubic(sampler2D t, vec2 uv) {
+  vec2 p = uv * uGrid - 0.5;
+  vec2 f = fract(p);
+  p -= f;
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+  vec2 w3 = f3 / 6.0;
+  vec2 w2 = 1.0 - w0 - w1 - w3;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 a = (p - 0.5 + w1 / g0) / uGrid;
+  vec2 b = (p + 1.5 + w3 / g1) / uGrid;
+  return (texture2D(t, vec2(a.x, a.y)) * g0.x + texture2D(t, vec2(b.x, a.y)) * g1.x) * g0.y
+       + (texture2D(t, vec2(a.x, b.y)) * g0.x + texture2D(t, vec2(b.x, b.y)) * g1.x) * g1.y;
+}
+vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 toSrgb(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+float box(vec2 p, vec2 c, vec2 h, float s) {
+  vec2 d = abs(p - c) - h;
+  return smoothstep(s, -s, d.x) * smoothstep(s, -s, d.y);
+}
+
+void main() {
+  // Bare wood (most of the palette): the four nearest cells hold no paint, so neither can the smooth edge.
+  if (texture2D(uColor, vUv).a <= 0.0) discard;
+  vec4 c = cubic(uColor, vUv);
+  float aa = max(fwidth(c.a) * 0.9, 0.06);
+  float a = smoothstep(0.3 - aa, 0.3 + aa, c.a);
+  if (a < 0.01) discard;
+  vec3 nt = cubic(uNormal, vUv).xyz * 2.0 - 1.0;
+  vec3 n = normalize(vec3(nt.x, max(nt.z, 0.05), -nt.y));
+  vec3 V = normalize(cameraPosition - vWorld);
+  // Light relative to flat paint, so flat paint keeps its exact colour.
+  float sun = max(dot(n, uSun), 0.0) / uSun.y;
+  float sky = 0.5 + 0.5 * n.y;
+  float light = mix(sky, sun, 0.62);
+  light = light < 1.0 ? light : 1.0 + (light - 1.0) * 0.55;
+  // The thin rim of a smear lies a little in its own shade.
+  light *= mix(0.86, 1.0, smoothstep(0.3, 0.75, c.a));
+  vec3 col = toLin(c.rgb) * light;
+  // Window with four panes, reflected by the wet surface.
+  vec3 R = reflect(-V, n);
+  float fres = 0.05 + 0.95 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  if (R.y > 0.02) {
+    vec2 q = R.xz / R.y;
+    float win = box(q, vec2(-0.62, -0.95), vec2(0.17, 0.21), 0.05) + box(q, vec2(-0.2, -0.95), vec2(0.17, 0.21), 0.05)
+              + box(q, vec2(-0.62, -1.46), vec2(0.17, 0.21), 0.05) + box(q, vec2(-0.2, -1.46), vec2(0.17, 0.21), 0.05);
+    float glow = exp(-dot(q - vec2(-0.41, -1.2), q - vec2(-0.41, -1.2)) * 1.6);
+    col += vec3(1.0, 0.96, 0.88) * (win * 0.5 + glow * 0.07) * (0.55 + fres * 3.0);
+  }
+  col += vec3(0.9, 0.93, 1.0) * fres * 0.12 * (1.0 - n.y);
+  gl_FragColor = vec4(toSrgb(col), a);
+}
+`;
+
+export function paintMaterial(color: THREE.Texture, normal: THREE.Texture, height: THREE.Texture, w: number, h: number, sun: THREE.Vector3): THREE.ShaderMaterial {
+  const m = new THREE.ShaderMaterial({
+    vertexShader: vert,
+    fragmentShader: frag,
+    uniforms: {
+      uColor: { value: color },
+      uNormal: { value: normal },
+      uHeight: { value: height },
+      uGrid: { value: new THREE.Vector2(w, h) },
+      uSun: { value: sun.clone().normalize() },
+    },
+    transparent: true,
+    depthWrite: false,
+  });
+  m.toneMapped = false;
+  return m;
+}

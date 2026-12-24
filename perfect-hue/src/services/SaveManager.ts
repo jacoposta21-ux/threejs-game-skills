@@ -9,8 +9,13 @@ import type { ArtProgress } from '../art/Progression';
 import { PIGMENT_COUNT } from '../colors/Pigments';
 
 export const SAVE_KEY = 'perfect-hue.save';
-/** v4–v5: Art Restoration (v5 adds save lineage/revision). Earlier versions belonged to the colour-puzzle game. */
-export const SAVE_VERSION = 5;
+/**
+ * v4–v5: Art Restoration (v5 adds save lineage/revision). v6: free painting — the canvas
+ * colours are saved with the work and any similarity counts as painted.
+ * Earlier versions belonged to the colour-puzzle game.
+ */
+export const SAVE_VERSION = 6;
+export const MAX_CREATIONS = 200;
 
 export interface Settings {
   sfx: number;
@@ -26,9 +31,11 @@ export interface Settings {
   colorHints: boolean;
   /** Tint the selected area of the painting with the current mix while mixing. */
   livePreview: boolean;
+  /** Brush strokes stay inside the region they start in. */
+  guided: boolean;
 }
 
-/** A Creative Studio reinterpretation: replacement colours per group. Saved apart from faithful restorations. */
+/** A saved version of a painting: the player's colour per region (regions not listed keep the original). */
 export interface Creation {
   id: string;
   art: string;
@@ -63,8 +70,6 @@ export interface CatalogInfo {
   jarCapacity: number;
   /** artwork id → pigments in that painting's kit (jars may hold only these) */
   pigments?: Record<string, readonly number[]>;
-  /** artwork id → match (%) needed to restore a colour */
-  pass?: Record<string, number>;
 }
 
 const newLineage = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -76,7 +81,7 @@ export function defaultSave(): SaveData {
     restoration: {},
     lastArt: '',
     creations: [],
-    settings: { sfx: 0.8, music: 0.4, reducedMotion: false, highContrast: false, showNumbers: true, quality: 'auto', holdToPour: true, appearance: 'light', colorHints: true, livePreview: true },
+    settings: { sfx: 0.8, music: 0.4, reducedMotion: false, highContrast: false, showNumbers: true, quality: 'auto', holdToPour: true, appearance: 'light', colorHints: true, livePreview: true, guided: true },
     stats: { pours: 0, colorsRestored: 0, tutorialSeen: false, hintsUsed: 0, paintingsCompleted: 0 },
   };
 }
@@ -120,11 +125,18 @@ function cleanJar(a: unknown, capacity: number, kit?: readonly number[]): number
   return units;
 }
 
+function cleanTints(v: unknown, ok: (k: string) => boolean): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, c] of Object.entries(obj(v))) if (ok(k) && typeof c === 'string' && HEX.test(c)) out[k] = c.toUpperCase();
+  return out;
+}
+
 /**
  * Upgrade older versions, then sanitise every field against the real catalogue.
  * Never throws.
  *  - v1–v3 (the colour-puzzle game): their levels no longer exist; settings carry over.
  *  - v4 → v5: adds meta (save lineage/revision) and new stats; progress is kept.
+ *  - v5 → v6: no pass mark any more; canvas colours (tints) and the version being edited are kept.
  * Unknown artworks, group indices beyond a painting's groups and jars holding more
  * than the jar can contain are dropped.
  */
@@ -144,6 +156,7 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
     appearance: s.appearance === 'dark' || s.appearance === 'auto' ? s.appearance : 'light',
     colorHints: bool(s.colorHints, true),
     livePreview: bool(s.livePreview, true),
+    guided: bool(s.guided, true),
   };
   const m = obj(r.meta);
   d.meta = {
@@ -162,13 +175,12 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
     if (nGroups === undefined) continue; // painting no longer in the catalogue
     const okGroup = (k: string) => GKEY.test(k) && +k < nGroups;
     const kit = catalog?.pigments?.[id];
-    const pass = catalog?.pass?.[id] ?? 0;
     const o = obj(v);
     const p: ArtProgress = { groups: {}, jars: {}, current: 0, started: date(o.started, new Date(0).toISOString()) };
     const cur = Math.floor(num(o.current, 0, 0, 63));
     p.current = cur < nGroups ? cur : 0;
-    // A restored colour must have reached the painting's pass mark (and at most 100 %).
-    for (const [k, a] of Object.entries(obj(o.groups))) if (okGroup(k) && typeof a === 'number' && Number.isFinite(a) && a >= pass - 1e-9 && a <= 100 + 1e-9) p.groups[k] = Math.min(100, a);
+    // Any similarity counts as painted: the original is a reference, not a requirement.
+    for (const [k, a] of Object.entries(obj(o.groups))) if (okGroup(k) && typeof a === 'number' && Number.isFinite(a) && a >= 0 && a <= 100 + 1e-9) p.groups[k] = Math.min(100, a);
     for (const [k, a] of Object.entries(obj(o.jars))) {
       if (!okGroup(k)) continue;
       const j = cleanJar(a, cap, kit);
@@ -176,6 +188,8 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
     }
     const res = cleanJar(o.reserve, cap, kit);
     if (res) p.reserve = res;
+    if (o.tints && typeof o.tints === 'object') p.tints = cleanTints(o.tints, okGroup);
+    if (typeof o.version === 'string' && CID.test(o.version)) p.version = o.version;
     // "completed" only stands when every colour is really restored; a full painting without the date gets one.
     const full = catalog ? Object.keys(p.groups).length === nGroups : true;
     if (full && typeof o.completed === 'string') p.completed = date(o.completed, new Date(0).toISOString());
@@ -186,12 +200,11 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
   d.lastArt = ID.test(last) && (!catalog || catalog.groups[last] !== undefined) ? last : '';
   if (Array.isArray(r.creations)) {
     const seen = new Set<string>();
-    for (const c of r.creations.slice(0, 200)) {
+    for (const c of r.creations.slice(-MAX_CREATIONS)) {
       const o = obj(c);
       const art = str(o.art, '');
       if (!ID.test(art) || (catalog && catalog.groups[art] === undefined)) continue;
-      const tints: Record<string, string> = {};
-      for (const [k, v] of Object.entries(obj(o.tints))) if (GKEY.test(k) && (!catalog || +k < catalog.groups[art]) && typeof v === 'string' && HEX.test(v)) tints[k] = v.toUpperCase();
+      const tints = cleanTints(o.tints, (k) => GKEY.test(k) && (!catalog || +k < catalog.groups[art]));
       let cid = typeof o.id === 'string' && CID.test(o.id) ? o.id : `c-${d.creations.length}`;
       while (seen.has(cid)) cid = `${cid.slice(0, 34)}-${d.creations.length}`;
       seen.add(cid);
@@ -285,6 +298,7 @@ export class SaveManager {
         /* ignore */
       }
     }
+    this.keepOld(lraw, lp?.data);
     const local = lp ? sanitize(lp.data, this.catalog) : null;
     const cloud = cp ? sanitize(cp.data, this.catalog) : null;
     const pick = chooseSave(this.cloudActive ? cloud : null, local);
@@ -307,6 +321,18 @@ export class SaveManager {
       }
     }
     return data;
+  }
+
+  /** The text of a save from an earlier version of the game is kept aside once, before it is rewritten. */
+  private keepOld(raw: string | null, parsed: unknown): void {
+    const v = obj(parsed).version;
+    if (!raw || typeof v !== 'number' || v >= SAVE_VERSION || v < 4) return;
+    try {
+      const key = `${SAVE_KEY}.v${v}`;
+      if (this.storage && !this.storage.getItem(key)) this.storage.setItem(key, raw.slice(0, 1_000_000));
+    } catch {
+      /* storage full or disabled */
+    }
   }
 
   /** Re-read once the SDK is ready (the Data Module is authoritative there). */

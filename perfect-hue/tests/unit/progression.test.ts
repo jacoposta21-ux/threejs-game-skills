@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ARTWORKS } from '../../src/art/ArtworkDB';
-import { paintingStars, artStatus, averageAccuracy, completedCount, gradeFor, isComplete, isMastered, nextArtwork, restoredPercent, unlockedCount, unlockedPigments, type ArtProgress } from '../../src/art/Progression';
+import { artStatus, canvasFull, canvasTints, completedCount, fidelityOf, isComplete, MAX_TUBES, MAX_TUBES_SMALL, nextArtwork, recordCanvas, restoredPercent, tubesFor, unlockedCount, unlockedPigments, type ArtProgress } from '../../src/art/Progression';
 import { PIGMENT_COUNT } from '../../src/colors/Pigments';
 
 const fresh = (): ArtProgress => ({ groups: {}, jars: {}, current: 0, started: '2026-01-01' });
@@ -24,12 +24,13 @@ describe('museum progression', () => {
     expect(artStatus(ARTWORKS[1], ARTWORKS, all)).toBe('available');
     expect(artStatus(ARTWORKS[2], ARTWORKS, all)).toBe('locked');
     finish(all, 0);
-    expect(artStatus(ARTWORKS[0], ARTWORKS, all)).toBe('restored');
+    expect(artStatus(ARTWORKS[0], ARTWORKS, all)).toBe('completed');
     expect(artStatus(ARTWORKS[2], ARTWORKS, all)).toBe('available');
     expect(completedCount(ARTWORKS, all)).toBe(1);
-    finish(all, 1, 99.5);
-    expect(artStatus(ARTWORKS[1], ARTWORKS, all)).toBe('mastered');
-    expect(isMastered(ARTWORKS[1], all[ARTWORKS[1].id])).toBe(true);
+    // Fidelity plays no part: a work finished at 3% similarity opens the next one just the same.
+    finish(all, 1, 3);
+    expect(artStatus(ARTWORKS[1], ARTWORKS, all)).toBe('completed');
+    expect(artStatus(ARTWORKS[3], ARTWORKS, all)).toBe('available');
     expect(unlockedPigments(ARTWORKS, all).length).toBe(unlockedCount(3));
   });
 
@@ -52,32 +53,57 @@ describe('museum progression', () => {
     expect(nextArtwork(ARTWORKS, all, b.id)?.id).toBe(b.id);
     a.groups.forEach((_g, g) => (p.groups[g] = 100));
     expect(restoredPercent(a, p)).toBe(100);
-    expect(averageAccuracy(a, p)).toBe(100);
-  });
-
-  it('grades with the documented thresholds', () => {
-    expect(gradeFor(90)).toBe('Good');
-    expect(gradeFor(95)).toBe('Great');
-    expect(gradeFor(99)).toBe('Excellent');
   });
 });
 
-describe('painting stars', () => {
+describe('the canvas', () => {
   const a = ARTWORKS[0];
-  const done = (acc: (g: number) => number): ArtProgress => { const p = fresh(); a.groups.forEach((_g, g) => (p.groups[g] = acc(g))); return p; };
-  it('give no stars before completion and at least one for any valid completion', () => {
-    const half = fresh(); half.groups[0] = 99.5;
-    expect(paintingStars(a, half)).toBe(0);
-    expect(paintingStars(a, done(() => a.pass))).toBe(1);
-    expect(paintingStars(a, done(() => 93))).toBe(1);
+  const all = (hex: string) => Object.fromEntries(a.groups.map((_g, i) => [String(i), hex]));
+
+  it('is complete when every region has paint, whatever the colours', () => {
+    const p = fresh();
+    const tints: Record<string, string> = {};
+    a.groups.forEach((_g, i) => {
+      expect(isComplete(a, p)).toBe(false);
+      tints[String(i)] = '#FF00FF';
+      expect(recordCanvas(a, p, tints)).toBe(i === a.groups.length - 1);
+    });
+    expect(p.completed).toBeTruthy();
+    expect(fidelityOf(a, tints).total).toBeLessThan(60);
+    // Repainting is not a second completion.
+    expect(recordCanvas(a, p, all('#00FF00'))).toBe(false);
   });
-  it('give three stars exactly when the work is Mastered', () => {
-    expect(paintingStars(a, done(() => 99))).toBe(3);
-    expect(isMastered(a, done(() => 99))).toBe(true);
-    // A 99.9 % average with one colour under 99 % is not Mastered, so not three stars.
-    const p = done((g) => (g === 0 ? 98.6 : 100));
-    expect(isMastered(a, p)).toBe(false);
-    expect(paintingStars(a, p)).toBe(2);
-    expect(paintingStars(a, done(() => 98.2))).toBe(2);
+
+  it('follows undo while unfinished, and stays finished once finished', () => {
+    const p = fresh();
+    recordCanvas(a, p, { '0': '#112233', '1': '#445566' });
+    recordCanvas(a, p, { '0': '#112233' });
+    expect(Object.keys(p.groups)).toEqual(['0']);
+    recordCanvas(a, p, all('#112233'));
+    recordCanvas(a, p, { '0': '#112233' }); // a new version is under way
+    expect(isComplete(a, p)).toBe(true);
+    expect(canvasFull(a, canvasTints(a, p))).toBe(false);
+  });
+
+  it('shows work from the earlier version in its original colours', () => {
+    const p = fresh();
+    p.groups['0'] = 95;
+    expect(canvasTints(a, p)).toEqual({ '0': a.groups[0].original });
+    expect(fidelityOf(a, Object.fromEntries(a.groups.map((g, i) => [String(i), g.original]))).total).toBeCloseTo(100, 5);
+  });
+
+  it('sets out every pigment of the work, and never more tubes than fit', () => {
+    const done: Record<string, ArtProgress> = {};
+    ARTWORKS.forEach((w, i) => {
+      const t = tubesFor(w, ARTWORKS, done);
+      expect(t.length).toBeLessThanOrEqual(MAX_TUBES);
+      const small = tubesFor(w, ARTWORKS, done, MAX_TUBES_SMALL);
+      expect(small.length).toBeLessThanOrEqual(MAX_TUBES_SMALL);
+      for (const pg of w.pigments) {
+        expect(t, w.id).toContain(pg);
+        expect(small, w.id).toContain(pg);
+      }
+      finish(done, i);
+    });
   });
 });

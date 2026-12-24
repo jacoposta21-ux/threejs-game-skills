@@ -2,15 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PNG } from 'pngjs';
-import { ARTWORKS, HALLS, mixingLevel, recipeUnits } from '../../src/art/ArtworkDB';
+import { ARTWORKS, HALLS, recipeUnits } from '../../src/art/ArtworkDB';
 import { JAR_CAPACITY, MAX_RECIPE_UNITS } from '../../src/art/ArtworkTypes';
 import { unlockedCount } from '../../src/art/Progression';
 import { PIGMENT_UNLOCK_ORDER } from '../../src/colors/Pigments';
 import { mixPigments } from '../../src/colors/PigmentMixer';
 import { accuracy } from '../../src/colors/ColorAccuracy';
 import { hexToRgb, rgbToLab } from '../../src/colors/ColorMath';
-import { compFromUnits } from '../../src/core/Liquid';
-import { GameState } from '../../src/core/GameState';
+import { paletteHint } from '../../src/colors/PaletteHint';
 
 const ART = resolve(__dirname, '../../public/art');
 
@@ -70,23 +69,16 @@ describe('every target colour is reachable', () => {
           if (u > 0) expect(a.pigments, `${a.id} group ${gi} uses pigment ${p}`).toContain(p);
         });
         // The stored target is exactly the recipe's mix …
-        const mix = mixPigments(compFromUnits(units));
+        const mix = mixPigments(units);
         // (display hex is 8-bit quantised: allow ΔE < 1, invisible)
         expect(accuracy(mix.lab, rgbToLab(hexToRgb(g.target)))).toBeGreaterThan(99);
-        // … and is actually pourable with the dispensers of that painting.
-        const lvl = mixingLevel(a, gi, a.pigments);
-        const st = new GameState(lvl);
-        const jar = st.tubes.length - 1;
-        units.forEach((u, p) => {
-          const src = a.pigments.indexOf(p);
-          if (u === 0) return;
-          const full = st.tubes[src].comp.slice();
-          for (let k = 0; k < u; k++) {
-            st.pour(src, jar);
-            st.tubes[src].comp = full.slice(); // dispensers refill after every pour (GameController)
-          }
-        });
-        expect(st.targetStatus()[0].accuracy).toBeGreaterThanOrEqual(a.pass);
+        // … close to the painting's own colour, for those who want to match it …
+        const original = rgbToLab(hexToRgb(g.original));
+        // (whole parts of the work's own pigments: the hardest colours land just under 90%)
+        expect(accuracy(mix.lab, original)).toBeGreaterThan(88);
+        // … and the hint for an empty palette names exactly that recipe.
+        const hint = paletteHint(null, units, original, a.pigments);
+        expect(units[hint.pigment!]).toBe(Math.max(...units));
       });
     });
   }

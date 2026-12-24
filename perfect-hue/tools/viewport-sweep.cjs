@@ -1,76 +1,80 @@
 /**
  * Layout sweep across the target resolutions: screenshots plus measured checks
- * (no page overflow, painting and lab never overlap, controls on screen, touch
- * targets, accessible names). Usage (dev server on :5188):
- *   PW_CHROMIUM=/path/to/chromium node tools/viewport-sweep.cjs artifacts/pass-5/viewports
+ * (no page overflow, palette, tubes and tools clear of the HUD and on screen,
+ * finger-sized spacing, accessible names). Usage (dev server on :5188):
+ *   PW_CHROMIUM=/path/to/chromium node tools/viewport-sweep.cjs artifacts/pass-N/viewports
  */
 const { chromium } = require('playwright');
 const fs = require('fs');
-const VIEWPORTS = [[1920, 1080], [1366, 768], [1024, 768], [844, 390], [390, 844], [360, 640]];
-// [label, art id, mode]: 3, 5, 8 pigments; 20 colour groups; 14 pigments (Creative Studio, all unlocked).
-const CASES = [['3-pigments', 'fine-wind', 'restore'], ['5-pigments', 'starry-night', 'restore'], ['8-pigments-20-groups', 'moulin-galette', 'restore'], ['14-pigments-studio', 'starry-night', 'studio']];
+const VIEWPORTS = [[1920, 1080], [1366, 768], [1024, 768], [800, 450], [768, 1024], [844, 390], [667, 375], [390, 844], [360, 640]];
+// [label, art id, all works finished]: few pigments and regions; 20 regions; the tallest work; every pigment unlocked.
+const CASES = [['first-work', 'fine-wind', false], ['20-regions', 'moulin-galette', false], ['portrait-work', 'pearl-earring', false], ['all-unlocked', 'starry-night', true]];
+const out = process.argv[2] || 'artifacts/pass-12/viewports';
+async function sweep(b, [w, h]) {
+  const report = [], errors = [];
+  const touch = w < 1000;
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await p.goto('http://127.0.0.1:5188/?nosdk');
+  await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__);
+  for (const [label, id, all] of CASES) {
+    const r = await p.evaluate(async ([id, all]) => {
+      const H = window.__THREE_GAME_TEST_HOOKS__, app = H.app;
+      for (const a of H.db.ARTWORKS) if (all) H.put(a.id, 99); else delete app.save.data.restoration[a.id];
+      if (!all) H.put(id, 2);
+      app.save.data.stats.tutorialSeen = true;
+      await app.openArtwork(H.db.artworkById(id));
+      await new Promise((r) => setTimeout(r, 900));
+      document.querySelectorAll('.toast').forEach((t) => t.remove());
+      const d = H.paint();
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const top = box('.ps-top'), info = box('.ps-info'), bar = box('.ps-bar');
+      const inside = (q) => q.x >= 0 && q.x <= innerWidth - d.insets.right + 4 && q.y >= d.insets.top - 4 && q.y <= innerHeight - d.insets.bottom + 4;
+      const buttons = [...document.querySelectorAll('.paint-screen button')].filter((x) => x.offsetParent !== null);
+      const rects = buttons.map((x) => x.getBoundingClientRect());
+      const pal = Math.abs(d.palette.r.x - d.palette.l.x) * 1.5;
+      return {
+        pigments: d.pigments.length, regions: app.art.groups.length,
+        pageOverflow: document.documentElement.scrollWidth > innerWidth + 1 || document.documentElement.scrollHeight > innerHeight + 1,
+        hudOverlap: !(top.right <= info.left + 1 || top.bottom <= info.top + 1) || !(info.bottom <= bar.top || info.right <= bar.left),
+        barOnScreen: bar.left >= 0 && bar.right <= innerWidth && bar.bottom <= innerHeight + 1,
+        toolsClear: [...d.tubes, d.brushAt, d.knife, ...Object.values(d.palette)].every(inside),
+        paletteWidthPx: Math.round(pal), canvasWidthPx: Math.round(d.painting.w),
+        minTubeSpacingPx: Math.round(Math.min(...d.tubes.slice(1).map((t, i) => Math.abs(t.x - d.tubes[i].x)))),
+        smallButtons: rects.filter((q) => q.width < 24 || q.height < 24).length,
+        unnamedButtons: buttons.filter((x) => !(x.getAttribute('aria-label') || x.textContent.trim())).length,
+        clippedLabels: [...document.querySelectorAll('.ps-bar .lbl')].filter((l) => l.scrollWidth > l.parentElement.clientWidth + 1).length,
+      };
+    }, [id, all]);
+    const shot = `${out}/${w}x${h}-${label}.png`;
+    await p.screenshot({ path: shot });
+    const ok = !r.pageOverflow && !r.hudOverlap && r.barOnScreen && r.toolsClear && !r.unnamedButtons && !r.smallButtons && !r.clippedLabels && r.minTubeSpacingPx >= 20;
+    report.push({ viewport: `${w}x${h}`, case: label, ok, ...r, screenshot: shot });
+  }
+  for (const st of ['menu', 'museum', 'versions', 'painting', 'finale']) {
+    await p.evaluate((s) => window.__THREE_GAME_TEST_HOOKS__.setState(s), st);
+    await p.waitForTimeout(500);
+    const r = await p.evaluate(() => ({
+      pageOverflow: document.documentElement.scrollWidth > innerWidth + 1,
+      modalOff: [...document.querySelectorAll('.modal.open .modal-card')].some((m) => { const q = m.getBoundingClientRect(); return q.left < 0 || q.right > innerWidth + 1 || q.top < 0 || q.bottom > innerHeight + 1; }),
+    }));
+    await p.screenshot({ path: `${out}/${w}x${h}-${st}.png` });
+    report.push({ viewport: `${w}x${h}`, case: st, ok: !r.pageOverflow && !r.modalOff, ...r, screenshot: `${out}/${w}x${h}-${st}.png` });
+  }
+  report.push({ viewport: `${w}x${h}`, case: 'page-errors', ok: errors.length === 0, errors });
+  await ctx.close();
+  return report;
+}
+// Optional third argument: only viewports containing this text (e.g. 360x).
+if (process.argv[3]) VIEWPORTS.splice(0, VIEWPORTS.length, ...VIEWPORTS.filter(([w, h]) => `${w}x${h}`.includes(process.argv[3])));
 (async () => {
-  const out = process.argv[2] || 'artifacts/pass-5/viewports';
   fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
-  const report = [];
-  for (const [w, h] of VIEWPORTS) {
-    const touch = w < 900;
-    const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch && w < h, deviceScaleFactor: 1 });
-    const p = await ctx.newPage();
-    const errors = [];
-    p.on('pageerror', (e) => errors.push(String(e)));
-    await p.goto('http://127.0.0.1:5188/?nosdk');
-    await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__);
-    for (const [label, id, mode] of CASES) {
-      const r = await p.evaluate(async ([id, mode]) => {
-        const h = window.__THREE_GAME_TEST_HOOKS__, app = h.app, db = h.db;
-        await h.setState('museum');
-        for (const a of db.ARTWORKS) {
-          const g = {};
-          a.groups.forEach((_x, i) => { if (mode === 'studio' || i % 2 === 0) g[i] = 97; });
-          app.save.data.restoration[a.id] = { groups: g, jars: {}, current: 1, started: '', ...(mode === 'studio' ? { completed: '2026-01-01' } : {}) };
-        }
-        await app.openArtwork(db.artworkById(id), mode);
-        await new Promise((r) => setTimeout(r, 900));
-        document.querySelectorAll('.toast').forEach((t) => t.remove());
-        const box = (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
-        const art = box('.art-panel'), top = box('.lab-top'), act = box('.lab-actions');
-        const landscape = innerWidth > innerHeight;
-        const tubes = app.ctrl.state.tubes.map((_t, i) => app.scene.tubeScreenRect(i));
-        const sp = tubes.length > 1 ? Math.min(...tubes.slice(1).map((t, i) => Math.abs(t.topX - tubes[i].topX) || 999)) : 999;
-        const buttons = [...document.querySelectorAll('.restore button')].filter((b) => b.offsetParent !== null);
-        const small = buttons.map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0 && (r.width < 30 || r.height < 30)).length;
-        const unnamed = buttons.filter((b) => !(b.getAttribute('aria-label') || b.textContent.trim() || b.title)).length;
-        const tags = [...document.querySelectorAll('.ptag')].filter((t) => t.style.display !== 'none');
-        const tagNamed = tags.filter((t) => !t.classList.contains('jar')).every((t) => t.textContent.trim() && (t.title || t.textContent.length > 3));
-        return {
-          pigments: tubes.length - 1, groups: app.art.groups.length,
-          pageOverflow: document.documentElement.scrollWidth > innerWidth + 1 || document.documentElement.scrollHeight > innerHeight + 1,
-          panelsOverlap: landscape ? art.x + art.w > top.x + 1 : art.y + art.h > top.y + 1,
-          actionsOnScreen: act.y + act.h <= innerHeight + 1 && act.y >= 0,
-          tubesInLab: tubes.every((t) => t.y >= top.y + top.h - 2 && t.y + t.h <= act.y + 2),
-          minDispenserSpacingPx: Math.round(sp), smallButtons: small, unnamedButtons: unnamed, pigmentTagsNamed: tagNamed,
-          chipsAllVisible: [...document.querySelectorAll('.pchip')].every((c) => { const r = c.getBoundingClientRect(); return r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }),
-        };
-      }, [id, mode]);
-      const shot = `${out}/${w}x${h}-${label}.png`;
-      await p.screenshot({ path: shot });
-      const ok = !r.pageOverflow && !r.panelsOverlap && r.actionsOnScreen && r.tubesInLab && r.unnamedButtons === 0 && r.minDispenserSpacingPx >= 28;
-      report.push({ viewport: `${w}x${h}`, case: label, ok, ...r, screenshot: shot });
-      console.log(`${w}x${h} ${label.padEnd(22)} ok=${ok} spacing=${r.minDispenserSpacingPx}px small=${r.smallButtons} chips=${r.chipsAllVisible}`);
-    }
-    for (const st of ['menu', 'museum']) {
-      await p.evaluate((s) => window.__THREE_GAME_TEST_HOOKS__.setState(s), st);
-      await p.waitForTimeout(500);
-      const of = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
-      await p.screenshot({ path: `${out}/${w}x${h}-${st}.png` });
-      report.push({ viewport: `${w}x${h}`, case: st, ok: !of, pageOverflow: of, screenshot: `${out}/${w}x${h}-${st}.png` });
-    }
-    report.push({ viewport: `${w}x${h}`, case: 'page-errors', ok: errors.length === 0, errors });
-    await ctx.close();
-  }
-  fs.writeFileSync('artifacts/viewport-sweep.json', JSON.stringify(report, null, 1));
-  console.log('failed:', report.filter((r) => !r.ok).map((r) => `${r.viewport} ${r.case}`));
+  const queue = [...VIEWPORTS], done = [];
+  await Promise.all([0, 1, 2].map(async () => { for (let v = queue.shift(); v; v = queue.shift()) done.push(...(await sweep(b, v))); }));
+  for (const r of done.filter((x) => x.pigments)) console.log(`${r.viewport} ${r.case.padEnd(14)} ok=${r.ok} tubes=${r.pigments} spacing=${r.minTubeSpacingPx}px palette=${r.paletteWidthPx}px canvas=${r.canvasWidthPx}px`);
+  fs.writeFileSync('artifacts/viewport-sweep.json', JSON.stringify(done, null, 1));
+  console.log('failed:', done.filter((r) => !r.ok), 'of', done.length);
   await b.close();
 })();

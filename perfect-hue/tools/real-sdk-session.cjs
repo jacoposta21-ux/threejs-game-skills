@@ -42,7 +42,6 @@ async function session(b, url, steps, log) {
     await p.getByRole('button', { name: /^(Play|Continue)\b/ }).click();
     await p.waitForTimeout(2500);
     mark('open the painting info popup');
-    await p.locator('.restore button[aria-label]').filter({ hasText: '' }).locator('xpath=.').nth(0);
     await p.getByRole('button', { name: /About|info/i }).first().click();
     await p.waitForTimeout(1000);
     mark('close the popup (Escape)');
@@ -66,7 +65,7 @@ async function session(b, url, steps, log) {
     await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__.snapshot().screen === 'museum', null, { timeout: 120000 });
     mark(`museum reached after ${((Date.now() - t) / 1000).toFixed(1)} s`);
     mark('open a painting from the museum, then go back');
-    await p.evaluate(() => window.__THREE_GAME_TEST_HOOKS__.setState('restore'));
+    await p.evaluate(() => window.__THREE_GAME_TEST_HOOKS__.setState('paint'));
     await p.waitForTimeout(1500);
     await p.evaluate(() => window.__THREE_GAME_TEST_HOOKS__.setState('museum'));
     await p.waitForTimeout(1000);

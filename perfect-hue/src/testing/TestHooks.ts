@@ -5,148 +5,112 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ARTWORKS, artworkById, recipeUnits } from '../art/ArtworkDB';
-import { UNIT } from '../core/Liquid';
-import { DISPENSER_UNITS } from '../art/ArtworkTypes';
-import { RestoreScreen } from '../ui/RestoreScreen';
+import { recordCanvas, restoredPercent, artStatus } from '../art/Progression';
+import { mixPigments } from '../colors/PigmentMixer';
+import { rgbToHex } from '../colors/ColorMath';
 import { Modal } from '../ui/Modal';
 
 export function installTestHooks(app: any): void {
-    const w = window as unknown as Record<string, unknown>;
-    const settle = (ms = 80) => new Promise((r) => setTimeout(r, ms));
-    /** Pour the recorded recipe (or a fraction of it) straight into the jar. */
-    const pourRecipe = (fraction = 1) => {
-      if (!app.art || app.group === null) return;
-      const units = recipeUnits(app.art.groups[app.group].recipe);
-      const pigs = app.pigmentsForMode();
-      const jar = app.ctrl.state.tubes.length - 1;
-      units.forEach((u, pg) => {
-        const n = Math.round(u * fraction);
-        for (let k = 0; k < n; k++) {
-          const idx = pigs.indexOf(pg);
-          if (idx < 0) continue;
-          app.ctrl.state.pour(idx, jar);
-          app.ctrl.state.tubes[idx].comp = app.ctrl.state.tubes[idx].comp.map((_v: number, i: number) => (i === pg ? DISPENSER_UNITS * UNIT : 0));
-        }
-      });
-      app.ctrl.syncVisuals();
-      app.onMixChanged();
-    };
-    w.__THREE_GAME_TEST_HOOKS__ = {
-      seed: (_n: number) => true,
-      setPausedForScreenshot: (p: boolean) => {
-        app.scene.paused = p;
-        app.restore.renderer.paused = p;
-        if (!p) app.restore.renderer.invalidate();
-        return true;
-      },
-      setState: async (name: string) => {
-        app.scene.paused = false;
-        app.restore.renderer.paused = false;
-        // Named captures show the game itself, not the tail of the loading fade.
-        document.getElementById('loading')?.remove();
-        document.querySelectorAll('.modal.open').forEach((m) => m.classList.remove('open'));
-        Modal.openCount = 0;
-        const open = async (id: string, mode: 'restore' | 'studio' = 'restore') => {
-          await app.openArtwork(artworkById(id)!, mode);
-          await settle(200);
-        };
-        const restoreSome = (id: string, n: number) => {
-          const a = artworkById(id)!;
-          const p = app.progressFor(a);
-          for (let g = 0; g < n && g < a.groups.length; g++) p.groups[g] = 97 + (g % 3);
-        };
-        if (name === 'menu') app.go('menu');
-        else if (name === 'museum') {
-          for (const a of ARTWORKS.slice(0, 3)) restoreSome(a.id, 99);
-          restoreSome(ARTWORKS[3].id, 2);
-          app.go('museum');
-        } else if (name === 'tutorial') {
-          delete app.save.data.restoration[ARTWORKS[0].id];
-          app.save.data.stats.tutorialSeen = false;
-          await open(ARTWORKS[0].id);
-        } else if (name === 'active-play' || name === 'restore') {
-          const a = artworkById('starry-night')!;
-          delete app.save.data.restoration[a.id];
-          restoreSome(a.id, 3);
-          app.progressFor(a).current = 3;
-          await open(a.id);
-          pourRecipe(0.6);
-          await settle(200);
-        } else if (name === 'portrait-work') {
-          const a = artworkById('pearl-earring')!;
-          delete app.save.data.restoration[a.id];
-          restoreSome(a.id, 4);
-          app.progressFor(a).current = 5;
-          await open(a.id);
-          pourRecipe(1);
-          await settle(200);
-        } else if (name === 'restoring') {
-          const a = artworkById('the-kiss')!;
-          delete app.save.data.restoration[a.id];
-          restoreSome(a.id, 2);
-          app.progressFor(a).current = 3;
-          await open(a.id);
-          pourRecipe(1);
-          void app.restoreGroup();
-          await settle(900);
-        } else if (name === 'finale') {
-          const a = artworkById('great-wave')!;
-          delete app.save.data.restoration[a.id];
-          restoreSome(a.id, a.groups.length - 1);
-          app.progressFor(a).current = a.groups.length - 1;
-          await open(a.id);
-          pourRecipe(1);
-          await app.restoreGroup();
-          // Wait for the closing card (after the before/after sweep).
-          for (let t = 0; t < 80 && !document.querySelector('.finale-card.on'); t++) await settle(100);
-          await settle(400);
-        } else if (name === 'studio') {
-          for (const a of ARTWORKS.slice(0, 3)) restoreSome(a.id, 99);
-          app.go('studio');
-        } else if (name === 'studio-work') {
-          restoreSome('starry-night', 99);
-          await open('starry-night', 'studio');
-          for (const [g, hex] of [[2, '#C8553D'], [4, '#E9C46A']] as const) {
-            app.tints[g] = hex;
-            app.restore.renderer.setTint(g, hexToRgb3(hex));
-          }
-          app.refreshWorkspace();
-          await settle(200);
-        } else if (name === 'paint' || name === 'paint-mobile') {
-          localStorage.removeItem('perfect-hue.paint-slice');
-          await app.openPaint(artworkById('starry-night')!);
-          await settle(400);
-        } else throw new Error(`Unknown state ${name}`);
-        await settle();
-        return { state: name };
-      },
-      /** New paint studio: tool positions, palette totals, coverage, completion. */
-      paint: () => app.paint.debug(),
-      paintPoint: (u: number, v: number) => app.paint.paintingPoint(u, v),
-      regionPoint: (g: number) => app.paint.regionPoint(g),
-      /** Difference between the painting on screen and the untouched original. */
-      artDiff: () => app.restore.renderer.diffFromOriginal(),
-      /** Read-only snapshot for e2e tests. */
-      snapshot: () => ({
-        screen: app.screen,
-        art: app.art?.id ?? null,
-        mode: app.mode,
-        group: app.group,
-        busy: app.ctrl.busy,
-        selected: app.ctrl.selected,
-        finale: app.restore.inFinale,
-        tubes: app.screen === 'restore' ? app.ctrl.state.tubes.map((t: any, i: number) => ({ comp: t.comp.slice(), capacity: t.capacity, rect: app.scene.tubeScreenRect(i) })) : [],
-        pigments: app.pigmentsForMode(),
-        recipe: app.art && app.group !== null ? recipeUnits(app.art.groups[app.group].recipe) : null,
-        progress: app.art ? app.save.data.restoration[app.art.id] ?? null : null,
-        match: app.screen === 'restore' && app.art ? RestoreScreen.jarMatch(app.ctrl, app.mode === 'restore' ? app.art : null, app.group).accuracy : 0,
-        pass: app.art?.pass ?? 0,
-      }),
-      app,
-      db: { ARTWORKS, artworkById, recipeUnits },
-    };
-  }
+  const w = window as unknown as Record<string, unknown>;
+  const settle = (ms = 80) => new Promise((r) => setTimeout(r, ms));
+  /** Colours for the first n regions of a work: the originals, or a reinterpretation. */
+  const tintsFor = (id: string, n: number, free = false) => {
+    const a = artworkById(id)!;
+    const wild = ['#C8553D', '#2A6F77', '#E9C46A', '#6B4E8C', '#A9C27A', '#D98BA0'];
+    return Object.fromEntries(a.groups.slice(0, n).map((g, i) => [String(i), free ? wild[i % wild.length] : g.target]));
+  };
+  const put = (id: string, n: number, free = false) => recordCanvas(artworkById(id)!, app.progressFor(artworkById(id)), tintsFor(id, n, free));
 
-function hexToRgb3(hex: string): [number, number, number] {
-  return [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
+
+  w.__THREE_GAME_TEST_HOOKS__ = {
+    seed: (_n: number) => true,
+    setPausedForScreenshot: () => true,
+    setState: async (name: string) => {
+      // Named captures show the game itself, not the tail of the loading fade.
+      document.getElementById('loading')?.remove();
+      document.querySelectorAll('.modal.open').forEach((m) => m.classList.remove('open'));
+      Modal.openCount = 0;
+      const table = async (id: string, tutorial = false) => {
+        delete app.save.data.restoration[id].version;
+        app.save.data.stats.tutorialSeen = !tutorial;
+        await app.openArtwork(artworkById(id));
+        app.paint.adaptive = false;
+        await settle(300);
+      };
+      /** Paint laid and half mixed with the knife, as in the middle of play. */
+      const mixing = () => {
+        const s = app.paint.scene, sim = s.sim, K = s.pigments;
+        const at = (p: number) => Math.max(0, K.indexOf(p));
+        const blob = (p: number, x: number, y: number, u: number) => { for (let k = 0; k < 40; k++) sim.deposit(at(p), x + Math.cos(k / 3) * k * 0.13, y + Math.sin(k / 3) * k * 0.12, u / 40, 3.1); };
+        blob(4, 70, 84, 2.6); blob(0, 104, 88, 3); blob(2, 140, 80, 2.4); blob(3, 160, 56, 1.8);
+        blob(4, 88, 46, 1.6); blob(0, 110, 44, 2);
+        sim.bladeDown(80, 46);
+        for (let k = 0; k < 120; k++) sim.bladeMove(99 + Math.cos(k / 7) * 19, 45 + Math.sin(k / 7) * 9);
+        sim.bladeUp();
+        s.invalidate();
+        app.paint.look(99, 40);
+      };
+      if (name === 'menu') app.go('menu');
+      else if (name === 'museum') {
+        ARTWORKS.slice(0, 3).forEach((a, i) => put(a.id, 99, i === 1));
+        put(ARTWORKS[3].id, 2);
+        app.go('museum');
+      } else if (name === 'versions') {
+        for (const [i, a] of ARTWORKS.slice(0, 4).entries()) {
+          put(a.id, 99, i % 2 === 0);
+          app.saveVersion(a, app.save.data.restoration[a.id].tints, true);
+        }
+        app.go('versions');
+      } else if (name === 'tutorial') {
+        delete app.save.data.restoration[ARTWORKS[0].id];
+        app.progressFor(ARTWORKS[0]);
+        await table(ARTWORKS[0].id, true);
+      } else if (name === 'active-play' || name === 'paint' || name === 'portrait-work' || name === 'painting') {
+        const id = name === 'portrait-work' ? 'pearl-earring' : 'starry-night';
+        delete app.save.data.restoration[id];
+        app.progressFor(artworkById(id));
+        if (name !== 'paint') put(id, 3, name === 'painting');
+        await table(id);
+        app.paint.stash = null;
+        app.paint.scene.sim.clear();
+        if (name !== 'paint') mixing();
+        if (name === 'painting') {
+          app.paint.select('brush');
+          app.paint.dip(99, 40, true);
+          app.paint.scene.setFocus('paint');
+          app.paint.syncButtons();
+          const p = app.paint.regionPoint(3);
+          app.paint.layer.beginStroke(p.u - 0.12, p.v, app.paint.brush.rgb, true, 0.03);
+          for (let k = 0; k <= 24; k++) app.paint.layer.strokeTo(p.u - 0.12 + k * 0.01, p.v + Math.sin(k / 3) * 0.03, 0.03, 1);
+          app.paint.layer.endStroke();
+          app.paint.scene.setHand('brush', app.paint.scene.paintingToWorld(p.u + 0.12, p.v));
+        }
+        await settle(700);
+      } else if (name === 'finale') {
+        put('great-wave', 99, true);
+        await table('great-wave');
+        app.paint.showFinale();
+        await settle(400);
+      } else throw new Error(`Unknown state ${name}`);
+      await settle();
+      return { state: name };
+    },
+    /** Tool positions, palette totals, coverage, completion. */
+    paint: () => app.paint?.debug() ?? { ready: false },
+    paintPoint: (u: number, v: number) => app.paint.paintingPoint(u, v),
+    regionPoint: (g: number) => app.paint.regionPoint(g),
+    recipeHex: (a: string, g: number) => rgbToHex(mixPigments(recipeUnits(artworkById(a)!.groups[g].recipe)).rgb),
+    /** Read-only snapshot for e2e tests. */
+    snapshot: () => ({
+      screen: app.screen,
+      art: app.art?.id ?? null,
+      progress: app.art ? app.save.data.restoration[app.art.id] ?? null : null,
+      percent: app.art ? restoredPercent(app.art, app.save.data.restoration[app.art.id]) : 0,
+      status: app.art ? artStatus(app.art, ARTWORKS, app.save.data.restoration) : null,
+      creations: app.save.data.creations.length,
+    }),
+    put,
+    app,
+    db: { ARTWORKS, artworkById, recipeUnits },
+  };
 }

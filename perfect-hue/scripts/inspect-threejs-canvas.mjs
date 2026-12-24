@@ -498,8 +498,11 @@ export async function inspectPage(page, args) {
     // 'load' instead of 'networkidle': named states await their own assets, and
     // networkidle adds a fixed idle window to every capture.
     await page.goto(args.url, { waitUntil: 'load' });
-    await page.waitForSelector('canvas', { state: 'visible', timeout: 10_000 });
+    // The canvas belongs to the painting table: with a named state it only has to exist here,
+    // and must be visible once that state has been applied (checked below).
+    await page.waitForSelector('canvas', { state: args.state ? 'attached' : 'visible', timeout: 10_000 });
     const applied = await prepareCapture(page, { ...args, wait: settleWait(args.wait, args.state) });
+    if (args.state) await page.waitForSelector('canvas', { state: 'visible', timeout: 10_000 });
     report.state = applied.appliedState;
     report.appliedState = applied.appliedState;
     report.gpu = await readGpuInfo(page);

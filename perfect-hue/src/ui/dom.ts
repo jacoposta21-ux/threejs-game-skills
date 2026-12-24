@@ -75,6 +75,7 @@ export const ICONS = {
   preview: I(`${D('M10.5 10a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z')}<path d="M2 12.8s3.2-6 8.5-6c1.5 0 2.8.4 4 1.1"/><path d="M19 12.8s-3.2 6-8.5 6S2 12.8 2 12.8"/><circle cx="10.5" cy="12.8" r="2.8"/><path d="M18.5 3v4M16.5 5h4"/>`),
   // Classical museum facade.
   museum: I(`${D('M3.5 9.5 12 4l8.5 5.5z')}<path d="M3.5 9.5 12 4l8.5 5.5z"/><path d="M6 12v6M10 12v6M14 12v6M18 12v6"/><path d="M3 20.5h18M4.5 12h15"/>`),
+  edit: I(`${D('M5 15.5 15.8 4.7l3.5 3.5L8.5 19 4.2 19.8z')}<path d="M5 15.5 15.8 4.7l3.5 3.5L8.5 19l-4.3.8z"/><path d="m13.6 6.9 3.5 3.5"/>`),
   trash: I('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>'),
   sound: I('<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>'),
   // More tools: three dots.

@@ -229,16 +229,17 @@ export class PaintSim {
     // The edge turns to face the motion (perpendicular), keeping its handedness.
     let px = -uy, py = ux;
     if (px * this.ax + py * this.ay < 0) { px = -px; py = -py; }
-    this.ax += (px - this.ax) * 0.45;
-    this.ay += (py - this.ay) * 0.45;
-    const al = Math.hypot(this.ax, this.ay) || 1;
-    this.ax /= al;
-    this.ay /= al;
     this.dirx = ux;
     this.diry = uy;
     for (let k = 0; k < steps; k++) {
       this.bx += sx;
       this.by += sy;
+      // Turning a little at every step keeps the edge of the smear clean on tight curves.
+      this.ax += (px - this.ax) * 0.16;
+      this.ay += (py - this.ay) * 0.16;
+      const al = Math.hypot(this.ax, this.ay) || 1;
+      this.ax /= al;
+      this.ay /= al;
       this.bladeStep();
     }
     return len;
@@ -397,6 +398,25 @@ export class PaintSim {
       }
       this.height[i] = DataUtils.toHalfFloat(this.heightOf(t));
     }
+    // Empty cells next to paint borrow its colour (alpha stays 0), so filtering never drags
+    // black or stale colour into the soft edge of a smear.
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * W + x;
+      if (this.total[i] > 1e-5) continue;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let v = Math.max(0, y - 2); v <= Math.min(H - 1, y + 2); v++) for (let u = Math.max(0, x - 2); u <= Math.min(W - 1, x + 2); u++) {
+        const j = v * W + u;
+        if (this.total[j] <= 1e-5) continue;
+        r += this.color[j * 4];
+        g += this.color[j * 4 + 1];
+        b += this.color[j * 4 + 2];
+        n++;
+      }
+      if (!n) continue;
+      this.color[i * 4] = r / n;
+      this.color[i * 4 + 1] = g / n;
+      this.color[i * 4 + 2] = b / n;
+    }
     const hx = (x: number, y: number) => this.heightOf(this.total[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))]);
     const inv = 1 / (2 * this.cellWorld);
     for (let y = Math.max(0, y0 - 1); y <= Math.min(H - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(W - 1, x1 + 1); x++) {
@@ -412,8 +432,43 @@ export class PaintSim {
     return true;
   }
 
+  /** Copy of every quantity on the palette (undo). The knife must be up. */
+  snapshot(): Float32Array {
+    return this.amt.slice();
+  }
+
+  restore(a: Float32Array): void {
+    this.amt.set(a);
+    this.load.fill(0);
+    this.bladeOn = false;
+    for (let i = 0; i < this.W * this.H; i++) {
+      let t = 0;
+      for (let p = 0; p < this.K; p++) t += this.amt[i * this.K + p];
+      this.total[i] = t;
+    }
+    this.touch(0, 0, this.W - 1, this.H - 1);
+  }
+
+  /** True when there is no paint left on the palette. */
+  get empty(): boolean {
+    for (let i = 0; i < this.total.length; i++) if (this.total[i] > 1e-5) return false;
+    return true;
+  }
+
+  /** Highest paint under the blade (world height), so the drawn knife rides on it. */
+  bladeHeight(): number {
+    let t = 0;
+    for (let s = 0; s < SLOTS; s++) {
+      const [x, y] = this.slotCenter(s);
+      for (let k = -3; k <= 3; k += 1.5) t = Math.max(t, this.amountAt(x + this.dirx * k, y + this.diry * k));
+    }
+    return this.heightOf(t);
+  }
+
   /** Paint thickness: rises fast for thin films, then gently (thick dollops don't tower). */
   heightOf(t: number): number {
-    return this.hScale * (t < 0.025 ? t : 0.025 + (t - 0.025) * 0.5);
+    // Linear for films, levelling off: a big dollop stands about 0.2 units proud, never a tower.
+    const h = this.hScale * t;
+    return h / (1 + h * 3.2);
   }
 }

@@ -46,16 +46,15 @@ export function openSettings(parent: HTMLElement, hooks: SettingsHooks, onClosed
     slider('Sound effects', s.sfx, (v) => hooks.change({ sfx: v })),
     slider('Music', s.music, (v) => hooks.change({ music: v })),
     segmented('Appearance', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'System']], s.appearance, (v) => hooks.change({ appearance: v })),
-    toggle('Colour hints', 'Gentle words under the swatches: too dark, too warm…', s.colorHints, (v) => hooks.change({ colorHints: v })),
-    toggle('Hold to keep pouring', 'Hold the jar (or hover a carried tube over it) to pour continuously', s.holdToPour, (v) => hooks.change({ holdToPour: v })),
-    toggle('Match numbers', 'Show the match percentage', s.showNumbers, (v) => hooks.change({ showNumbers: v })),
-    toggle('Live Preview', 'Tint the selected area of the painting with your current mix', s.livePreview, (v) => hooks.change({ livePreview: v })),
-    toggle('Reduced motion', 'Shorter restoration and pouring animations, no pulsing', s.reducedMotion, (v) => hooks.change({ reducedMotion: v })),
+    toggle('Guided strokes', 'Paint stays inside the region where the stroke begins', s.guided, (v) => hooks.change({ guided: v })),
+    toggle('Similarity', 'Show how close your colour is to the original', s.showNumbers, (v) => hooks.change({ showNumbers: v })),
+    toggle('Colour hints', 'Words like “a bit warmer”, and the pigment suggestions', s.colorHints, (v) => hooks.change({ colorHints: v })),
+    toggle('Reduced motion', 'No camera moves, instant fills, no pulsing', s.reducedMotion, (v) => hooks.change({ reducedMotion: v })),
     toggle('High contrast interface', '', s.highContrast, (v) => hooks.change({ highContrast: v })),
     segmented('Graphics', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High']], s.quality, (v) => hooks.change({ quality: v })),
-    h('div', { class: 'setting' }, h('div', {}, 'Reset progress', h('small', {}, 'Clears every restoration and saved version')),
+    h('div', { class: 'setting' }, h('div', {}, 'Reset progress', h('small', {}, 'Clears every painting and saved version')),
       h('button', { class: 'btn small', onClick: () => confirmDialog(parent, 'Reset progress?', 'This cannot be undone.', 'Reset', () => hooks.resetProgress()) }, 'Reset')),
-    h('p', { style: 'margin:8px 0 0;font-size:0.72rem;color:var(--ink-faint);text-align:center;font-weight:700' }, 'Drag a pigment onto the jar, or tap the pigment then the jar. Keys: 1–9 pick a pigment · Z undo · R reset jar · [ ] change colour · Esc back'),
+    h('p', { style: 'margin:8px 0 0;font-size:0.72rem;color:var(--ink-faint);text-align:center;font-weight:700' }, 'Keys: 1–9 tubes · K knife · B brush (again: size) · F fill · Z undo · H hint · V canvas or palette · Esc back'),
   );
   m.card.append(body);
   m.onClose = () => {

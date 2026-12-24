@@ -2,14 +2,12 @@ import { h, svg, ICONS } from './dom';
 import { kitImg } from './kit';
 import type { ArtworkDef } from '../art/ArtworkTypes';
 import { artThumb } from './MuseumScreen';
-import type { ArtProgress, ArtStatus } from '../art/Progression';
+import type { ArtStatus } from '../art/Progression';
 
 export interface MenuHooks {
   play(): void;
   museum(): void;
-  studio(): void;
-  /** The new paint studio (vertical slice). */
-  paint(): void;
+  versions(): void;
   settings(): void;
 }
 
@@ -17,10 +15,11 @@ export interface MenuInfo {
   next: ArtworkDef | null;
   nextStatus: ArtStatus;
   nextPercent: number;
-  nextProgress?: ArtProgress;
-  restored: number;
+  /** Colours on the canvas of the next work. */
+  nextTints: Record<string, string>;
+  painted: number;
   total: number;
-  studioOpen: boolean;
+  versions: number;
 }
 
 /** The painted logo stroke: one sweep through the colours of the pigment set. */
@@ -33,32 +32,31 @@ const LOGO_STROKE = `<svg viewBox="0 0 420 70" preserveAspectRatio="none" aria-h
   <path d="M404 30c6 0 10 6 8 10M6 52c-4 0-6-4-4-8" stroke="url(#lg-stroke)" stroke-width="3" fill="none" stroke-linecap="round"/>
 </svg>`;
 
-/** Title screen: the logo, Play / Continue, Museum and Creative Studio, a gear for settings, and the easel with the work in progress. */
+/** Title screen: the logo, Play / Continue, Museum and My Versions, a gear for settings, and the easel with the work in progress. */
 export class MainMenu {
   readonly root: HTMLDivElement;
   readonly col: HTMLDivElement;
   private playTitle = h('span', { class: 'pb-title' }, 'Play');
   private playSub = h('small', {}, '');
-  private studioNote = h('small', {}, '');
+  private versionsNote = h('small', {}, '');
   private museumNote = h('small', {}, '');
   readonly easel = h('figure', { class: 'menu-easel', 'aria-hidden': 'true' });
-  private studioBtn: HTMLButtonElement;
+  private versionsBtn: HTMLButtonElement;
   private playBtn: HTMLButtonElement;
 
   constructor(parent: HTMLElement, hooks: MenuHooks) {
     const row = (icon: string, title: string, note: HTMLElement, fn: () => void) =>
       h('button', { class: 'menu-btn', onClick: fn }, svg(icon), h('span', { class: 'mb-text' }, h('b', {}, title), note));
-    this.studioBtn = row(ICONS.palette, 'Creative Studio', this.studioNote, () => hooks.studio());
+    this.versionsBtn = row(ICONS.palette, 'My Versions', this.versionsNote, () => hooks.versions());
     this.playBtn = h('button', { class: 'play-btn', onClick: () => hooks.play() }, svg(ICONS.play), h('span', { class: 'pb-text' }, this.playTitle, this.playSub));
     this.col = h('div', { class: 'menu-col' },
       h('div', { class: 'logo' },
         h('h1', {}, h('span', { class: 'logo-stroke' }), 'Perfect ', h('em', {}, 'Hue')),
-        h('div', { class: 'logo-sub' }, 'Art Restoration')),
+        h('div', { class: 'logo-sub' }, 'Squeeze · Mix · Paint')),
       this.playBtn,
       h('nav', { class: 'menu-nav', 'aria-label': 'Main menu' },
         row(ICONS.museum, 'Museum', this.museumNote, () => hooks.museum()),
-        this.studioBtn,
-        row(ICONS.brush, 'Paint Studio · New', h('small', {}, 'Squeeze, mix and paint freely'), () => hooks.paint())),
+        this.versionsBtn),
     );
     (this.col.querySelector('.logo-stroke') as HTMLElement).innerHTML = LOGO_STROKE;
     const gear = h('button', { class: 'icon-btn gear', 'aria-label': 'Settings', title: 'Settings', onClick: () => hooks.settings() }, kitImg('iconSettings', 'kit-ico'));
@@ -68,25 +66,25 @@ export class MainMenu {
 
   update(i: MenuInfo): void {
     if (i.next) {
-      const started = i.nextStatus === 'in-progress' || i.restored > 0;
+      const started = i.nextStatus === 'in-progress' || i.painted > 0;
       this.playTitle.textContent = started ? 'Continue' : 'Play';
       this.playSub.textContent = `${i.next.title}${i.nextStatus === 'in-progress' ? ` · ${i.nextPercent}%` : ''}`;
       this.playBtn.setAttribute('aria-label', `${started ? 'Continue' : 'Play'}: ${i.next.title}`);
       this.easel.innerHTML = '';
       // The painting in its real current state, framed, resting on the kit easel.
       this.easel.append(
-        h('div', { class: 'me-stand' }, kitImg('easel', 'easel-img'), artThumb(i.next, i.nextStatus, i.nextPercent, i.nextProgress)),
+        h('div', { class: 'me-stand' }, kitImg('easel', 'easel-img'), artThumb(i.next, i.nextStatus, i.nextTints)),
         h('figcaption', { class: 'me-plaque' }, h('em', {}, i.next.title), h('span', {}, i.next.artist)));
       this.easel.style.display = '';
     } else {
       this.playTitle.textContent = 'Museum';
-      this.playSub.textContent = 'Every painting is restored';
+      this.playSub.textContent = 'Every painting is finished';
       this.playBtn.setAttribute('aria-label', 'Visit the Museum');
       this.easel.style.display = 'none';
     }
-    this.museumNote.textContent = `${i.restored} / ${i.total} restored`;
-    this.studioNote.textContent = i.studioOpen ? 'Paint your own versions' : 'Opens after your first restoration';
-    this.studioBtn.classList.toggle('muted', !i.studioOpen);
+    this.museumNote.textContent = `${i.painted} / ${i.total} painted`;
+    this.versionsNote.textContent = i.versions ? `${i.versions} saved` : 'Finish a painting to save one';
+    this.versionsBtn.classList.toggle('muted', !i.versions);
   }
 
   show(on: boolean): void {

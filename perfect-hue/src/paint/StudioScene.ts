@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import woodUrl from '../assets/textures/wood.webp';
 import canvasUrl from '../assets/textures/canvas.webp';
+import { paintMaterial } from './PaintMaterial';
 import { PIGMENTS } from '../colors/Pigments';
 import { mixCached } from '../colors/PigmentMixer';
 import type { RGB } from '../colors/ColorMath';
@@ -24,6 +25,8 @@ export interface Insets { top: number; right: number; bottom: number; left: numb
 /** Palette outline (local x, z; centred on the palette). */
 const PAL = { rx: 1.86, rz: 1.24, notch: { x: -1.62, z: 0.62, r: 0.5 }, thumb: { x: -1.02, z: 0.42, r: 0.2 } };
 const PAL_TOP = 0.1;
+/** Window light direction. */
+const SUN = new THREE.Vector3(-5, 9, -3.5);
 const CANVAS_TOP = 0.13;
 /** Palette paint grid. */
 export const GRID_W = 192;
@@ -58,38 +61,53 @@ function paletteShape(): THREE.Shape {
   return s;
 }
 
+const css = (rgb: readonly number[]) => `rgb(${rgb.map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255)).join(',')})`;
+
+/** Masstone and white tint of a pigment, as printed on its tube. */
+function pigmentCss(id: number): { mass: string; tint: string } {
+  const mix = (white: number) => mixCached(Array.from({ length: PIGMENTS.length }, (_, i) => (i === id ? 1 : 0) + (i === 0 ? white : 0))).rgb;
+  return { mass: css(mix(0)), tint: css(mix(0.35)) };
+}
+
+/** Sleeve wrapped round the tube. The middle of the texture faces up when the tube lies on the table. */
 function labelTexture(id: number): THREE.CanvasTexture {
   const p = PIGMENTS[id];
-  const rgb = mixCached(Array.from({ length: 14 }, (_, i) => (i === id ? 1 : 0))).rgb;
-  const css = `rgb(${rgb.map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255)).join(',')})`;
+  const { mass, tint } = pigmentCss(id);
   const c = document.createElement('canvas');
   c.width = 512;
-  c.height = 256;
+  c.height = 416;
   const g = c.getContext('2d')!;
-  // Cream label wrapped round the tube, with a band of the real paint colour.
-  g.fillStyle = '#F3EAD6';
-  g.fillRect(0, 0, 512, 256);
-  g.fillStyle = css;
-  g.fillRect(0, 26, 512, 120);
-  g.fillStyle = 'rgba(60,40,20,0.5)';
-  g.fillRect(0, 22, 512, 4);
-  g.fillRect(0, 146, 512, 4);
-  g.fillStyle = '#3A2A1C';
-  g.font = '600 46px Fraunces, Georgia, serif';
+  // The real paint colour all round (masstone at the shoulder, a white tint at the foot, as on a colour chart).
+  const gr = g.createLinearGradient(0, 0, 0, 416);
+  gr.addColorStop(0, mass);
+  gr.addColorStop(0.45, mass);
+  gr.addColorStop(1, tint);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 512, 416);
+  // Cream label with the name along the tube.
+  g.fillStyle = '#F5ECD8';
+  g.beginPath();
+  g.roundRect(214, 62, 84, 338, 14);
+  g.fill();
+  g.strokeStyle = 'rgba(60,40,20,0.55)';
+  g.lineWidth = 3;
+  g.stroke();
+  g.fillStyle = '#33241A';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  for (const x of [128, 384]) {
-    g.save();
-    g.translate(x, 198);
-    g.fillText(p.name.length > 14 ? p.symbol : p.name, 0, 0);
-    g.restore();
-  }
-  g.font = '800 30px Nunito, sans-serif';
-  g.fillStyle = 'rgba(255,255,255,0.85)';
-  g.fillText('PERFECT HUE · OIL', 256, 240);
+  g.save();
+  g.translate(257, 231);
+  g.rotate(-Math.PI / 2);
+  let size = 50;
+  do g.font = `700 ${size}px "Fraunces Variable", Georgia, serif`; while (g.measureText(p.name).width > 312 && --size > 24);
+  g.fillText(p.name, 0, 0);
+  g.restore();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
+  t.wrapS = THREE.RepeatWrapping;
+  // A cylinder's seam is on its front: turn the sleeve half round so the label faces it.
+  t.offset.x = 0.5;
   return t;
 }
 
@@ -127,11 +145,11 @@ function makeTube(id: number): { group: THREE.Group; body: THREE.Group; tipY: nu
   seam.position.y = 0.012;
   seam.castShadow = true;
   body.add(seam);
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.004, r * 1.004, L * 0.5, 40, 1, true), new THREE.MeshStandardMaterial({ map: labelTexture(id), roughness: 0.55, metalness: 0.05 }));
-  sleeve.position.y = L * 0.5;
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.004, r * 1.004, L * 0.62, 40, 1, true), new THREE.MeshStandardMaterial({ map: labelTexture(id), roughness: 0.55, metalness: 0.05 }));
+  sleeve.position.y = L * 0.53;
   body.add(sleeve);
-  const capMat = new THREE.MeshStandardMaterial({ color: 0x2b2420, roughness: 0.45 });
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.52, 0.13, 20), capMat);
+  const capMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(pigmentCss(id).mass), roughness: 0.4 });
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.56, r * 0.62, 0.14, 20), capMat);
   cap.position.y = shoulder + 0.13 + 0.06;
   cap.castShadow = true;
   group.add(cap);
@@ -141,7 +159,7 @@ function makeTube(id: number): { group: THREE.Group; body: THREE.Group; tipY: nu
 function makeKnife(): { group: THREE.Group; blade: THREE.Mesh } {
   const group = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: 0x6e3f22, roughness: 0.45 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xcfd3d8, metalness: 0.95, roughness: 0.22 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xe6e9ed, metalness: 0.72, roughness: 0.3, envMapIntensity: 1.5 });
   // Handle along +Z from the blade (blade at origin, lying flat).
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.62, 16), wood);
   handle.rotation.x = Math.PI / 2;
@@ -159,7 +177,7 @@ function makeKnife(): { group: THREE.Group; blade: THREE.Mesh } {
   s.moveTo(0, 0.24);
   s.bezierCurveTo(0.16, 0.12, 0.13, -0.32, 0, -0.42);
   s.bezierCurveTo(-0.13, -0.32, -0.16, 0.12, 0, 0.24);
-  const bg = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.006, bevelSegments: 2, curveSegments: 24 });
+  const bg = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.03, bevelSegments: 3, curveSegments: 24 });
   bg.rotateX(-Math.PI / 2);
   bg.translate(0, 0.006, 0.0);
   const blade = new THREE.Mesh(bg, steel);
@@ -193,6 +211,39 @@ function makeBrush(): { group: THREE.Group; tip: THREE.Mesh; tipMat: THREE.MeshS
   return { group, tip, tipMat };
 }
 
+/**
+ * The wood photograph in another species: `sat` pulls it towards grey, `gain`
+ * tints it. (A material colour alone can only multiply, which makes orange wood redder.)
+ */
+function woodTexture(sat: number, gain: [number, number, number], ready: () => void): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 4;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  const img = new Image();
+  img.onload = () => {
+    const out = document.createElement('canvas');
+    out.width = img.naturalWidth;
+    out.height = img.naturalHeight;
+    const g = out.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, out.width, out.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      const y = a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11;
+      for (let k = 0; k < 3; k++) a[i + k] = (y + (a[i + k] - y) * sat) * gain[k];
+    }
+    g.putImageData(d, 0, 0);
+    t.dispose(); // the size changes: a fresh GPU texture is needed
+    t.image = out;
+    t.needsUpdate = true;
+    ready();
+  };
+  img.src = woodUrl;
+  return t;
+}
+
 interface Rest { pos: THREE.Vector3; rot: THREE.Euler }
 
 interface ToolObj {
@@ -208,6 +259,12 @@ interface ToolObj {
 export class StudioScene {
   readonly canvas: HTMLCanvasElement;
   readonly renderer: THREE.WebGLRenderer;
+  /** Skip camera moves (Reduced motion). */
+  still = false;
+  /** 1 = full resolution; lowered by the studio when the device cannot keep up. */
+  private resScale = 1;
+  private contact: THREE.Mesh;
+  private cloth: THREE.Mesh;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(32, 1, 0.1, 80);
   readonly sim: PaintSim;
@@ -219,7 +276,7 @@ export class StudioScene {
   private heightTex: THREE.DataTexture;
   private canvasGroup = new THREE.Group();
   private canvasSize = new THREE.Vector2(3, 2);
-  readonly tubes: (ToolObj & { id: number; body: THREE.Group; tipY: number; squeeze: number; cap: THREE.Mesh })[] = [];
+  readonly tubes: (ToolObj & { id: number; body: THREE.Group; tipY: number; squeeze: number; cap: THREE.Mesh; nudge: number })[] = [];
   readonly knife: ToolObj & { blade: THREE.Mesh };
   readonly brush: ToolObj & { tipMat: THREE.MeshStandardMaterial };
   private stream: THREE.Mesh;
@@ -231,6 +288,7 @@ export class StudioScene {
   private h = 1;
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   focus: Focus = 'mix';
+  private aspect = 1.5;
   private camFrom = { target: new THREE.Vector3(), dist: 10, ox: 0, oy: 0 };
   private camTo = { target: new THREE.Vector3(), dist: 10, ox: 0, oy: 0 };
   private camT = 1;
@@ -238,6 +296,8 @@ export class StudioScene {
   private portrait = false;
   private time = 0;
   private dirty = true;
+  /** Whether the last frame() drew. */
+  drawn = false;
   /** Camera elevation from the table (radians): looking down with a slight tilt. */
   private readonly TILT = 1.12;
   private paletteCenter = new THREE.Vector3();
@@ -248,60 +308,73 @@ export class StudioScene {
 
   private maxDpr: number;
 
-  constructor(pigments: readonly number[], quality: 'low' | 'medium' | 'high' = 'high') {
+  constructor(renderer: THREE.WebGLRenderer, pigments: readonly number[], quality: 'low' | 'medium' | 'high' = 'high') {
     this.maxDpr = quality === 'low' ? 1 : quality === 'medium' ? 1.5 : 2;
     this.pigments = pigments;
-    this.canvas = document.createElement('canvas');
-    this.canvas.className = 'paint-canvas';
-    this.canvas.setAttribute('aria-label', 'Painting table: palette, paint tubes, palette knife, brush and canvas');
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
-    this.renderer.shadowMap.enabled = quality !== 'low';
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.scene.background = new THREE.Color(0x3b2a1d);
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.renderer = renderer;
+    this.canvas = renderer.domElement;
+    renderer.shadowMap.enabled = quality !== 'low';
+    // Shadows are redrawn only when a tool moves.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    this.scene.background = new THREE.Color(0x2e2016);
+    this.scene.environment = roomEnvironment(renderer);
     this.scene.environmentIntensity = 0.55;
-    pmrem.dispose();
 
     // Light: warm window from the upper left, soft sky fill.
-    this.scene.add(new THREE.HemisphereLight(0xfff1dc, 0x5a3c24, 0.85));
+    this.scene.add(new THREE.HemisphereLight(0xfff1dc, 0x6a4a30, 1.15));
     this.key = new THREE.DirectionalLight(0xffe6c4, 2.3);
-    this.key.position.set(-5, 9, -3.5);
+    this.key.position.copy(SUN);
     this.key.castShadow = true;
     this.key.shadow.mapSize.setScalar(quality === 'high' ? 2048 : 1024);
-    this.key.shadow.radius = 5;
+    this.key.shadow.radius = 4;
     this.key.shadow.bias = -0.0006;
     this.key.shadow.normalBias = 0.02;
     const sc = this.key.shadow.camera;
-    sc.left = -8; sc.right = 8; sc.top = 8; sc.bottom = -8; sc.near = 1; sc.far = 30;
+    sc.left = -5.5; sc.right = 5.5; sc.top = 5.5; sc.bottom = -5.5; sc.near = 1; sc.far = 24;
     this.scene.add(this.key, this.key.target);
 
-    // Table.
+    // Table: dark walnut, so the pale palette and the canvas stand out. Large on screen, so a cheap material.
     const loader = new THREE.TextureLoader();
-    const wood = loader.load(woodUrl, () => this.invalidate());
-    wood.colorSpace = THREE.SRGBColorSpace;
-    wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
-    wood.repeat.set(3, 6);
+    const wood = woodTexture(0.42, [0.56, 0.5, 0.46], () => this.invalidate());
+    wood.repeat.set(2.6, 5);
     wood.rotation = Math.PI / 2;
-    wood.anisotropy = 8;
-    const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: wood, color: 0xb8875c, roughness: 0.72 }));
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ map: wood, color: 0xffffff }));
     table.rotation.x = -Math.PI / 2;
     table.receiveShadow = true;
     this.scene.add(table);
 
+    // Linen cloth under the tubes and tools.
+    const weave = loader.load(canvasUrl, () => this.invalidate());
+    weave.colorSpace = THREE.SRGBColorSpace;
+    weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
+    weave.repeat.set(1.4, 1.4);
+    weave.anisotropy = 4;
+    const cw = 4.06, cd = 1.42, cr = 0.09;
+    const cs = new THREE.Shape();
+    cs.moveTo(-cw / 2 + cr, -cd / 2);
+    cs.lineTo(cw / 2 - cr, -cd / 2);
+    cs.quadraticCurveTo(cw / 2, -cd / 2, cw / 2, -cd / 2 + cr);
+    cs.lineTo(cw / 2, cd / 2 - cr);
+    cs.quadraticCurveTo(cw / 2, cd / 2, cw / 2 - cr, cd / 2);
+    cs.lineTo(-cw / 2 + cr, cd / 2);
+    cs.quadraticCurveTo(-cw / 2, cd / 2, -cw / 2, cd / 2 - cr);
+    cs.lineTo(-cw / 2, -cd / 2 + cr);
+    cs.quadraticCurveTo(-cw / 2, -cd / 2, -cw / 2 + cr, -cd / 2);
+    const cg = new THREE.ExtrudeGeometry(cs, { depth: 0.012, bevelEnabled: false });
+    cg.rotateX(-Math.PI / 2);
+    this.cloth = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: weave, color: 0x93a58c }));
+    this.cloth.castShadow = true;
+    this.cloth.receiveShadow = true;
+    this.scene.add(this.cloth);
+
     // Palette.
-    const pwood = loader.load(woodUrl, () => this.invalidate());
-    pwood.colorSpace = THREE.SRGBColorSpace;
-    pwood.wrapS = pwood.wrapT = THREE.RepeatWrapping;
+    const pwood = woodTexture(0.6, [1.3, 1.31, 1.13], () => this.invalidate());
     pwood.repeat.set(0.3, 0.3);
-    pwood.anisotropy = 8;
     const geo = new THREE.ExtrudeGeometry(paletteShape(), { depth: PAL_TOP - 0.03, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.035, bevelSegments: 3, curveSegments: 48 });
     geo.rotateX(-Math.PI / 2);
     geo.translate(0, 0.01, 0);
-    const pmesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: pwood, color: 0xf2d3a6, roughness: 0.48 }));
+    const pmesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: pwood, color: 0xffffff }));
     pmesh.castShadow = true;
     pmesh.receiveShadow = true;
     this.palette.add(pmesh);
@@ -322,25 +395,14 @@ export class StudioScene {
       t.generateMipmaps = false;
       t.needsUpdate = true;
     }
-    // One vertex per cell is enough for the relief; normals from the sim carry the fine detail.
-    const seg = quality === 'high' ? 1.5 : 1;
+    // Slightly fewer vertices than cells are enough for the relief; normals from the sim carry the fine detail.
+    const seg = quality === 'high' ? 0.85 : quality === 'medium' ? 0.65 : 0.5;
     const pg = new THREE.PlaneGeometry(gw, gd, Math.round(GRID_W * seg), Math.round(GRID_H * seg));
     pg.rotateX(-Math.PI / 2);
-    // Wet oil sheen from a low roughness and the room reflections (cheaper than a clearcoat layer).
-    const pmat = new THREE.MeshStandardMaterial({
-      map: this.colorTex,
-      normalMap: this.normalTex,
-      normalScale: new THREE.Vector2(1, -1),
-      displacementMap: this.heightTex,
-      displacementScale: 1,
-      roughness: 0.24,
-      envMapIntensity: 1.5,
-      transparent: false,
-      alphaTest: 0.4,
-    });
-    this.paintMesh = new THREE.Mesh(pg, pmat);
+    this.paintMesh = new THREE.Mesh(pg, paintMaterial(this.colorTex, this.normalTex, this.heightTex, GRID_W, GRID_H, SUN));
+    this.paintMesh.frustumCulled = false;
+    this.paintMesh.renderOrder = 1;
     this.paintMesh.position.y = PAL_TOP + 0.004;
-    this.paintMesh.receiveShadow = true;
     this.palette.add(this.paintMesh);
 
     // Canvas (stretched on its frame).
@@ -350,7 +412,7 @@ export class StudioScene {
     pigments.forEach((id) => {
       const t = makeTube(id);
       this.scene.add(t.group);
-      this.tubes.push({ group: t.group, body: t.body, tipY: t.tipY, cap: t.cap, id, squeeze: 0, rest: { pos: new THREE.Vector3(), rot: new THREE.Euler() }, lift: 0, active: false, hand: new THREE.Vector3() });
+      this.tubes.push({ group: t.group, body: t.body, tipY: t.tipY, cap: t.cap, id, squeeze: 0, nudge: 0, rest: { pos: new THREE.Vector3(), rot: new THREE.Euler() }, lift: 0, active: false, hand: new THREE.Vector3() });
       t.group.userData.tool = { kind: 'tube', index: this.tubes.length - 1 };
       t.group.traverse((o) => (o.userData.tool = t.group.userData.tool));
     });
@@ -364,9 +426,28 @@ export class StudioScene {
     b.group.traverse((o) => (o.userData.tool = { kind: 'brush' }));
 
     // Paint ribbon from a squeezed tube.
-    this.stream = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, clearcoat: 0.6 }));
+    this.stream = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }));
     this.stream.visible = false;
     this.scene.add(this.stream);
+
+    // Soft contact shadow under the tool in hand (on paint and canvas, which take no shadow map).
+    const sh = document.createElement('canvas');
+    sh.width = sh.height = 64;
+    const sg = sh.getContext('2d')!;
+    const rg = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    rg.addColorStop(0, 'rgba(24,14,6,0.5)');
+    rg.addColorStop(0.5, 'rgba(24,14,6,0.22)');
+    rg.addColorStop(1, 'rgba(24,14,6,0)');
+    sg.fillStyle = rg;
+    sg.fillRect(0, 0, 64, 64);
+    const st = new THREE.CanvasTexture(sh);
+    st.colorSpace = THREE.SRGBColorSpace;
+    const cpg = new THREE.PlaneGeometry(1, 1);
+    cpg.rotateX(-Math.PI / 2);
+    this.contact = new THREE.Mesh(cpg, new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, toneMapped: false }));
+    this.contact.renderOrder = 2;
+    this.contact.visible = false;
+    this.scene.add(this.contact);
   }
 
   invalidate(): void {
@@ -376,14 +457,14 @@ export class StudioScene {
   // ------------------------------------------------------------ artwork
   setPainting(material: THREE.Material, aspect: number): void {
     this.canvasGroup.clear();
-    const long = 3.5;
-    const w = aspect >= 1 ? long : long * aspect, d = aspect >= 1 ? long / aspect : long;
-    this.canvasSize.set(w, d);
+    this.aspect = aspect;
+    // Unit sized here; layout() scales it to the space beside or above the palette.
+    const w = 1, d = 1;
     const sideTex = new THREE.TextureLoader().load(canvasUrl, () => this.invalidate());
     sideTex.colorSpace = THREE.SRGBColorSpace;
     sideTex.wrapS = sideTex.wrapT = THREE.RepeatWrapping;
     sideTex.repeat.set(6, 1);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(w, CANVAS_TOP - 0.004, d), new THREE.MeshStandardMaterial({ map: sideTex, color: 0xe9e0cf, roughness: 0.9 }));
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w, CANVAS_TOP - 0.004, d), new THREE.MeshLambertMaterial({ map: sideTex, color: 0xe9e0cf }));
     frame.position.y = (CANVAS_TOP - 0.004) / 2;
     frame.castShadow = true;
     frame.receiveShadow = true;
@@ -400,8 +481,7 @@ export class StudioScene {
     this.w = Math.max(1, w);
     this.h = Math.max(1, h);
     this.insets = insets;
-    const dpr = Math.min(window.devicePixelRatio || 1, Math.min(w, h) < 600 ? 1.75 : 2, this.maxDpr);
-    this.renderer.setPixelRatio(dpr);
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(this.w, this.h, false);
     this.canvas.style.width = `${this.w}px`;
     this.canvas.style.height = `${this.h}px`;
@@ -409,41 +489,62 @@ export class StudioScene {
     this.layout();
   }
 
+  private pixelRatio(): number {
+    return Math.max(0.75, Math.min(window.devicePixelRatio || 1, Math.min(this.w, this.h) < 600 ? 1.75 : 2, this.maxDpr) * this.resScale);
+  }
+
+  /** One step down in resolution. Returns false at the floor. */
+  scaleDown(): boolean {
+    const before = this.pixelRatio();
+    this.resScale *= 0.82;
+    const after = this.pixelRatio();
+    if (after >= before - 0.01) return false;
+    this.renderer.setPixelRatio(after);
+    this.renderer.setSize(this.w, this.h, false);
+    this.invalidate();
+    return true;
+  }
+
+  /** New HUD margins (the camera glides to the new framing). */
+  setInsets(insets: Insets): void {
+    this.insets = insets;
+    this.fit(false);
+  }
+
   private layout(): void {
     const availW = this.w - this.insets.left - this.insets.right;
     const availH = this.h - this.insets.top - this.insets.bottom;
     this.portrait = availW / Math.max(1, availH) < 1.15;
-    const [cw, cd] = [this.canvasSize.x, this.canvasSize.y];
+    // Palette with the tool row right under it, as the painter's hands find them; the canvas
+    // stands to the left (landscape) or above (portrait), as large as the space allows.
+    const [maxW, maxD] = this.portrait ? [3.8, 2.75] : [3.95, 3.75];
+    const cw = Math.min(maxW, maxD * this.aspect), cd = cw / this.aspect;
+    this.canvasSize.set(cw, cd);
+    this.canvasGroup.scale.set(cw, 1, cd);
+    this.paletteCenter.set(0, 0, 0);
+    const row = PAL.rz + 0.2;
+    if (this.portrait) this.canvasGroup.position.set(0, 0, -PAL.rz - 0.22 - cd / 2);
+    else this.canvasGroup.position.set(-PAL.rx - 0.3 - cw / 2, 0, 0.62);
+    const mid = this.portrait ? new THREE.Vector3(0, 0, -0.6) : new THREE.Vector3(-1.8, 0, 0.6);
+    this.key.target.position.copy(mid);
+    this.key.position.copy(mid).add(SUN);
+    this.cloth.position.set(0, 0, row + 0.6);
     const n = this.tubes.length;
-    if (this.portrait) {
-      this.canvasGroup.position.set(0, 0, -1.3 - cd / 2);
-      this.paletteCenter.set(0, 0, 1.25);
-      const sp = 0.4;
-      this.tubes.forEach((t, i) => {
-        t.rest.pos.set((i - (n - 1) / 2) * sp, 0.115, 3.25);
-        t.rest.rot.set(-Math.PI / 2, 0, 0);
-      });
-      this.knife.rest.pos.set(-1.9 - 0.05, 0.004, 2.55);
-      this.knife.rest.rot.set(0, 0.0, 0);
-      this.brush.rest.pos.set(1.95, 0.05, 2.0);
-      this.brush.rest.rot.set(Math.PI / 2, 0, 0);
-    } else {
-      this.canvasGroup.position.set(-0.4 - cw / 2, 0, 0);
-      this.paletteCenter.set(2.25, 0, 0.05);
-      const sp = 0.38;
-      this.tubes.forEach((t, i) => {
-        t.rest.pos.set(5.45, 0.115, (i - (n - 1) / 2) * sp);
-        t.rest.rot.set(0, 0, Math.PI / 2);
-      });
-      this.knife.rest.pos.set(0.95, 0.004, 1.78);
-      this.knife.rest.rot.set(0, -Math.PI / 2 + 0.1, 0);
-      this.brush.rest.pos.set(2.05, 0.05, 1.85);
-      this.brush.rest.rot.set(0, 0.06, -Math.PI / 2);
-    }
+    const pitch = Math.min(0.37, 2.86 / n);
+    this.tubes.forEach((t, i) => {
+      // A slightly uneven row reads as laid by hand.
+      t.rest.pos.set(-1.86 + pitch / 2 + i * pitch, 0.13, row + 1.16 + (i % 2 ? 0.02 : -0.02));
+      t.rest.rot.set(-Math.PI / 2, 0, (((i * 37) % 7) - 3) * 0.006);
+    });
+    this.brush.rest.pos.set(1.36, 0.062, row - 0.18);
+    this.brush.rest.rot.set(Math.PI / 2, 0, 0.03);
+    this.knife.rest.pos.set(1.74, 0.016, row + 0.02);
+    this.knife.rest.rot.set(0, -0.02, 0);
     this.palette.position.copy(this.paletteCenter);
     this.gridX0 = this.paletteCenter.x - this.gridWW / 2;
     this.gridZ0 = this.paletteCenter.z - this.gridDD / 2;
     for (const t of [...this.tubes, this.knife, this.brush]) if (!t.active) this.placeRest(t);
+    this.renderer.shadowMap.needsUpdate = true;
     this.fit(true);
   }
 
@@ -463,14 +564,12 @@ export class StudioScene {
     if (focus === 'paint') {
       box(c.x, c.z, cw / 2 + 0.06, cd / 2 + 0.06, CANVAS_TOP);
       // Keep the near part of the palette in view for dipping the brush.
-      if (this.portrait) box(p.x, p.z - PAL.rz * 0.55, PAL.rx * 0.8, PAL.rz * 0.45);
-      else box(p.x - PAL.rx * 0.45, p.z, PAL.rx * 0.5, PAL.rz * 0.9);
+      if (this.portrait) box(p.x, p.z - PAL.rz * 0.3, PAL.rx * 0.9, PAL.rz * 0.7);
+      else box(p.x - PAL.rx * 0.4, p.z, PAL.rx * 0.6, PAL.rz * 0.8);
     } else {
       box(c.x, c.z, cw / 2 + 0.06, cd / 2 + 0.06, CANVAS_TOP);
-      box(p.x, p.z, PAL.rx + 0.05, PAL.rz + 0.05);
-      for (const t of this.tubes) box(t.rest.pos.x + (this.portrait ? 0 : -0.5), t.rest.pos.z + (this.portrait ? -0.5 : 0), this.portrait ? 0.15 : 0.55, this.portrait ? 0.55 : 0.15, 0.2);
-      if (this.portrait) box(0, 3.25, 1.95, 0.55, 0.2);
-      else box(1.75, 1.82, 1.2, 0.18, 0.1);
+      // Palette and the cloth with the tools.
+      box(p.x, p.z + 0.68, PAL.rx + 0.1, PAL.rz + 0.72);
     }
     return pts;
   }
@@ -478,6 +577,10 @@ export class StudioScene {
   setFocus(f: Focus): void {
     if (f === this.focus) return;
     this.focus = f;
+    if (f === 'mix' && this.brush.active) {
+      // The brush comes back over the palette with the view, instead of staying on the canvas.
+      this.brush.hand.set(this.paletteCenter.x + 0.9, PAL_TOP + 0.02, this.paletteCenter.z + 0.55);
+    }
     this.fit(false);
   }
 
@@ -515,7 +618,7 @@ export class StudioScene {
     const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
     const wantX = this.insets.left + availW / 2, wantY = this.insets.top + availH / 2;
     const to = { target, dist: hi, ox: cx - wantX, oy: cy - wantY };
-    if (instant) {
+    if (instant || this.still) {
       Object.assign(this.camFrom, { target: to.target.clone(), dist: to.dist, ox: to.ox, oy: to.oy });
       Object.assign(this.camTo, { target: to.target.clone(), dist: to.dist, ox: to.ox, oy: to.oy });
       this.camT = 1;
@@ -568,17 +671,21 @@ export class StudioScene {
     const objs = [...this.tubes, this.knife, this.brush].filter((t) => !t.active && t.lift < 0.05).map((t) => t.group);
     const hit = this.ray.intersectObjects(objs, true)[0];
     if (hit) return hit.object.userData.tool ?? null;
-    // Generous touch radius: the nearest resting tool within ~26 px.
-    let best: { kind: ToolKind; index?: number } | null = null, bd = 26;
-    const tools: [ToolObj, { kind: ToolKind; index?: number }][] = [
-      ...this.tubes.map((t, i) => [t, { kind: 'tube', index: i }] as [ToolObj, { kind: ToolKind; index?: number }]),
-      [this.knife, { kind: 'knife' }],
-      [this.brush, { kind: 'brush' }],
+    // Generous touch: the resting tool whose axis passes nearest to the finger.
+    let best: { kind: ToolKind; index?: number } | null = null, bd = 20;
+    const tools: [ToolObj, number, { kind: ToolKind; index?: number }][] = [
+      ...this.tubes.map((t, i) => [t, 1.05, { kind: 'tube', index: i }] as [ToolObj, number, { kind: ToolKind; index?: number }]),
+      [this.knife, 0, { kind: 'knife' }],
+      [this.brush, 1.3, { kind: 'brush' }],
     ];
-    for (const [t, info] of tools) {
+    for (const [t, len, info] of tools) {
       if (t.active) continue;
-      const s = this.toScreen(t.group.position);
-      const d = Math.hypot(s.x - cx, s.y - cy);
+      const a = this.toScreen(t.rest.pos);
+      const end = info.kind === 'knife' ? new THREE.Vector3(0, 0, 1.1) : new THREE.Vector3(0, len, 0);
+      const b = this.toScreen(end.applyEuler(t.rest.rot).add(t.rest.pos));
+      const vx = b.x - a.x, vy = b.y - a.y, L2 = vx * vx + vy * vy || 1;
+      const k = Math.min(1, Math.max(0, ((cx - a.x) * vx + (cy - a.y) * vy) / L2));
+      const d = Math.hypot(a.x + vx * k - cx, a.y + vy * k - cy);
       if (d < bd) { bd = d; best = info; }
     }
     return best;
@@ -639,7 +746,9 @@ export class StudioScene {
   /** Screen point of a resting tool. */
   toolScreen(kind: ToolKind, index = 0): { x: number; y: number } {
     const t = kind === 'tube' ? this.tubes[index] : kind === 'knife' ? this.knife : this.brush;
-    return this.toScreen(t.rest.pos);
+    // Mid-body: where a player would naturally touch it.
+    const mid = kind === 'knife' ? new THREE.Vector3(0, 0.1, 0.8) : new THREE.Vector3(0, kind === 'tube' ? 0.45 : 0.8, 0);
+    return this.toScreen(mid.applyEuler(t.rest.rot).add(t.rest.pos));
   }
 
   // ------------------------------------------------------------ tools
@@ -660,6 +769,7 @@ export class StudioScene {
   setHand(kind: ToolKind, world: THREE.Vector3, index = 0): void {
     const t = kind === 'tube' ? this.tubes[index] : kind === 'knife' ? this.knife : this.brush;
     t.hand.copy(world);
+    this.renderer.shadowMap.needsUpdate = true;
     this.invalidate();
   }
 
@@ -668,7 +778,7 @@ export class StudioScene {
     t.squeeze = v;
     const show = !!rgb && v > 0.02;
     this.stream.visible = show;
-    if (show) (this.stream.material as THREE.MeshPhysicalMaterial).color.setRGB(rgb![0], rgb![1], rgb![2], THREE.SRGBColorSpace);
+    if (show) (this.stream.material as THREE.MeshStandardMaterial).color.setRGB(rgb![0], rgb![1], rgb![2], THREE.SRGBColorSpace);
     this.invalidate();
   }
 
@@ -697,7 +807,12 @@ export class StudioScene {
     for (const t of this.tubes) moving = this.animateTube(t, dt) || moving;
     moving = this.animateTool(this.knife, dt, 'knife') || moving;
     moving = this.animateTool(this.brush, dt, 'brush') || moving;
-    if (moving) this.dirty = true;
+    this.placeContact();
+    if (moving) {
+      this.dirty = true;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    this.drawn = this.dirty;
     if (this.dirty) {
       this.renderer.render(this.scene, this.camera);
       this.dirty = false;
@@ -709,6 +824,33 @@ export class StudioScene {
     this.renderer.render(this.scene, this.camera);
   }
 
+  private placeContact(): void {
+    const t = this.knife.active ? this.knife : this.brush.active ? this.brush : null;
+    const show = !!t && t.lift > 0.9;
+    this.contact.visible = show;
+    if (!t || !show) return;
+    this.contact.position.set(t.hand.x + 0.03, t.hand.y + 0.006, t.hand.z + 0.03);
+    if (t === this.knife) {
+      this.contact.scale.set(0.42, 1, 0.95);
+      this.contact.rotation.y = this.bladeYaw();
+    } else {
+      this.contact.scale.setScalar(0.26);
+      this.contact.rotation.y = 0;
+    }
+  }
+
+  /** Draw attention to a tube: it slides forward and back. */
+  nudge(index: number): void {
+    const t = this.tubes[index];
+    if (t) t.nudge = 1;
+  }
+
+  private ride = 0;
+  private bladeYaw(): number {
+    const [ax, ay] = this.sim.bladeAxis;
+    return Math.atan2(ax, -ay);
+  }
+
   private approach(t: ToolObj, dt: number): boolean {
     const target = t.active ? 1 : 0;
     const prev = t.lift;
@@ -717,8 +859,8 @@ export class StudioScene {
     return t.lift !== prev;
   }
 
-  private animateTube(t: ToolObj & { body: THREE.Group; tipY: number; squeeze: number; id: number; cap: THREE.Mesh }, dt: number): boolean {
-    const m = this.approach(t, dt);
+  private animateTube(t: ToolObj & { body: THREE.Group; tipY: number; squeeze: number; id: number; cap: THREE.Mesh; nudge: number }, dt: number): boolean {
+    let m = this.approach(t, dt);
     // Cap off while the tube is in hand.
     t.cap.visible = t.lift < 0.5;
     const e = t.lift * t.lift * (3 - 2 * t.lift);
@@ -732,6 +874,11 @@ export class StudioScene {
     const restQ = new THREE.Quaternion().setFromEuler(t.rest.rot);
     t.group.position.lerpVectors(t.rest.pos, handPos, e);
     t.group.position.y += Math.sin(e * Math.PI) * 0.35;
+    if (t.nudge > 0) {
+      t.nudge = Math.max(0, t.nudge - dt / 1.6);
+      t.group.position.z -= Math.abs(Math.sin(t.nudge * Math.PI * 2)) * 0.2 * (1 - e);
+      m = true;
+    }
     t.group.quaternion.slerpQuaternions(restQ, q, e);
     // Squeeze: the body pinches in the middle and shortens a touch.
     const s = t.squeeze;
@@ -758,10 +905,10 @@ export class StudioScene {
     const handPos = t.hand.clone();
     if (kind === 'knife') {
       // Blade flat on the paint, edge facing the motion.
-      const [ax, ay] = this.sim.bladeAxis;
-      const yaw = Math.atan2(ax, -ay);
-      handQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.18, yaw, 0, 'YXZ'));
-      handPos.y = Math.max(handPos.y, PAL_TOP) + 0.01;
+      handQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, this.bladeYaw(), 0, 'YXZ'));
+      // The blade rides on the thickest paint under it, so paint never pokes through the steel.
+      this.ride += (this.sim.bladeHeight() - this.ride) * 0.35;
+      handPos.y = PAL_TOP + 0.045 + this.ride;
     } else {
       // Brush held like a pen: tip on the point, handle leaning back and to the right.
       handQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.62, 0, -0.38, 'XYZ'));
@@ -773,10 +920,53 @@ export class StudioScene {
     return m;
   }
 
+  /** The GPU context came back: everything three.js cannot restore by itself. */
+  contextRestored(): void {
+    this.scene.environment = roomEnvironment(this.renderer, true);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.colorTex.needsUpdate = this.normalTex.needsUpdate = this.heightTex.needsUpdate = true;
+    this.invalidate();
+  }
+
+  /** Free this table's GPU memory (the renderer is shared and stays). */
   dispose(): void {
-    this.renderer.dispose();
+    const mats = new Set<THREE.Material>();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      for (const x of Array.isArray(m.material) ? m.material : [m.material]) mats.add(x);
+    });
+    for (const m of mats) {
+      (m as THREE.MeshStandardMaterial).map?.dispose();
+      m.dispose();
+    }
+    this.key.shadow.map?.dispose();
     this.colorTex.dispose();
     this.normalTex.dispose();
     this.heightTex.dispose();
   }
+}
+
+/** Room reflections for the metal of the tubes and tools: built once per renderer. */
+const rooms = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
+function roomEnvironment(r: THREE.WebGLRenderer, rebuild = false): THREE.Texture {
+  let t = rebuild ? undefined : rooms.get(r);
+  if (!t) {
+    const pmrem = new THREE.PMREMGenerator(r);
+    t = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    rooms.set(r, t);
+  }
+  return t;
+}
+
+/** The studio's renderer, made once and kept: opening another painting costs no new GPU context. */
+export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  r.outputColorSpace = THREE.SRGBColorSpace;
+  r.toneMapping = THREE.NeutralToneMapping;
+  r.toneMappingExposure = 1.0;
+  r.shadowMap.type = THREE.PCFShadowMap;
+  return r;
 }

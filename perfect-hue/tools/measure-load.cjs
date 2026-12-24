@@ -44,7 +44,7 @@ const ticks = (p, ms) => p.evaluate((ms) => new Promise((res) => { let n = 0; co
     // Open the first painting with a real click and wait until it is shown.
     const t1 = Date.now();
     await p.getByRole('button', { name: /^(Play|Continue)\b/ }).click();
-    await p.locator('.restore .art-canvas').waitFor({ state: 'visible' });
+    await p.locator('.paint-screen canvas').waitFor({ state: 'visible' });
     await p.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 30000 }).catch(() => undefined);
     const openMs = Date.now() - t1;
     await p.waitForTimeout(3500);
@@ -74,7 +74,7 @@ const ticks = (p, ms) => p.evaluate((ms) => new Promise((res) => { let n = 0; co
       const a = h.db.ARTWORKS[i];
       a && (h.app.save.data.restoration[a.id] ??= { groups: {}, jars: {}, current: 0, started: '' });
       await h.setState('museum');
-      await h.app.openArtwork(a, 'restore');
+      await h.app.openArtwork(a);
       await new Promise((r) => setTimeout(r, 700));
       await h.setState('museum');
     }, i);

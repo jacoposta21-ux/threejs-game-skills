@@ -29,7 +29,7 @@ class MemStorage implements Storage {
   setItem(k: string, v: string) { this.map.set(k, String(v)); }
 }
 
-describe('save system v4', () => {
+describe('save system', () => {
   it('round-trips restoration progress, jars, creations and settings', () => {
     const st = new MemStorage();
     const a = new SaveManager(null, st);
@@ -143,14 +143,14 @@ describe('save system v4', () => {
     expect(d.creations[0].tints).toEqual({ '2': '#112233' });
   });
 
-  it('rejects pigments outside the painting kit, fractional amounts and scores under the pass mark', () => {
-    const cat = { ...CAT, pigments: { 'starry-night': [0, 1, 3] }, pass: { 'starry-night': 92 } };
+  it('rejects pigments outside the painting kit, fractional amounts and broken scores, but keeps any similarity', () => {
+    const cat = { ...CAT, pigments: { 'starry-night': [0, 1, 3] } };
     const d = sanitize(
       {
         version: 5,
         restoration: {
           'starry-night': {
-            groups: { '0': 91.9, '1': 92, '2': 99.5, '3': -5 },
+            groups: { '0': 4.5, '1': 92, '2': 99.5, '3': -5 },
             jars: { '0': [1, 1, 0, 1], '1': [1, 0, 2], '2': [1.5, 1], '4': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] },
             reserve: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3],
           },
@@ -159,21 +159,37 @@ describe('save system v4', () => {
       cat,
     );
     const p = d.restoration['starry-night'];
-    expect(p.groups).toEqual({ '1': 92, '2': 99.5 });
+    expect(p.groups).toEqual({ '0': 4.5, '1': 92, '2': 99.5 });
     expect(Object.keys(p.jars)).toEqual(['0']); // '1' uses pigment 2 (not in kit), '2' fractional, '4' too long
     expect(p.reserve).toBeUndefined();
   });
 
-  it('migrates v4 saves to v5 keeping all progress', () => {
+  it('migrates older saves keeping all progress, and keeps the old file aside', () => {
     const st = new MemStorage();
     st.setItem(SAVE_KEY, JSON.stringify({ version: 4, restoration: { ok: { groups: { '0': 95, '1': 99.5 }, jars: { '2': [1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, current: 2, started: 'x' } }, lastArt: 'ok', creations: [], settings: { music: 0.2 }, stats: { pours: 40, colorsRestored: 2, tutorialSeen: true } }));
+    const raw = st.getItem(SAVE_KEY);
     const m = new SaveManager(null, st, CAT);
+    m.save(true);
+    expect([...st.map.values()].filter((v) => v === raw)).toHaveLength(1);
     expect(m.data.version).toBe(SAVE_VERSION);
     expect(m.data.restoration.ok.groups).toEqual({ '0': 95, '1': 99.5 });
     expect(m.data.restoration.ok.jars['2'].slice(0, 3)).toEqual([1, 0, 3]);
     expect(m.data.stats.pours).toBe(40);
     expect(m.data.stats.tutorialSeen).toBe(true);
     expect(m.data.meta.lineage).toMatch(/^[a-z0-9]{6,40}$/);
+  });
+
+  it('keeps the canvas and its version, dropping colours that are not colours', () => {
+    const st = new MemStorage();
+    const a = new SaveManager(null, st, CAT);
+    a.data.restoration.ok = { groups: { '0': 12, '1': 40 }, jars: {}, current: 0, started: '', tints: { '0': '#AA11BB', '1': '#00FF00' }, version: 'c-9' };
+    a.data.creations.push({ id: 'c-9', art: 'ok', name: 'Neon', tints: { '0': '#AA11BB' }, date: '2026-12-02T00:00:00.000Z' });
+    a.save(true);
+    const b = new SaveManager(null, st, CAT);
+    expect(b.data.restoration.ok.tints).toEqual({ '0': '#AA11BB', '1': '#00FF00' });
+    expect(b.data.restoration.ok.version).toBe('c-9');
+    const d = sanitize({ version: 6, restoration: { ok: { groups: {}, jars: {}, tints: { '0': 'red', '1': '#123456', '7': '#123456', x: '#123456' } } } }, CAT);
+    expect(d.restoration.ok.tints).toEqual({ '1': '#123456' });
   });
 
   it('chooses the save: platform authoritative, local only if same lineage and newer', () => {
