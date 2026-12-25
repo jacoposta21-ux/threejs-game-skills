@@ -34,7 +34,7 @@ export function createAtelier(): HTMLDivElement {
     d.append(img);
     return d;
   };
-  root.append(bg, deco('at-pot', kitImg('brushPot')), deco('at-plant', kitImg('plant')));
+  root.append(bg, deco('at-pot', kitImg('brushPot')), deco('at-plant', kitImg('plant')), deco('at-set', kitImg('tableSet')));
 
   const place = () => {
     const { w: W, h: H } = viewport();

@@ -70,7 +70,8 @@ src/
   App.ts          screens, artworks and versions, saving, ads between paintings
   paint/          PaintSim (palette grid: dollops, knife), FastKM (table-based mixing),
                   PaintLayer (the zones' colours on the GPU), PaintMaterial (wet paint shader),
-                  StudioScene (desk, oak palette, tubes, tools), paletteMask (generated), PaintStudio (tools, HUD, finale)
+                  StudioScene (the table), Props (tubes, brush, knife, cloth), Shadows (soft shadows), paletteMask (generated),
+                  PaintStudio (tools, HUD, finale)
   art/            Zones (paintable zones of a work), ArtworkDB, ArtworkAssets (lazy load + cache), Progression (unlocking, tubes),
                   TintRenderer (thumbnails and PNG export)
   colors/         Pigments (14 named spectral pigments), PigmentMixer (Kubelka–Munk),
@@ -92,6 +93,21 @@ shipped masks when a work opens (`src/art/Zones.ts`); `npx tsx tools/artworks/zo
 areas into the catalogue. The palette's shape comes from the alpha of `palette-oak.webp`
 (`tools/atelier/palette_mask.py`): paint, pointer and picture share one grid, and the hole, the rim
 and everything outside take no paint.
+
+### The table: light, shadows, materials
+
+One window at the top left lights the whole table. The desk is a picture (`desk-landscape` or
+`desk-portrait`, by the shape of the window; the second one is fetched the first time the window
+turns). Tubes, brush, knife, palette and cloth are pictures too, with their light painted in; every
+pigment's tube is the same neutral picture with its bands coloured and its name written once.
+
+Shadows (`src/paint/Shadows.ts`) are not a shadow map. The outline of each thing is taken from its
+own alpha and blurred three times (contact, diffuse, lifted) when the first table opens; after that a
+shadow is one quad that follows position, turn, scale and height. The light does not turn with the
+thing. Nothing is drawn at rest, and none of it can reach the exported picture, which is rendered
+from the zones' colours alone.
+
+`tools/atelier/prepare_lighting_kit.py` makes these pictures from the two art kits.
 
 ### Mixing and accuracy
 

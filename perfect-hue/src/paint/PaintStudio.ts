@@ -582,6 +582,7 @@ export class PaintStudio {
     this.markPalette();
     s.sim.clear();
     this.used = [];
+    s.wipe();
     s.invalidate();
     this.deps.audio.paint();
     this.deps.toast('Palette cleaned. Undo brings the paint back.', undefined, 1800);

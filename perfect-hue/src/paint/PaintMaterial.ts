@@ -36,6 +36,8 @@ uniform sampler2D uColor;
 uniform sampler2D uNormal;
 uniform vec2 uGrid;
 uniform vec3 uSun;
+uniform sampler2D uImpasto;
+uniform float uWiped;
 varying vec2 vUv;
 varying vec3 vWorld;
 
@@ -67,32 +69,41 @@ float noise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-/** Creamy folds: soft valleys between sharp crests. */
-float folds(vec2 p) {
-  p += vec2(noise(p * 0.7), noise(p * 0.7 + 7.3)) * 1.6;
-  return (1.0 - abs(noise(p) * 2.0 - 1.0)) * 0.65 + (1.0 - abs(noise(p * 2.3 + 3.1) * 2.0 - 1.0)) * 0.35;
-}
+/** Paint standing towards the window from here, that is, the shadow it throws on the wood. */
+float shade(vec2 off) { return smoothstep(0.25, 1.0, texture2D(uColor, vUv + off / uGrid).a); }
 /** Steepness of the grooves the blade leaves at place s along its edge. */
 float dgrooves(float s) { return cos(s * 57.0) * 28.0 + cos(s * 101.0 + 1.3) * 34.0 + cos(s * 163.0 + 0.4) * 30.0; }
 
 void main() {
+  if (vWorld.x < uWiped) discard;
+  // Its own soft shadow down to the right: thick paint stands a little above the wood.
+  float fall = 0.24 * shade(vec2(-1.2, 1.5)) + 0.16 * shade(vec2(-2.6, 3.2));
   // Bare wood (most of the palette): the four nearest cells hold no paint, so neither can the smooth edge.
-  if (texture2D(uColor, vUv).a <= 0.0) discard;
+  if (texture2D(uColor, vUv).a <= 0.0) {
+    if (fall < 0.01) discard;
+    gl_FragColor = vec4(0.16, 0.09, 0.045, fall);
+    return;
+  }
   vec4 c = cubic(uColor, vUv);
   vec2 g = vUv * uGrid;
   c.a -= (noise(g * 0.55) - 0.5) * 0.34 * (1.0 - smoothstep(0.7, 1.0, c.a));
   float aa = max(fwidth(c.a) * 0.9, 0.06);
   float a = smoothstep(0.3 - aa, 0.3 + aa, c.a);
-  if (a < 0.01) discard;
+  if (a < 0.01) {
+    if (fall < 0.01) discard;
+    gl_FragColor = vec4(0.16, 0.09, 0.045, fall);
+    return;
+  }
   vec4 m = cubic(uNormal, vUv);
   vec2 nt = m.xy * 2.0 - 1.0;
   vec3 n = vec3(nt.x, sqrt(max(0.05, 1.0 - dot(nt, nt))), nt.y * -1.0);
   // Fine relief, finer than the grid: grooves where the knife passed, folds where paint just landed.
   float comb = m.a * smoothstep(0.35, 0.9, c.a), body = (1.0 - comb) * smoothstep(0.6, 1.0, c.a);
   vec2 slope = vec2(0.0);
+  float relief = 0.0;
   if (body > 0.02) {
-    float h0 = folds(g * 0.16);
-    slope += vec2(folds((g + vec2(0.3, 0.0)) * 0.16) - h0, folds((g + vec2(0.0, 0.3)) * 0.16) - h0) / 0.3 * 1.5 * body;
+    // The kit's impasto, turned and moved from place to place so that two dabs never look alike.
+    relief = (texture2D(uImpasto, g / 46.0).r + texture2D(uImpasto, vec2(-g.y, g.x) / 29.0 + 0.37).r * 0.5 - 0.75) * body;
   }
   if (comb > 0.02) {
     vec2 e = 1.0 / uGrid;
@@ -108,6 +119,8 @@ void main() {
   float sky = 0.5 + 0.5 * n.y;
   float light = mix(sky, sun, 0.62);
   light = light < 1.0 ? light : 1.0 + (light - 1.0) * 0.55;
+  // Mean 1: ridges catch the window, furrows keep the shade, the colour in between is the paint's own.
+  light *= 1.0 + relief * (relief < 0.0 ? 1.05 : 0.7);
   // The thin rim of a smear lies a little in its own shade.
   light *= mix(0.86, 1.0, smoothstep(0.3, 0.75, c.a));
   vec3 col = toLin(c.rgb) * light;
@@ -121,12 +134,16 @@ void main() {
     float glow = exp(-dot(q - vec2(-0.41, -1.2), q - vec2(-0.41, -1.2)) * 1.6);
     col += vec3(1.0, 0.96, 0.88) * (win * 0.34 + glow * 0.09) * (0.55 + fres * 3.0);
   }
+  // Wet crests.
+  col += vec3(1.0, 0.97, 0.9) * smoothstep(0.22, 0.5, relief) * 0.2;
   col += vec3(0.9, 0.93, 1.0) * fres * 0.12 * (1.0 - n.y);
-  gl_FragColor = vec4(toSrgb(col), a);
+  // Over its own shadow at the soft edge.
+  float all = a + fall * (1.0 - a);
+  gl_FragColor = vec4(mix(vec3(0.16, 0.09, 0.045), toSrgb(col), a / all), all);
 }
 `;
 
-export function paintMaterial(color: THREE.Texture, normal: THREE.Texture, height: THREE.Texture, w: number, h: number, sun: THREE.Vector3): THREE.ShaderMaterial {
+export function paintMaterial(color: THREE.Texture, normal: THREE.Texture, height: THREE.Texture, impasto: THREE.Texture, w: number, h: number, sun: THREE.Vector3): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
     vertexShader: vert,
     fragmentShader: frag,
@@ -134,6 +151,8 @@ export function paintMaterial(color: THREE.Texture, normal: THREE.Texture, heigh
       uColor: { value: color },
       uNormal: { value: normal },
       uHeight: { value: height },
+      uImpasto: { value: impasto },
+      uWiped: { value: -1e3 },
       uGrid: { value: new THREE.Vector2(w, h) },
       uSettle: { value: new THREE.Vector3() },
       uSun: { value: sun.clone().normalize() },
