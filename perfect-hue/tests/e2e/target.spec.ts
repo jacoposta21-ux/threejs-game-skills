@@ -318,3 +318,18 @@ test('the paint appears where the brush passes, and the area fills when the gest
   expect(r.end).toBe(2);
   expect(r.held).toBe(0);
 });
+
+test('praise is for close mixes only, not for a pure blue against a greyish one', async ({ page }) => {
+  await openWork(page, 'fine-wind');
+  await chip(page, 0).click();
+  const word = (hex: string) => page.evaluate(async (hex) => {
+    const s = (window as any).__THREE_GAME_TEST_HOOKS__.app.paint, n = parseInt(hex.slice(1), 16);
+    s.simBox.classList.remove('pop');
+    s.near = 0;
+    s.setColour({ hex, rgb: [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255], mix: s.pure(0).mix });
+    s.praise();
+    return s.simBox.classList.contains('pop');
+  }, hex);
+  expect(await word('#0050C8')).toBe(false);
+  expect(await word('#3A5C88')).toBe(true);
+});

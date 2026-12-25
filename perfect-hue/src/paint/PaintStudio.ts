@@ -1267,7 +1267,10 @@ export class PaintStudio {
   /** A mix that comes very close gets a short word; it opens and closes nothing. */
   private praise(): void {
     if (!this.colour || this.target < 0 || !this.showSimilarity) return;
-    const sim = accuracy(rgbToLab(this.colour.rgb), rgbToLab(hexToRgb(this.art!.groups[this.target].original)));
+    const mine = rgbToLab(this.colour.rgb), goal = rgbToLab(hexToRgb(this.art!.groups[this.target].original));
+    // CIEDE2000 forgives chroma in strong blues; the eye does not. Plain distance has a say too.
+    const apart = Math.hypot(mine[0] - goal[0], mine[1] - goal[1], mine[2] - goal[2]);
+    const sim = apart > 16 ? 0 : accuracy(mine, goal);
     if (sim >= CLOSE && this.near < CLOSE) {
       this.simBox.classList.remove('pop');
       void this.simBox.offsetWidth;
