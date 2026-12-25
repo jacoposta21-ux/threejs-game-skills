@@ -16,12 +16,13 @@ Perfect Hue is a relaxing painting game. Tap a tube to lay paint on the palette,
 - Export your paintings as pictures
 
 **How to play:**
-1. Tap a tube: paint lands on the palette
-2. Drag through the paint to mix it
-3. Tap the painting, or drag across it, to colour it
-4. Tap any paint on the palette to use it again
+1. Choose one of the painting's colours
+2. Tap a tube: paint lands on the palette
+3. Drag through the paint to mix it
+4. Tap the painting, or drag across it, to colour it
+5. The Unpainted button marks what is left, whenever you like
 
-**Controls:** mouse or touch. Keys: 1-0 lay paint, M mix, N next area, Enter paint it, H hint, Z undo.
+**Controls:** mouse or touch. Keys: 1-0 lay paint, M mix, N next area, Enter paint it, I pick a target, U show unpainted, H hint, Z undo.
 
 **Suggested category:** Casual / Art. **Tags:** painting, colouring, relaxing, art, mixing, museum.
 

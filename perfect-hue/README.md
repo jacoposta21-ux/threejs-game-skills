@@ -19,22 +19,26 @@ npm run preview    # serve dist/ on http://127.0.0.1:4188
 
 ## How to play
 
-1. **Lay paint.** Tap a tube: a full dollop lands on the palette. Hold for more, or drag the
+1. **Choose a colour to reproduce.** The swatches under the painting are its original colours, one
+   per group of areas. The chosen one is the *Target*: it stays until you change it. *Pick* takes the
+   target from the painting itself, *Next* moves to the next one that still has bare areas.
+2. **Lay paint.** Tap a tube: a full dollop lands on the palette. Hold for more, or drag the
    tube to choose the place. Every colour keeps its own spot, next to the previous one.
-2. **Mix.** Drag through the paint with the finger or the mouse: the knife follows. It mixes only
+3. **Mix.** Drag through the paint with the finger or the mouse: the knife follows. It mixes only
    where the blade passes, subtractively (blue + yellow = green), from streaks to one even colour.
-3. **Paint.** Tap the painting: the touched zone takes the colour, spreading from the point of
+4. **Paint.** Tap the painting: the touched zone takes the colour, spreading from the point of
    contact. Drag to paint every zone you cross. Tap any paint on the palette to use that colour
    again; any zone can be painted again. There is one colour in use, the last one touched: the
    panel, the brush and the canvas always show the same one.
-4. **Finish.** When the canvas is covered the original and your painting appear side by side
+5. **Finish.** When the canvas is covered the original and your painting appear side by side
    with completion and colour fidelity. Save to Museum, go to the next painting, keep
    painting, or export a PNG.
 
-*Original*, *Your colour* and *Similarity* are information, never a condition: there are no
+*Target*, *Your mix* and *Similarity* are information, never a condition: there are no
 thresholds, errors, timers, lives or penalties. The light bulb suggests what to add, on
-request. One gesture is one undo, on the palette and on the painting. A press on the progress bar
-lights up what is still to paint. A new
+request. One gesture is one undo, on the palette and on the painting. *Unpainted* keeps every bare area
+hatched until it is switched off; the hatch belongs to the table only and never enters the museum, the finale or an exported
+picture. A swatch gets its tick when all its areas are painted, in whatever colour. A new
 player starts at the table, with a hand that shows the first steps (it can be skipped).
 
 Six pigments are available at the start; eight more arrive as works are finished. The table
@@ -153,6 +157,7 @@ npm run test:e2e   # Playwright: desktop, phone portrait and phone landscape
   simulated SDK; advice wording.
 * **E2E (desktop, phone portrait, phone landscape):** paints the first work with real input
   from the first tube to the next painting; fast swipes, leaving and re-entering the canvas,
+  target choice, pipette and unpainted marks (on grey, white, black and dark works; never in the PNG);
   interrupted gestures, resizing and turning during a gesture; refresh; hints and tools; museum and versions;
   repainting; layouts; quick switches; leaving at the last stroke; WebGL context loss; earlier
   saves; the first visit; today's painting and frames; an ad SDK that never answers; two devices on one cloud save. On desktop also: all 53
@@ -222,7 +227,7 @@ of a gesture, and at once when the page is hidden or closed.
 ## Accessibility and performance
 
 Mouse and touch throughout. The whole game also works from the keyboard: number keys lay paint,
-`M` mixes what is on the palette, `N` moves to the next area and `Enter` paints it, `H` hint, `Z`
+`M` mixes what is on the palette, `N` moves to the next area and `Enter` paints it, `I` picks a target, `U` marks what is unpainted, `H` hint, `Z`
 undo, `Esc` back. Colour names accompany every swatch; similarity
 is a number and words; reduced motion, high contrast, light/dark appearance, separate music
 and sound volume, graphics quality. The table is drawn only when something changes and the
