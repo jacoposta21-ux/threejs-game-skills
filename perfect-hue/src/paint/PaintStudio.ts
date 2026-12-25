@@ -425,8 +425,8 @@ export class PaintStudio {
     cls.toggle('beside', beside);
     cls.remove('column');
     for (const e of [this.info, this.strip, this.bar]) e.style.cssText = '';
-    // Upright phones keep the look at the original in the header.
-    if (portrait) this.top.insertBefore(this.btn.compare, this.head.nextSibling);
+    // Phones keep the look at the original in the header, so that the colours get the room.
+    if (portrait || side) this.top.insertBefore(this.btn.compare, this.head.nextSibling);
     else this.strip.lastElementChild!.append(this.btn.compare);
     const css = getComputedStyle(document.documentElement), inset = (k: string) => parseFloat(css.getPropertyValue(k)) || 0;
     const L = inset('--sal'), Rt = inset('--sar'), B = inset('--sab');

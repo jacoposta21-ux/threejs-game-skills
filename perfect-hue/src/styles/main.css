@@ -757,10 +757,10 @@ body.hc :is(.ps-tool .lbl, .ps-pill .lbl) { text-decoration: underline; }
 .paint-screen:is(.portrait, .side) .ps-pill .icon { width: 20px; height: 20px; }
 .paint-screen:is(.portrait, .side) .t-left { width: 57px; }
 /* The look at the original is a round button of the header there. */
-.paint-screen.portrait .ps-top .ps-pill { flex-shrink: 0; width: 44px; height: 44px; background: var(--kit-btn-round) center / 100% 100% no-repeat; box-shadow: none; }
-.paint-screen.portrait .ps-top .ps-pill.on { background-image: var(--kit-btn-round-on); }
-.paint-screen.portrait .ps-top .ps-pill .icon { width: 24px; height: 24px; }
-.paint-screen.portrait .ps-top .ps-pill .lbl { display: none; }
+.paint-screen:is(.portrait, .side) .ps-top .ps-pill { flex-shrink: 0; width: 44px; height: 44px; background: var(--kit-btn-round) center / 100% 100% no-repeat; box-shadow: none; }
+.paint-screen:is(.portrait, .side) .ps-top .ps-pill.on { background-image: var(--kit-btn-round-on); }
+.paint-screen:is(.portrait, .side) .ps-top .ps-pill .icon { width: 24px; height: 24px; }
+.paint-screen:is(.portrait, .side) .ps-top .ps-pill .lbl { display: none; }
 .paint-screen.portrait .ps-bar { gap: 5px; max-width: calc(100% - 12px); }
 .paint-screen.portrait .ps-tool { height: 52px; min-width: 76px; padding: 0 9px 4px; font-size: 0.84rem; gap: 5px; }
 .paint-screen.portrait .ps-tool:is(.t-paint, .t-mix) { min-width: 96px; font-size: 1.02rem; }
