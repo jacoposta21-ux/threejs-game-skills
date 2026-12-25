@@ -20,6 +20,8 @@ import { FastKM } from './FastKM';
  */
 export const SLOTS = 13;
 const NICKS = Array.from({ length: SLOTS }, (_, i) => 1.05 + 0.36 * Math.sin(i * 2.4 + 0.6));
+/** Each scoop bites a little differently, so two colours come away in veins before they blend. */
+const BITES = Array.from({ length: SLOTS }, (_, i) => 1 + 0.5 * Math.sin(i * 1.9 + 2) * Math.cos(i * 4.3));
 
 export interface SpatulaTuning {
   pick: number;
@@ -43,7 +45,11 @@ export class PaintSim {
   readonly mask: Uint8Array;
   /** RGBA8: KM colour + coverage alpha (texture data). */
   readonly color: Uint8Array;
-  /** Tangent-space normals, RGBA8 (texture data). */
+  /**
+   * RGBA8 texture data: x and y of the tangent-space normal, then the mark of the
+   * knife: how far along the edge the scoop was that laid this paint, and how
+   * clearly the stroke shows. The shader cuts the fine grooves from the last two.
+   */
   readonly normal: Uint8Array;
   /** Height in world units as half floats (displacement texture data). */
   readonly height: Uint16Array;
@@ -51,7 +57,7 @@ export class PaintSim {
   hScale = 34;
   /** World size of one cell (for normals). */
   cellWorld = 0.02;
-  tune: SpatulaTuning = { pick: 0.42, film: 0.00105, deposit: 0.006, lateral: 0.07, bladeLen: 26, lift: 0.36 };
+  tune: SpatulaTuning = { pick: 0.42, film: 0.00105, deposit: 0.006, lateral: 0.034, bladeLen: 26, lift: 0.36 };
   private dx0 = Infinity; private dy0 = Infinity; private dx1 = -Infinity; private dy1 = -Infinity;
   version = 0;
 
@@ -60,6 +66,8 @@ export class PaintSim {
   private bladeOn = false;
   private bx = 0; private by = 0;
   private ax = 1; private ay = 0;
+  private haste = 0;
+  private run = 0;
   private dirx = 0; private diry = 1;
   /** How much the knife carries (sum of all scoops). */
   get carried(): number {
@@ -84,8 +92,6 @@ export class PaintSim {
     for (let i = 0; i < W * H; i++) {
       this.normal[i * 4] = 128;
       this.normal[i * 4 + 1] = 128;
-      this.normal[i * 4 + 2] = 255;
-      this.normal[i * 4 + 3] = 255;
     }
   }
 
@@ -126,11 +132,17 @@ export class PaintSim {
     const x0 = Math.max(0, Math.floor(x - R)), x1 = Math.min(this.W - 1, Math.ceil(x + R));
     const y0 = Math.max(0, Math.floor(y - R)), y1 = Math.min(this.H - 1, Math.ceil(y + R));
     const s2 = 2 * (r * 0.62) ** 2;
+    // Thick paint never lands as a perfect disc: the outline wanders a little, differently every time.
+    const seed = x * 0.37 + y * 0.61 + this.total[Math.max(0, Math.min(this.total.length - 1, Math.floor(y) * this.W + Math.floor(x)))] * 900;
+    const away = (ix: number, iy: number) => {
+      const dx = ix + 0.5 - x, dy = iy + 0.5 - y, a = Math.atan2(dy, dx);
+      return (dx * dx + dy * dy) * (1 + 0.24 * Math.sin(a * 3 + seed) + 0.18 * Math.sin(a * 5 - seed * 1.7) + 0.12 * Math.sin(a * 9 + seed * 2.3));
+    };
     let sum = 0;
     for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
       const i = iy * this.W + ix;
       if (!this.mask[i]) continue;
-      const d2 = (ix + 0.5 - x) ** 2 + (iy + 0.5 - y) ** 2;
+      const d2 = away(ix, iy);
       if (d2 > R * R) continue;
       sum += Math.exp(-d2 / s2);
     }
@@ -139,9 +151,10 @@ export class PaintSim {
     for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
       const i = iy * this.W + ix;
       if (!this.mask[i]) continue;
-      const d2 = (ix + 0.5 - x) ** 2 + (iy + 0.5 - y) ** 2;
+      const d2 = away(ix, iy);
       if (d2 > R * R) continue;
-      const w = Math.exp(-d2 / s2) / sum;
+      const cover = Math.exp(-d2 / s2), w = cover / sum;
+      this.normal[i * 4 + 3] *= 1 - cover;
       for (let p = 0; p < this.K; p++) {
         const a = v[p] * w;
         if (a > 0) {
@@ -220,9 +233,14 @@ export class PaintSim {
     return [this.ax, this.ay];
   }
 
-  /** Drag the knife to (x, y). Returns the distance actually travelled (cells). */
-  bladeMove(x: number, y: number): number {
+  /**
+   * Drag the knife to (x, y). `haste` (0–1): a slow blade folds the colours
+   * together, a fast one draws long separate veins and skips here and there.
+   * Returns the distance actually travelled (cells).
+   */
+  bladeMove(x: number, y: number, haste = 0): number {
     if (!this.bladeOn) return 0;
+    this.haste = Math.min(1, Math.max(0, haste));
     const dx = x - this.bx, dy = y - this.by;
     const len = Math.hypot(dx, dy);
     if (len < 1e-3) return 0;
@@ -255,8 +273,10 @@ export class PaintSim {
 
   private bladeStep(): void {
     const K = this.K, W = this.W;
-    const { pick, lateral, bladeLen } = this.tune;
-    const film = this.tune.film;
+    const { pick, bladeLen } = this.tune, haste = this.haste;
+    const lateral = this.tune.lateral * (1.5 - 1.1 * haste);
+    const film = this.tune.film * (1 - 0.3 * haste);
+    this.run += 0.5;
     const rs = (bladeLen / (SLOTS - 1)) * 0.85;
     const R = Math.ceil(rs + 1);
     for (let s = 0; s < SLOTS; s++) {
@@ -271,7 +291,7 @@ export class PaintSim {
           const d = Math.hypot(ix + 0.5 - cx, iy + 0.5 - cy);
           if (d >= rs) continue;
           const w = 1 - d / rs;
-          const lift = (Math.max(0, t - film) * this.tune.lift + Math.min(t, film) * pick) * w;
+          const lift = (Math.max(0, t - film) * this.tune.lift + Math.min(t, film) * pick) * w * BITES[s];
           const f = Math.min(1, lift / t);
           let got = 0;
           for (let p = 0; p < K; p++) {
@@ -292,7 +312,7 @@ export class PaintSim {
       const ly = cy - this.diry * back + this.ay * end * 0.9;
       const rr = rs * 0.8;
       // Every scoop has its own nick in the edge: the smear shows the lines of the stroke.
-      const want = film * (end ? 1.7 : NICKS[s]) * Math.min(1, 0.45 + carried * 14);
+      const want = film * (end ? 1.7 : NICKS[s]) * (1 + (0.12 + 0.3 * haste) * Math.sin(this.run * 0.55 + s * 2.1) * Math.sin(this.run * 0.13 + s)) * Math.min(1, 0.45 + carried * 14);
       let room = 0;
       const cells: number[] = [];
       const needs: number[] = [];
@@ -320,6 +340,11 @@ export class PaintSim {
           t += a;
         }
         this.total[i] += t;
+        if (t > film * 0.02) {
+          const at = (((i % W) + 0.5 - this.bx) * this.ax + (Math.floor(i / W) + 0.5 - this.by) * this.ay) / bladeLen + 0.5;
+          this.normal[i * 4 + 2] = Math.max(0, Math.min(255, at * 255));
+          this.normal[i * 4 + 3] = 255;
+        }
       }
       const keep = 1 - give / carried;
       for (let p = 0; p < K; p++) this.load[off + p] *= keep;
@@ -430,7 +455,6 @@ export class PaintSim {
       const l = Math.hypot(gx, gy, 1);
       this.normal[i * 4] = Math.round((-gx / l * 0.5 + 0.5) * 255);
       this.normal[i * 4 + 1] = Math.round((-gy / l * 0.5 + 0.5) * 255);
-      this.normal[i * 4 + 2] = Math.round((1 / l * 0.5 + 0.5) * 255);
     }
     this.version++;
     return true;

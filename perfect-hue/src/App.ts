@@ -275,6 +275,10 @@ export class App {
         save: (a, tints, asNew) => this.saveVersion(a, tints, asNew),
         next: () => void this.afterPainting('next'),
         museum: () => void this.afterPainting('museum'),
+        marks: (on) => {
+          this.save.data.settings.marks = on;
+          this.save.save();
+        },
         guided: () => {
           this.save.data.stats.tutorialSeen = true;
           this.save.save();
@@ -548,6 +552,7 @@ export class App {
         if ('appearance' in patch) this.applyLook();
         this.save.save();
       },
+      replay: this.screen === 'paint' && this.paint ? () => this.paint!.replay() : undefined,
       resetProgress: () => {
         this.save.reset();
         this.applySettings();
@@ -571,6 +576,7 @@ export class App {
     this.paint.reducedMotion = s.reducedMotion;
     this.paint.showSimilarity = s.showNumbers;
     this.paint.hints = s.colorHints;
+    this.paint.marks = s.marks;
     this.paint.settingsChanged();
   }
 

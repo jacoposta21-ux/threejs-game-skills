@@ -6,6 +6,8 @@ export interface SettingsHooks {
   get(): S;
   change(patch: Partial<S>): void;
   resetProgress(): void;
+  /** Show the first steps again (only while a painting is on the table). */
+  replay?(): void;
 }
 
 function toggle(label: string, sub: string, value: boolean, onChange: (v: boolean) => void): HTMLElement {
@@ -48,12 +50,14 @@ export function openSettings(parent: HTMLElement, hooks: SettingsHooks, onClosed
     segmented('Appearance', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'System']], s.appearance, (v) => hooks.change({ appearance: v })),
     toggle('Similarity', 'Show how close your colour is to the original', s.showNumbers, (v) => hooks.change({ showNumbers: v })),
     toggle('Colour hints', 'Words like “a bit warmer”, and the pigment suggestions', s.colorHints, (v) => hooks.change({ colorHints: v })),
+    toggle('Mark unpainted areas', 'Stripes on what is still to paint', s.marks, (v) => hooks.change({ marks: v })),
     toggle('Reduced motion', 'Instant fills and pours, no pulsing', s.reducedMotion, (v) => hooks.change({ reducedMotion: v })),
     toggle('High contrast interface', '', s.highContrast, (v) => hooks.change({ highContrast: v })),
     segmented('Graphics', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High']], s.quality, (v) => hooks.change({ quality: v })),
+    hooks.replay ? h('div', { class: 'setting' }, h('div', {}, 'How to play', h('small', {}, 'Follow the first steps again')), h('button', { class: 'btn small', onClick: () => { m.close(); hooks.replay!(); } }, 'Show me')) : '',
     h('div', { class: 'setting' }, h('div', {}, 'Reset progress', h('small', {}, 'Clears every painting and saved version')),
       h('button', { class: 'btn small', onClick: () => confirmDialog(parent, 'Reset progress?', 'This cannot be undone.', 'Reset', () => hooks.resetProgress()) }, 'Reset')),
-    h('p', { style: 'margin:8px 0 0;font-size:0.72rem;color:var(--ink-faint);text-align:center;font-weight:700' }, 'Keys: 1–9 lay paint · M mix · N next area · Enter paint it · Z undo · H hint · Esc back'),
+    h('p', { style: 'margin:8px 0 0;font-size:0.72rem;color:var(--ink-faint);text-align:center;font-weight:700' }, 'Keys: 1–9 lay paint · M mix · N next area · Enter paint it · I pick a target · U mark unpainted · Z undo · H hint · Esc back'),
   );
   m.card.append(body);
   m.onClose = () => {

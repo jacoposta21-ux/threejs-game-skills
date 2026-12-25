@@ -26,6 +26,8 @@ export interface PigmentDef {
   id: number;
   key: string;
   name: string;
+  /** One word, for the tube. */
+  short: string;
   /** Short text label shown on the dispenser (never colour-only). */
   symbol: string;
   /** Tinting strength: how strongly a unit of this pigment pulls a mixture. */
@@ -45,11 +47,13 @@ function curve(fn: (l: number) => number): Float64Array {
   return r;
 }
 
+const SHORT: Record<string, string> = { 'titanium-white': 'White', 'ivory-black': 'Black', 'cadmium-yellow': 'Yellow', 'vermilion': 'Red', 'ultramarine': 'Blue', 'yellow-ochre': 'Ochre', 'burnt-sienna': 'Sienna', 'crimson': 'Crimson', 'prussian-blue': 'Prussian', 'raw-umber': 'Umber', 'viridian': 'Viridian', 'cerulean-blue': 'Cerulean', 'emerald-green': 'Green', 'violet': 'Violet' };
+
 function make(id: number, key: string, name: string, symbol: string, strength: number, note: string, fn: (l: number) => number): PigmentDef {
   const reflectance = curve(fn);
   const ks = new Float64Array(BANDS);
   for (let i = 0; i < BANDS; i++) ks[i] = ksFromR(reflectance[i]);
-  return { id, key, name, symbol, strength, note, reflectance, ks };
+  return { id, key, name, short: SHORT[key] ?? name, symbol, strength, note, reflectance, ks };
 }
 
 /**

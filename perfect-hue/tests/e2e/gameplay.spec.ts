@@ -37,18 +37,23 @@ test('a new player lands on the table, and the hand leads to the first painted c
     await expect(page.locator('.ps-hand.show')).toBeAttached();
     return page.evaluate(() => { const r = document.querySelector('.ps-hand')!.getBoundingClientRect(); return { x: r.x, y: r.y }; });
   };
-  // Two taps where the hand points: two colours on the palette.
+  // First a colour of the painting, where the hand points: it becomes the target.
+  expect((await D(page)).target).toBe(-1);
+  await tap(page, await at());
+  expect((await D(page)).target).toBe(0);
+  expect((await D(page)).coach).toBe(1);
+  // Then two taps: two colours on the palette.
   await tap(page, await at());
   await ready(page);
-  expect((await D(page)).coach).toBe(0);
+  expect((await D(page)).coach).toBe(1);
   await tap(page, await at());
-  await expect.poll(async () => (await D(page)).coach, { timeout: 15000 }).toBe(1);
+  await expect.poll(async () => (await D(page)).coach, { timeout: 15000 }).toBe(2);
   expect((await D(page)).totals.filter((x) => x > 0.2).length).toBe(2);
   let d = await D(page);
   expect(d.guide).toBe('stir');
   // Mixing is one drag through both.
   await drag(page, [d.spots[0], d.spots[1], d.middle, d.spots[0], d.middle], 3);
-  await expect.poll(async () => (await D(page)).coach, { timeout: 15000 }).toBe(2);
+  await expect.poll(async () => (await D(page)).coach, { timeout: 15000 }).toBe(3);
   await tap(page, await at());
   d = await D(page);
   expect(d.progress).toBeGreaterThan(0);
@@ -58,7 +63,10 @@ test('a new player lands on the table, and the hand leads to the first painted c
 
 test('the guide can be skipped, and does not come back', async ({ page }) => {
   await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.setState('tutorial'));
+  // A chosen colour stays chosen when the guide is dismissed.
+  await page.locator('.ps-chip').nth(1).click();
   await page.getByRole('button', { name: 'Skip' }).click();
+  expect((await D(page)).target).toBe(1);
   await expect(page.locator('.ps-coach.show')).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.save.data.stats.tutorialSeen)).toBe(true);
 });
@@ -160,7 +168,7 @@ test('canvas and version survive a refresh', async ({ page }) => {
 test('hint, tools and settings work from the studio', async ({ page }) => {
   await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('active-play'));
   await page.locator('.ps-hint').click();
-  await expect(page.locator('.ps-coach.show')).toContainText(/original/);
+  await expect(page.locator('.ps-coach.show')).toContainText(/target/);
   // Wiping the palette can be undone.
   const all = async () => sum((await D(page)).totals), paint = await all();
   await btn(page, 'clean').click();
@@ -178,6 +186,7 @@ test('hint, tools and settings work from the studio', async ({ page }) => {
   // A press on the progress lights up what is left; the keyboard reaches everything.
   await page.locator('.ps-head').click();
   await expect(page.locator('.ps-coach.show')).toContainText(/left to paint/);
+  await page.locator('.ps-head').click();
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press('1');
   await ready(page);
@@ -282,7 +291,7 @@ test('every studio state renders without overlap', async ({ page }) => {
     for (const b of [pic, pal, row]) {
       expect(b.l).toBeGreaterThanOrEqual(0);
       expect(b.r).toBeLessThanOrEqual(vw.width);
-      expect(b.t).toBeGreaterThanOrEqual(Math.min(d.insets.top, info.y + info.height) - 2);
+      expect(b.t).toBeGreaterThanOrEqual(Math.min(info.y + info.height, top.y + top.height) - 2);
       expect(b.b).toBeLessThanOrEqual(vw.height);
       for (const t of await page.locator('.ps-tool, .ps-bar .ps-pill').all()) expect(apart(b, R(await t.boundingBox()), 9), `${state}: a tool covers the table`).toBe(true);
     }

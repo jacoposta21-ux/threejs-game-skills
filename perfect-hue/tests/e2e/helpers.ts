@@ -6,7 +6,7 @@ export type PaintDebug = {
   mode: string; colour: string | null; pouring: boolean; drag: string | null; coach: number; guide: string; undo: number;
   tints: Record<string, string>; zones: (string | null)[]; left: number; zone: number; pigments: number[]; totals: number[];
   progress: number; complete: boolean; animating: boolean; finale: boolean; fidelity: number;
-  insets: { top: number; right: number; bottom: number; left: number };
+  target: number; picking: boolean; marks: number; hover: number; painted: number; groups: { done: number; all: number }[];
   tubes: (Pt & { w: number })[]; spots: Pt[]; middle: Pt; hole: Pt; painting: Rect; palette: Rect; brushTip: Pt; knifeTip: Pt;
 };
 export const D = (page: Page) => page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.paint() as PaintDebug);

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import woodUrl from '../assets/textures/wood.webp';
 import linenUrl from '../assets/textures/canvas.webp';
 import { paintMaterial } from './PaintMaterial';
 import { PIGMENTS } from '../colors/Pigments';
@@ -22,7 +21,10 @@ import { GRID_H, GRID_W, PAINT, PALETTE_ASPECT, WOOD } from './paletteMask';
 export { GRID_W, GRID_H };
 export type ToolKind = 'knife' | 'brush';
 
-export interface Insets { top: number; right: number; bottom: number; left: number }
+/** A place on the screen, in CSS pixels. */
+export interface Box { x: number; y: number; w: number; h: number }
+/** Where the three parts of the table go. What is inside keeps its proportions and is centred. */
+export interface Places { art: Box; pal: Box; tubes: Box }
 
 /** Palette size at scale 1. */
 const PAL_W = 3.9;
@@ -32,6 +34,7 @@ const CANVAS_TOP = 0.13;
 /** Width of the palette-and-tubes block, and depth of the tube row. */
 const BLOCK = 4.1;
 const ROW = 1.02;
+export const SIZES = { BLOCK, ROW, PAL_W, PAL_D };
 /** Window light direction. */
 const SUN = new THREE.Vector3(-4.5, 9, -4);
 const FLOOR = 0;
@@ -43,7 +46,7 @@ function cell(mask: Uint8Array, x: number, y: number): boolean {
 }
 
 // ---------------------------------------------------------------- pictures
-const PICTURES = { palette: 'paletteOak', brush: 'paintbrush', knife: 'paletteKnife' } as const;
+const PICTURES = { palette: 'paletteOak', brush: 'paintbrush', knife: 'paletteKnife', desk: 'desk', linen: 'linen' } as const;
 type PictureKey = keyof typeof PICTURES;
 const pictures = new Map<PictureKey, HTMLImageElement>();
 let loading: Promise<void> | null = null;
@@ -70,44 +73,43 @@ function pictureTexture(k: PictureKey, srgb: boolean): THREE.Texture {
 
 const css = (rgb: readonly number[]) => `rgb(${rgb.map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255)).join(',')})`;
 
-/** Masstone and white tint of a pigment, as printed on its tube. */
-function pigmentCss(id: number): { mass: string; tint: string } {
-  const mix = (white: number) => mixCached(Array.from({ length: PIGMENTS.length }, (_, i) => (i === id ? 1 : 0) + (i === 0 ? white : 0))).rgb;
-  return { mass: css(mix(0)), tint: css(mix(0.35)) };
+/** A pigment straight from its tube. */
+function pigmentCss(id: number): { mass: string } {
+  return { mass: css(mixCached(Array.from({ length: PIGMENTS.length }, (_, i) => (i === id ? 1 : 0))).rgb) };
 }
 
 /** Sleeve wrapped round the tube. The middle of the texture faces up when the tube lies on the desk. */
 function labelTexture(id: number): THREE.CanvasTexture {
   const p = PIGMENTS[id];
-  const { mass, tint } = pigmentCss(id);
+  const { mass } = pigmentCss(id);
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 416;
   const g = c.getContext('2d')!;
-  // The real paint colour in a broad band at the shoulder, its white tint at the foot, as on a colour chart.
-  g.fillStyle = tint;
-  g.fillRect(0, 0, 512, 416);
+  // The paint colour itself over the upper half, ending in a brushed edge on the bare metal.
   g.fillStyle = mass;
-  g.fillRect(0, 0, 512, 84);
-  // Cream label with the name along the tube.
-  g.fillStyle = '#F6EDD8';
-  g.fillRect(0, 84, 512, 314);
-  g.fillStyle = 'rgba(70,45,20,0.55)';
-  g.fillRect(0, 82, 512, 4);
-  g.fillRect(0, 396, 512, 4);
-  g.fillStyle = '#2E2018';
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(512, 0);
+  for (let x = 512; x >= 0; x -= 8) g.lineTo(x, 236 + 9 * Math.sin(x * 0.11 + id) + 7 * Math.sin(x * 0.31 + id * 2) + (x % 24 ? 0 : 7));
+  g.fill();
+  // One short word across the tube, on cream: read without turning the head.
+  g.fillStyle = '#F8F0DD';
+  g.fillRect(0, 78, 512, 112);
+  g.fillStyle = 'rgba(50,30,12,0.35)';
+  g.fillRect(0, 76, 512, 3);
+  g.fillRect(0, 189, 512, 3);
+  g.fillStyle = '#2A1B12';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.translate(257, 241);
-  g.rotate(-Math.PI / 2);
-  // The sleeve is 512 round and 416 long on a tube 1.35 round and 0.59 long: letters are drawn wide to look right.
-  const words = p.name.split(' '), k = 1.86;
-  let size = 36;
+  g.translate(257, 137);
+  // The sleeve is 512 round and 416 long on a tube 1.35 round and 0.59 long: letters are drawn narrow to look right.
+  let size = 82;
   const font = () => (g.font = `800 ${size}px "Nunito Variable", system-ui, sans-serif`);
-  g.scale(k, 1);
+  g.scale(0.54, 1);
   font();
-  while (Math.max(...words.map((x) => g.measureText(x).width)) * k > 304 && --size > 20) font();
-  words.forEach((x, i) => g.fillText(x, 0, (i - (words.length - 1) / 2) * size * 1.02));
+  while (g.measureText(p.short).width * 0.54 > 148 && --size > 40) font();
+  g.fillText(p.short, 0, 3);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -146,9 +148,10 @@ function makeTube(id: number): { group: THREE.Group; body: THREE.Group; tipY: nu
   const seam = new THREE.Mesh(new THREE.BoxGeometry(r * 2.24, 0.06, 0.03), metal);
   seam.position.y = 0.012;
   seam.castShadow = true;
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.004, r * 1.004, L * 0.6, 40, 1, true), new THREE.MeshStandardMaterial({ map: labelTexture(id), roughness: 0.55, metalness: 0.05 }));
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.004, r * 1.004, L * 0.6, 40, 1, true), new THREE.MeshStandardMaterial({ map: labelTexture(id), roughness: 0.46, metalness: 0.05, transparent: true, alphaTest: 0.5 }));
   sleeve.position.y = L * 0.51;
   body.add(tube, seam, sleeve);
+  sleeve.name = 'sleeve';
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.52, r * 0.58, 0.12, 20), new THREE.MeshStandardMaterial({ color: new THREE.Color(pigmentCss(id).mass), roughness: 0.4 }));
   cap.position.y = shoulder + 0.14;
   cap.castShadow = true;
@@ -286,25 +289,14 @@ function clothTexture(): THREE.CanvasTexture {
   g.shadowColor = 'transparent';
   g.save();
   g.clip();
-  // Broad folds, then the weave.
-  for (let i = 0; i < 9; i++) {
-    const x = rnd() * W, w = 40 + rnd() * 90, k = (rnd() - 0.5) * 160, lg = g.createLinearGradient(x, 0, x + w, w * 0.25);
-    lg.addColorStop(0, 'rgba(90,66,40,0)');
-    lg.addColorStop(0.42, 'rgba(90,66,40,0.17)');
-    lg.addColorStop(0.55, 'rgba(255,250,238,0.4)');
-    lg.addColorStop(1, 'rgba(255,250,238,0)');
-    g.fillStyle = lg;
-    g.beginPath();
-    g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w + k, H); g.lineTo(x + k, H);
-    g.fill();
-  }
-  for (let x = 0; x < W; x += 3) {
-    g.fillStyle = `rgba(${rnd() < 0.5 ? '96,74,48' : '255,250,240'},${0.05 + rnd() * 0.15})`;
-    g.fillRect(x, 0, 1.6, H);
-  }
-  for (let y = 0; y < H; y += 3) {
-    g.fillStyle = `rgba(${rnd() < 0.5 ? '96,74,48' : '255,250,240'},${0.05 + rnd() * 0.15})`;
-    g.fillRect(0, y, W, 1.6);
+  // The kit's own linen, mirrored from tile to tile so that no seam shows.
+  const pic = pictures.get('linen')!, tw = H * (pic.width / pic.height);
+  for (let i = 0; i * tw < W; i++) {
+    g.save();
+    g.translate(i % 2 ? (i + 1) * tw : i * tw, 0);
+    g.scale(i % 2 ? -1 : 1, 1);
+    g.drawImage(pic, 0, 0, tw, H);
+    g.restore();
   }
   g.restore();
   // Loose threads.
@@ -370,10 +362,8 @@ export class StudioScene {
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private w = 1;
   private h = 1;
-  insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  private places: Places | null = null;
   private aspect = 1.5;
-  /** Room kept free to the right of the palette, in pixels (tool column on phones). */
-  private side = 0;
   portrait = false;
   /** Camera elevation (radians): almost straight down, so paintings keep their proportions. */
   private readonly TILT = 1.53;
@@ -393,7 +383,10 @@ export class StudioScene {
     // Shadows are redrawn only when a tube moves.
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
-    this.scene.background = new THREE.Color(0x4a2f1c);
+    // The desk is a picture with its own soft light, cropped to the window like a CSS cover: nothing lights it twice.
+    this.desk = pictureTexture('desk', true);
+    this.scene.background = this.desk;
+    this.scene.backgroundIntensity = 0.8;
     this.scene.environment = roomEnvironment(renderer);
     this.scene.environmentIntensity = 0.6;
 
@@ -406,32 +399,23 @@ export class StudioScene {
     this.key.shadow.normalBias = 0.02;
     this.scene.add(this.key, this.key.target);
 
-    // Desk: dark walnut, so that canvas, palette and paint stand out.
-    const grain = new THREE.TextureLoader().load(woodUrl, () => this.invalidate());
-    grain.colorSpace = THREE.SRGBColorSpace;
-    grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
-    grain.anisotropy = 4;
-    grain.repeat.set(2.6, 5.2);
-    grain.rotation = Math.PI / 2;
-    const desk = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), wood(grain, 0.8, [0.19, 0.155, 0.17]));
-    desk.rotation.x = -Math.PI / 2;
-    desk.position.y = FLOOR;
-    desk.receiveShadow = true;
-    this.scene.add(desk);
-    this.sunlight = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: windowTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    this.sunlight.position.y = 0.004;
-    this.scene.add(this.sunlight);
+    // Only the shadows of what lies on the desk are drawn over it.
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ color: 0x1c0f05, opacity: 0.42 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = FLOOR;
+    ground.receiveShadow = true;
+    this.scene.add(ground);
 
     // Linen cloth under the tubes.
     this.cloth = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: clothTexture(), transparent: true, depthWrite: false }));
     this.cloth.receiveShadow = true;
     this.scene.add(this.cloth);
 
-    // The oak palette: the kit's picture, its own outline casting the shadow.
+    // The palette, graded to pale maple: the kit's picture, its own outline casting the shadow.
     const oak = pictureTexture('palette', true);
     const pg = new THREE.PlaneGeometry(PAL_W, PAL_D);
     pg.rotateX(-Math.PI / 2);
-    const board = new THREE.Mesh(pg, wood(oak, 0.7, [0.74, 0.86, 0.82], { transparent: true, alphaTest: 0.35 }));
+    const board = new THREE.Mesh(pg, wood(oak, 0.46, [0.86, 0.96, 0.74], { transparent: true, alphaTest: 0.35 }));
     board.position.y = PAL_TOP;
     board.castShadow = true;
     board.receiveShadow = true;
@@ -455,7 +439,7 @@ export class StudioScene {
     const seg = quality === 'high' ? 0.7 : 0.45;
     const g = new THREE.PlaneGeometry(PAL_W, PAL_D, Math.round(GRID_W * seg), Math.round(GRID_H * seg));
     g.rotateX(-Math.PI / 2);
-    const paint = new THREE.Mesh(g, paintMaterial(this.colorTex, this.normalTex, this.heightTex, GRID_W, GRID_H, SUN));
+    const paint = new THREE.Mesh(g, this.paintMat = paintMaterial(this.colorTex, this.normalTex, this.heightTex, GRID_W, GRID_H, SUN));
     paint.frustumCulled = false;
     paint.renderOrder = 2;
     paint.position.y = PAL_TOP + 0.004;
@@ -473,7 +457,10 @@ export class StudioScene {
     this.scene.add(this.knife.group, this.brush.group);
   }
 
-  private sunlight: THREE.Mesh;
+  private desk: THREE.Texture;
+  private paintMat: THREE.ShaderMaterial;
+  private settling = 0;
+  private support: THREE.Mesh | null = null;
 
   invalidate(): void {
     this.dirty = true;
@@ -484,29 +471,33 @@ export class StudioScene {
     this.aspect = aspect;
     const side = new THREE.TextureLoader().load(linenUrl, () => this.invalidate());
     side.colorSpace = THREE.SRGBColorSpace;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(1, CANVAS_TOP - 0.004, 1), new THREE.MeshLambertMaterial({ map: side, color: 0xf0e8d8 }));
-    frame.position.y = (CANVAS_TOP - 0.004) / 2;
-    frame.scale.set(1.012, 1, 1.012);
+    side.wrapS = side.wrapT = THREE.RepeatWrapping;
+    // The board under the canvas: a narrow cream margin with a bevel (its size is set by the layout).
+    const frame = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: side, color: 0xfff8ea, emissive: 0x6b5f4c }));
     frame.castShadow = true;
+    this.support = frame;
     const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
     face.rotation.x = -Math.PI / 2;
     face.position.y = CANVAS_TOP;
-    this.canvasGroup.add(frame, face);
+    this.scene.add(frame);
+    this.canvasGroup.add(face);
   }
 
   // ------------------------------------------------------------ layout
-  /** `side`: pixels kept free at the right of the palette (phones held upright). */
-  resize(w: number, h: number, insets: Insets, portrait: boolean, side = 0): void {
+  resize(w: number, h: number, places: Places, portrait: boolean): void {
     this.w = Math.max(1, w);
     this.h = Math.max(1, h);
-    this.insets = insets;
+    this.places = places;
     this.portrait = portrait;
-    this.side = side;
     this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(this.w, this.h, false);
     this.canvas.style.width = `${this.w}px`;
     this.canvas.style.height = `${this.h}px`;
     this.camera.aspect = this.w / this.h;
+    // Cover: the picture keeps its proportions, whatever the window's.
+    const img = this.desk.image as { width: number; height: number }, k = (this.w / this.h) / (img.width / img.height);
+    this.desk.repeat.set(Math.min(1, k), Math.min(1, 1 / k));
+    this.desk.offset.set((1 - this.desk.repeat.x) / 2, (1 - this.desk.repeat.y) / 2);
     this.layout();
   }
 
@@ -526,80 +517,56 @@ export class StudioScene {
     return true;
   }
 
-  /**
-   * Everything is placed in a world rectangle with the proportions of the free
-   * area: canvas beside (landscape) or above (portrait) the palette, tubes under it.
-   */
+  /** The screen places, laid on the desk: the world rectangle in view is the window at `px` pixels a unit. */
   private layout(): void {
-    const aw = Math.max(50, this.w - this.insets.left - this.insets.right), ah = Math.max(50, this.h - this.insets.top - this.insets.bottom);
-    let W: number, H: number, px: number;
-    const block = PAL_D + 0.14 + ROW;
-    if (this.portrait) {
-      px = aw / BLOCK;
-      W = BLOCK;
-      H = ah / px;
-      const room = H - ROW - 0.24;
-      // The palette takes the width left by the tool column, but never starves the painting.
-      const pw = Math.min(W - this.side / px, (room - Math.min(2.1, W / this.aspect)) * PALETTE_ASPECT, PAL_W + 0.1);
-      const pd = pw / PALETTE_ASPECT;
-      const maxD = room - pd;
-      const cw = Math.min(W - 0.06, maxD * this.aspect), cd = cw / this.aspect;
-      const spare = Math.max(0, maxD - cd);
-      this.canvasSize.set(cw, cd);
-      this.canvasGroup.position.set(0, 0, -H / 2 + spare * 0.4 + cd / 2 + 0.02);
-      this.pal = { s: pw / PAL_W, x: this.side ? -W / 2 + pw / 2 : 0, z: -H / 2 + spare * 0.75 + cd + 0.12 + pd / 2 };
-      this.placeTubes(0, H / 2 - ROW / 2 - spare * 0.05);
-    } else {
-      px = Math.min(ah / block, (0.45 * aw) / BLOCK);
-      W = aw / px;
-      H = ah / px;
-      // Many tubes on a small screen: the row grows wider, so each stays large enough for a finger.
-      const row = Math.max(BLOCK, Math.min(5, (this.tubes.length * 43) / px + 0.1));
-      const gap = 0.42, maxW = W - row - gap;
-      const cw = Math.min(maxW, H * this.aspect, 7), cd = cw / this.aspect;
-      this.canvasSize.set(cw, cd);
-      // A tall painting leaves room: share it, so the two halves sit together.
-      const slack = maxW - cw;
-      this.canvasGroup.position.set(-W / 2 + slack * 0.5 + cw / 2, 0, 0);
-      this.pal = { s: 1, x: W / 2 - slack * 0.18 - row / 2, z: -block / 2 + PAL_D / 2 };
-      this.placeTubes(this.pal.x, block / 2 - ROW / 2, row);
+    const { art, pal, tubes } = this.places!, px = Math.max(20, Math.max(pal.w / PAL_W, tubes.w / BLOCK)), W = this.w / px, H = this.h / px;
+    const at = (b: Box) => ({ x: (b.x + b.w / 2) / px - W / 2, z: (b.y + b.h / 2) / px - H / 2, w: b.w / px, d: b.h / px });
+    const a = at(art), p = at(pal), t = at(tubes);
+    const cw = Math.min(a.w, a.d * this.aspect), cd = cw / this.aspect;
+    this.canvasSize.set(cw, cd);
+    this.canvasGroup.position.set(a.x, 0, a.z);
+    this.canvasGroup.scale.set(cw, 1, cd);
+    if (this.support) {
+      this.support.geometry.dispose();
+      this.support.geometry = boardGeometry(cw, cd, Math.max(0.035, Math.min(0.06, 7 / px)), CANVAS_TOP - 0.004);
+      this.support.position.set(a.x, 0, a.z);
     }
-    this.canvasGroup.scale.set(this.canvasSize.x, 1, this.canvasSize.y);
-    this.palette.position.set(this.pal.x, 0, this.pal.z);
+    this.pal = { x: p.x, z: p.z, s: Math.min(p.w / PAL_W, p.d / PAL_D) };
+    this.palette.position.set(p.x, 0, p.z);
     this.palette.scale.set(this.pal.s, 1, this.pal.s);
-    // The tools lie by the palette's upper left edge, where its outline leaves the desk free.
-    const p = this.pal;
-    this.brush.rest = { x: p.x - 1.98 * p.s, z: p.z + 0.02, a: -0.1, show: !this.portrait };
-    this.knife.rest = { x: p.x + 1.14, z: p.z + 0.02, a: 0.3, show: !this.portrait };
+    this.placeTubes(t.x, t.z, t.w, t.d);
+    // The tools lie on both sides of the palette, where its outline leaves the desk free.
+    const s = this.pal.s;
+    this.brush.rest = { x: p.x - 1.98 * s, z: p.z + 0.02, a: -0.1, show: !this.portrait };
+    this.knife.rest = { x: p.x + 1.14 * s, z: p.z + 0.02, a: 0.3, show: !this.portrait };
     // Nothing fades out from a place it never had.
-    for (const t of [this.brush, this.knife]) if (!t.rest.show && !t.pressed) t.fade = 0;
+    for (const x of [this.brush, this.knife]) if (!x.rest.show && !x.pressed) x.fade = 0;
     this.key.target.position.set(0, 0, 0);
     this.key.position.copy(SUN);
     const sc = this.key.shadow.camera, R = Math.hypot(W, H) / 2 + 0.4;
     sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = 24;
     sc.updateProjectionMatrix();
-    this.sunlight.scale.set(Math.max(W, H) * 1.5, 1, Math.max(W, H) * 1.5);
     this.renderer.shadowMap.needsUpdate = true;
     this.frameRect(W, H);
   }
 
-  private placeTubes(cx: number, z: number, row = BLOCK): void {
-    const n = this.tubes.length, pitch = Math.min(0.62, (row - 0.1) / n), size = Math.min(1, (pitch * 0.93) / (TUBE_R * 2));
+  private placeTubes(cx: number, z: number, row: number, depth: number): void {
+    const n = this.tubes.length, pitch = Math.min(0.66, (row - 0.1) / n), size = Math.min(1, (pitch * 0.9) / (TUBE_R * 2), (depth - 0.02) / TUBE_L);
     this.tubes.forEach((t, i) => {
       t.size = size;
       // A slightly uneven row reads as laid by hand.
-      t.rest.set(cx + (i - (n - 1) / 2) * pitch, TUBE_R * size + 0.012, z + TUBE_L * 0.5 + (i % 2 ? 0.014 : -0.014));
+      t.rest.set(cx + (i - (n - 1) / 2) * pitch, TUBE_R * size + 0.012, z + TUBE_L * size * 0.5 + (i % 2 ? 0.014 : -0.014));
       t.yaw = (((i * 37) % 7) - 3) * 0.008;
     });
     this.pitch = pitch;
     this.cloth.position.set(cx, 0.007, z + 0.02);
-    this.cloth.scale.set(Math.min(row + 0.1, n * pitch + 0.3), 1, ROW + 0.1);
+    this.cloth.scale.set(Math.min(row + 0.1, n * pitch + 0.3), 1, Math.min(depth, TUBE_L * size) + 0.14);
   }
   private pitch = 0.5;
 
-  /** Put the world rectangle W × H (centred on the origin) exactly in the free area. */
+  /** Put the world rectangle W × H (centred on the origin) exactly in the window. */
   private frameRect(W: number, H: number): void {
-    const aw = Math.max(50, this.w - this.insets.left - this.insets.right), ah = Math.max(50, this.h - this.insets.top - this.insets.bottom);
+    const aw = this.w, ah = this.h;
     const cam = this.camera, dir = new THREE.Vector3(0, Math.sin(this.TILT), Math.cos(this.TILT));
     cam.clearViewOffset();
     const pts = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3((x * W) / 2, 0.1, (z * H) / 2));
@@ -618,9 +585,14 @@ export class StudioScene {
       else lo = m;
     }
     const b = proj(hi);
-    cam.setViewOffset(this.w, this.h, (b.x0 + b.x1) / 2 - this.insets.left - aw / 2, (b.y0 + b.y1) / 2 - this.insets.top - ah / 2, this.w, this.h);
+    cam.setViewOffset(this.w, this.h, (b.x0 + b.x1) / 2 - aw / 2, (b.y0 + b.y1) / 2 - ah / 2, this.w, this.h);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    // Each tube lies turned so that its name faces the eye.
+    for (const t of this.tubes) {
+      const label = t.body.getObjectByName('sleeve');
+      if (label) label.rotation.y = -Math.atan2(t.rest.x - cam.position.x, cam.position.y);
+    }
     this.invalidate();
   }
 
@@ -776,6 +748,13 @@ export class StudioScene {
     this.invalidate();
   }
 
+  /** A portion has landed at (x, y) on the palette grid: it gives a little, then rests. */
+  settle(x: number, y: number): void {
+    if (this.still) return;
+    this.settling = 1;
+    this.paintMat.uniforms.uSettle.value.set(x, y, 0);
+  }
+
   // ------------------------------------------------------------ frame
   /** Advance animations and draw. Returns true while something is still moving. */
   frame(dt: number): boolean {
@@ -787,6 +766,13 @@ export class StudioScene {
     for (const t of this.tubes) tubes = this.animateTube(t, dt) || tubes;
     tools = this.animateTool(this.knife, dt) || tools;
     tools = this.animateTool(this.brush, dt) || tools;
+    let soft = false;
+    if (this.settling > 0) {
+      this.settling = Math.max(0, this.settling - Math.min(dt, 0.05) / 0.6);
+      const t = 1 - this.settling;
+      this.paintMat.uniforms.uSettle.value.z = this.settling ? 0.13 * Math.exp(-t * 4.5) * Math.cos(t * 13) : 0;
+      soft = this.dirty = true;
+    }
     if (tubes) this.renderer.shadowMap.needsUpdate = true;
     if (tubes || tools) this.dirty = true;
     this.drawn = this.dirty;
@@ -794,7 +780,7 @@ export class StudioScene {
       this.renderer.render(this.scene, this.camera);
       this.dirty = false;
     }
-    return tubes || tools;
+    return tubes || tools || soft;
   }
 
   private glide(from: number, to: number, dt: number, rate: number): number {
@@ -855,6 +841,7 @@ export class StudioScene {
 
   /** Free this table's GPU memory (the renderer is shared and stays). */
   dispose(): void {
+    this.desk.dispose();
     const mats = new Set<THREE.Material>();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -875,23 +862,28 @@ export class StudioScene {
   }
 }
 
-/** Light falling through a paned window, as a soft pattern on the desk. */
-function windowTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, 256, 256);
-  g.filter = 'blur(5px)';
-  g.setTransform(1, 0.16, -0.62, 1, 92, -14);
-  const lg = g.createLinearGradient(0, 0, 256, 200);
-  lg.addColorStop(0, 'rgba(255,196,120,0.36)');
-  lg.addColorStop(1, 'rgba(255,186,110,0.1)');
-  g.fillStyle = lg;
-  for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) g.fillRect(x * 92, y * 58, 80, 50);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+/** A flat board with a bevelled edge: `m` is the margin it leaves round a w × d canvas, `y` its height. */
+function boardGeometry(w: number, d: number, m: number, y: number): THREE.BufferGeometry {
+  const rings: [number, number, number][] = [[w / 2 + m * 0.55, d / 2 + m * 0.55, y], [w / 2 + m, d / 2 + m, y - m * 0.5], [w / 2 + m, d / 2 + m, 0]];
+  const pos: number[] = [], uv: number[] = [];
+  const quad = (a: number[], b: number[], c: number[], e: number[]) => {
+    for (const p of [a, b, c, a, c, e]) {
+      pos.push(p[0], p[1], p[2]);
+      uv.push(p[0] * 2.4, p[2] * 2.4 + p[1]);
+    }
+  };
+  const at = ([x, z, h]: [number, number, number]) => [[-x, h, -z], [-x, h, z], [x, h, z], [x, h, -z]];
+  const top = at(rings[0]);
+  quad(top[0], top[1], top[2], top[3]);
+  for (let r = 0; r < 2; r++) {
+    const a = at(rings[r]), b = at(rings[r + 1]);
+    for (let i = 0; i < 4; i++) quad(a[i], b[i], b[(i + 1) % 4], a[(i + 1) % 4]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** Room reflections for the metal of the tubes and tools: built once per renderer. */

@@ -30,6 +30,8 @@ export const KIT_FILES = {
   paletteOak: 'props/palette-oak.webp',
   paletteKnife: 'props/palette-knife.webp',
   paintbrush: 'props/paintbrush.webp',
+  desk: 'table/desk.webp',
+  linen: 'table/linen.webp',
   iconSettings: 'ui/icon-settings.webp',
 } as const;
 

@@ -37,6 +37,8 @@ export interface Settings {
   livePreview: boolean;
   /** Kept from v6 saves (strokes are always guided by the zones now). */
   guided: boolean;
+  /** Marks on the areas still to paint. */
+  marks: boolean;
 }
 
 /** A saved version of a painting: the player's colour per region (regions not listed keep the original). */
@@ -99,7 +101,7 @@ export function defaultSave(): SaveData {
     days: [],
     moods: [],
     frame: 'oak',
-    settings: { sfx: 0.8, music: 0.4, reducedMotion: false, highContrast: false, showNumbers: true, quality: 'auto', holdToPour: true, appearance: 'light', colorHints: true, livePreview: true, guided: true },
+    settings: { sfx: 0.8, music: 0.4, reducedMotion: false, highContrast: false, showNumbers: true, quality: 'auto', holdToPour: true, appearance: 'light', colorHints: true, livePreview: true, guided: true, marks: false },
     stats: { pours: 0, colorsRestored: 0, tutorialSeen: false, hintsUsed: 0, paintingsCompleted: 0 },
   };
 }
@@ -181,6 +183,7 @@ export function sanitize(raw: unknown, catalog?: CatalogInfo): SaveData {
     colorHints: bool(s.colorHints, true),
     livePreview: bool(s.livePreview, true),
     guided: bool(s.guided, true),
+    marks: bool(s.marks, false),
   };
   const m = obj(r.meta);
   d.meta = {
