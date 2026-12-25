@@ -746,7 +746,11 @@ export class PaintStudio {
       if (!far && !d.out) return;
       const p = s.pickPalette(cx, cy);
       if (this.pour) {
-        if (p && d.out) [this.pour.x, this.pour.y] = [p.x, p.y];
+        // Also when it had already begun to flow in its own place: a tube in the hand goes where the hand goes.
+        if (p) {
+          d.out = true;
+          [this.pour.x, this.pour.y] = [p.x, p.y];
+        }
         return;
       }
       // Dragged off its place: it pours where it reaches the palette.

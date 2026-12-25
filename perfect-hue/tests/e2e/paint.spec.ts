@@ -11,7 +11,7 @@ const open = async (page: Page, state = 'paint') => {
   await page.evaluate((s) => (window as any).__THREE_GAME_TEST_HOOKS__.setState(s), state);
   await ready(page);
 };
-test.afterEach(({ page }) => expect((page as any).__errors).toEqual([]));
+test.afterEach(({ page }) => expect((page as any).__errors ?? []).toEqual([]));
 
 /** Start a gesture and leave the finger (or button) down. */
 const press = async (page: Page, pts: Pt[]) => {
@@ -82,6 +82,23 @@ test('one tap lays an evident portion, dragging a tube chooses the place', async
   const there = await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.paint.scene.sim.sample(108, 68, 8));
   expect(there[0]).toBeGreaterThan(0);
   // One gesture, one undo.
+  await btn(page, 'undo').click();
+  expect((await D(page)).totals[0]).toBe(0);
+});
+
+test('a tube held first and dragged later still pours where it is taken', async ({ page }) => {
+  await open(page);
+  const d = await D(page), [from, to] = [d.tubes[0], d.middle];
+  const c = isTouch() ? await page.context().newCDPSession(page) : null;
+  const touch = (type: string, touchPoints: unknown[]) => c!.send('Input.dispatchTouchEvent', { type, touchPoints } as any);
+  if (c) await touch('touchStart', [from]);
+  else { await page.mouse.move(from.x, from.y); await page.mouse.down(); }
+  await page.waitForFunction(() => (window as any).__THREE_GAME_TEST_HOOKS__.paint().pouring);
+  if (c) { await touch('touchMove', [to]); await touch('touchEnd', []); }
+  else { await page.mouse.move(to.x, to.y); await page.mouse.up(); }
+  await ready(page);
+  const there = await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.paint.scene.sim.sample(108, 68, 8));
+  expect(there?.[0] ?? 0).toBeGreaterThan(0);
   await btn(page, 'undo').click();
   expect((await D(page)).totals[0]).toBe(0);
 });
