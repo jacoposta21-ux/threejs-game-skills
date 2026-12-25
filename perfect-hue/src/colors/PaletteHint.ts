@@ -22,10 +22,10 @@ export function paletteHint(mix: readonly number[] | null, recipe: readonly numb
   const total = mix ? mix.reduce((s, v) => s + v, 0) : 0;
   if (!mix || total <= 0) {
     const parts = recipe.map((u, p) => [u, p] as const).filter(([u]) => u > 0).sort((a, b) => b[0] - a[0]);
-    return { text: `To come close to the original: ${parts.map(([u, p]) => `${u} ${PIGMENTS[p].name}`).join(' + ')}.`, pigment: parts[0]?.[1] };
+    return { text: `To come close to the target: ${parts.map(([u, p]) => `${u} ${PIGMENTS[p].name}`).join(' + ')}.`, pigment: parts[0]?.[1] };
   }
   const base = deltaE2000(mixPigments(mix as number[]).lab, original);
-  if (base < 1.5) return { text: 'This is already almost the original colour.' };
+  if (base < 1.5) return { text: 'This is already almost the target colour.' };
   let best = base, pigment = -1, word = '', share = 0;
   for (const p of available) for (const [f, w] of SHARES) {
     const m = mix.slice();
@@ -35,7 +35,7 @@ export function paletteHint(mix: readonly number[] | null, recipe: readonly numb
   }
   if (pigment < 0) {
     const parts = recipe.map((u, p) => [u, p] as const).filter(([u]) => u > 0).sort((a, b) => b[0] - a[0]);
-    return { text: `For the original colour, a fresh mix works better: ${parts.map(([u, p]) => `${u} ${PIGMENTS[p].name}`).join(' + ')}.`, pigment: parts[0]?.[1] };
+    return { text: `For the target colour, a fresh mix works better: ${parts.map(([u, p]) => `${u} ${PIGMENTS[p].name}`).join(' + ')}.`, pigment: parts[0]?.[1] };
   }
-  return { text: `${word} ${PIGMENTS[pigment].name} would bring it closer to the original.`, pigment, share };
+  return { text: `${word} ${PIGMENTS[pigment].name} would bring it closer to the target.`, pigment, share };
 }

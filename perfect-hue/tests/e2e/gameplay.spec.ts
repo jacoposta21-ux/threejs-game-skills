@@ -271,6 +271,14 @@ test('a new version starts on a bare canvas and never loses the finished one', a
   expect((await D(page)).progress).toBe(0);
 });
 
+test('no style is lost on the way to the page', async ({ page }) => {
+  // The minifier once emptied a declaration: the round buttons came out square, in the packaged game only.
+  await page.evaluate(async () => (window as any).__THREE_GAME_TEST_HOOKS__.setState('active-play'));
+  const b = await page.locator('.ps-top .icon-btn').first().evaluate((e) => { const c = getComputedStyle(e); return [c.borderImageSource, c.backgroundImage]; });
+  expect(b[0]).toBe('none');
+  expect(b[1]).toContain('url(');
+});
+
 test('every studio state renders without overlap', async ({ page }) => {
   for (const state of ['tutorial', 'active-play', 'portrait-work']) {
     await page.evaluate(async (st) => (window as any).__THREE_GAME_TEST_HOOKS__.setState(st), state);

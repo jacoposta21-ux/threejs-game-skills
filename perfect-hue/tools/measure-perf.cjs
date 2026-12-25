@@ -9,8 +9,8 @@ const { chromium } = require('playwright');
 (async () => {
   const w = +(process.argv[2] || 1366), h = +(process.argv[3] || 768);
   const b = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await b.newPage({ viewport: { width: w, height: h } });
-  await p.goto('http://127.0.0.1:5188/?nosdk&menu');
+  const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: +(process.env.DPR || 1) });
+  await p.goto(`${process.env.BASE || 'http://127.0.0.1:5188'}/?nosdk&menu`);
   await p.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__);
   await p.evaluate(() => window.__THREE_GAME_TEST_HOOKS__.setState('active-play'));
   const result = await p.evaluate(async () => {
@@ -20,10 +20,13 @@ const { chromium } = require('playwright');
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const sample = async (ms, step) => {
       const f0 = R.info.render.frame, t0 = performance.now();
-      let cpu = 0, n = 0;
-      while (performance.now() - t0 < ms) { const a = performance.now(); step?.(n++); cpu += performance.now() - a; await new Promise((r) => requestAnimationFrame(r)); }
+      const gaps = [];
+      let cpu = 0, n = 0, last = t0;
+      while (performance.now() - t0 < ms) { const a = performance.now(); step?.(n++); cpu += performance.now() - a; await new Promise((r) => requestAnimationFrame(r)); const now = performance.now(); gaps.push(now - last); last = now; }
+      gaps.sort((a, b) => a - b);
+      const at = (q) => +(gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))] ?? 0).toFixed(1);
       const s = (performance.now() - t0) / 1000;
-      return { drawnPerSec: +((R.info.render.frame - f0) / s).toFixed(1), stepsPerSec: +(n / s).toFixed(1), simMsPerStep: +(cpu / Math.max(1, n)).toFixed(2) };
+      return { drawnPerSec: +((R.info.render.frame - f0) / s).toFixed(1), stepsPerSec: +(n / s).toFixed(1), frameMsP50: at(0.5), frameMsP95: at(0.95), simMsPerStep: +(cpu / Math.max(1, n)).toFixed(2) };
     };
     P.adaptive = false;
     await sleep(2500);

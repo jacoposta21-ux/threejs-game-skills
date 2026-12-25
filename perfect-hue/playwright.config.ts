@@ -14,11 +14,12 @@ export default defineConfig({
     // Set PW_CHROMIUM to a preinstalled Chromium binary when the pinned
     // Playwright browser download is unavailable (e.g. sandboxed CI images).
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
-    baseURL: 'http://127.0.0.1:5188',
+    // PW_BASE: the same tests on another server, such as a production build made with `--mode hooks`.
+    baseURL: process.env.PW_BASE ?? 'http://127.0.0.1:5188',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  webServer: {
+  webServer: process.env.PW_BASE ? undefined : {
     command: 'npm run dev',
     url: 'http://127.0.0.1:5188',
     // Reuse a dev server that is already running for the canvas inspector;

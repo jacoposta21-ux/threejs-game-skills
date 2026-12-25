@@ -28,7 +28,7 @@ async function boot(): Promise<void> {
   await app.initPlatform();
   if (bar) bar.style.transition = '';
   setProgress(1);
-  if (import.meta.env.DEV) await import('./testing/TestHooks').then((m) => m.installTestHooks(app));
+  if (import.meta.env.DEV || __TEST_HOOKS__) await import('./testing/TestHooks').then((m) => m.installTestHooks(app));
   await new Promise((r) => setTimeout(r, 200));
   app.cg.loadingStop();
   app.ready();

@@ -1,0 +1,130 @@
+{
+ "version": 7,
+ "meta": {
+  "savedAt": 1798194339676,
+  "rev": 4,
+  "lineage": "iyggs6wymy2uhay4"
+ },
+ "restoration": {
+  "fine-wind": {
+   "groups": {
+    "0": 41.3,
+    "1": 38.8,
+    "2": 72.1
+   },
+   "jars": {},
+   "current": 0,
+   "started": "2026-12-25T10:25:37.899Z",
+   "tints": {
+    "0": "#C8553D",
+    "1": "#2A6F77",
+    "2": "#E9C46A"
+   },
+   "completed": "2026-12-25T10:25:37.900Z",
+   "version": "c-my2uhb3g"
+  },
+  "great-wave": {
+   "groups": {
+    "0": 94.8,
+    "1": 93.3,
+    "2": 94.6
+   },
+   "jars": {},
+   "current": 0,
+   "started": "2026-12-25T10:25:37.941Z",
+   "tints": {
+    "0": "#273C51",
+    "1": "#897E7A",
+    "2": "#F4E4BE"
+   },
+   "completed": "2026-12-25T10:25:37.941Z",
+   "version": "c-my2uhb4m"
+  },
+  "starry-night": {
+   "groups": {
+    "0": 43.2,
+    "1": 59.6,
+    "2": 21.4
+   },
+   "jars": {},
+   "current": 0,
+   "started": "2026-12-25T10:25:38.024Z",
+   "tints": {
+    "0": "#C8553D",
+    "1": "#2A6F77",
+    "2": "#E9C46A",
+    "3.0": "#F64731"
+   }
+  }
+ },
+ "lastArt": "starry-night",
+ "creations": [
+  {
+   "id": "c-my2uhb3g",
+   "art": "fine-wind",
+   "name": "My version",
+   "tints": {
+    "0": "#C8553D",
+    "1": "#2A6F77",
+    "2": "#E9C46A"
+   },
+   "date": "2026-12-25T10:25:37.900Z"
+  },
+  {
+   "id": "c-my2uhb4m",
+   "art": "great-wave",
+   "name": "My version",
+   "tints": {
+    "0": "#273C51",
+    "1": "#897E7A",
+    "2": "#F4E4BE"
+   },
+   "date": "2026-12-25T10:25:37.942Z"
+  },
+  {
+   "id": "c-my2uhb5q",
+   "art": "starry-night",
+   "name": "My version",
+   "tints": {
+    "0": "#C8553D",
+    "1": "#2A6F77",
+    "2": "#E9C46A",
+    "3": "#6B4E8C",
+    "4": "#A9C27A",
+    "5": "#D98BA0"
+   },
+   "date": "2026-12-25T10:25:37.982Z"
+  }
+ ],
+ "daily": {
+  "day": "2026-12-25",
+  "art": "wanderer",
+  "next": "potato-eaters"
+ },
+ "days": [
+  "2026-12-20",
+  "2026-12-21"
+ ],
+ "moods": [],
+ "frame": "oak",
+ "settings": {
+  "sfx": 0.8,
+  "music": 0.15,
+  "reducedMotion": false,
+  "highContrast": false,
+  "showNumbers": false,
+  "quality": "auto",
+  "holdToPour": true,
+  "appearance": "light",
+  "colorHints": true,
+  "livePreview": true,
+  "guided": true
+ },
+ "stats": {
+  "pours": 0,
+  "colorsRestored": 0,
+  "tutorialSeen": true,
+  "hintsUsed": 0,
+  "paintingsCompleted": 0
+ }
+}

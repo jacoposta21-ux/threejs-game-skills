@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SaveManager, SAVE_KEY, SAVE_VERSION, defaultSave, sanitize, chooseSave, type CatalogInfo } from '../../src/services/SaveManager';
+import previous from '../fixtures/save-previous-release.json';
+import { ARTWORKS } from '../../src/art/ArtworkDB';
+import { canvasTints } from '../../src/art/Progression';
 import { CrazyGamesService, type CGSdk } from '../../src/services/CrazyGamesService';
 
 const CAT: CatalogInfo = { groups: { 'starry-night': 6, 'great-wave': 6, ok: 4 }, jarCapacity: 16 };
@@ -46,6 +49,24 @@ describe('save system', () => {
     expect(b.data.creations).toEqual(a.data.creations);
     expect(b.data.settings.music).toBe(0.1);
     expect(b.data.settings.livePreview).toBe(false);
+  });
+
+  it('a save written by the previous release opens with everything in it', () => {
+    const st = new MemStorage();
+    st.setItem(SAVE_KEY, JSON.stringify(previous));
+    const cat = { groups: Object.fromEntries(ARTWORKS.map((a) => [a.id, a.groups.length])), jarCapacity: 16 };
+    const d = new SaveManager(null, st, cat).data as unknown as typeof previous & { settings: { marks: boolean } };
+    expect(Object.keys(d.restoration).sort()).toEqual(Object.keys(previous.restoration).sort());
+    for (const [id, was] of Object.entries(previous.restoration) as [keyof typeof previous.restoration, { tints: Record<string, string> }][]) {
+      expect(d.restoration[id].tints).toEqual(was.tints);
+      const a = ARTWORKS.find((x) => x.id === id)!;
+      expect(Object.values(canvasTints(a, d.restoration[id] as never)).length).toBeGreaterThan(0);
+    }
+    expect(d.creations).toEqual(previous.creations);
+    expect(d.days).toEqual(previous.days);
+    expect(d.lastArt).toBe('starry-night');
+    // Old settings are kept, the new one starts switched off.
+    expect(d.settings).toMatchObject({ ...previous.settings, marks: false });
   });
 
   it('survives corrupt JSON and keeps a backup', () => {

@@ -8,8 +8,8 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const VIEWPORTS = [[1920, 1080], [1366, 768], [1024, 768], [800, 450], [768, 1024], [844, 390], [667, 375], [390, 844], [375, 667], [360, 640], [907, 510]];
 // [label, art id, all works finished]: few pigments and zones; many zones; the tallest work; every pigment unlocked.
-const CASES = [['first-work', 'fine-wind', false], ['many-zones', 'moulin-galette', false], ['portrait-work', 'pearl-earring', false], ['all-unlocked', 'starry-night', true]];
-const out = process.argv[2] || 'artifacts/pass-14/viewports';
+const CASES = [['first-work', 'fine-wind', false], ['many-zones', 'moulin-galette', false], ['portrait-work', 'pearl-earring', false], ['tallest', 'mona-lisa', false], ['all-unlocked', 'starry-night', true]];
+const out = process.argv[2] || 'artifacts/pass-15/viewports';
 async function sweep(b, [w, h]) {
   const report = [], errors = [];
   const touch = w < 1000;
@@ -32,8 +32,8 @@ async function sweep(b, [w, h]) {
       const top = box('.ps-top'), info = box('.ps-info'), bar = box('.ps-bar');
       const R = (b) => ({ l: b.left ?? b.x, t: b.top ?? b.y, r: b.right ?? b.x + b.w, b: b.bottom ?? b.y + b.h });
       const apart = (a, b, m) => a.r <= b.l + m || b.r <= a.l + m || a.b <= b.t + m || b.b <= a.t + m;
-      const w = d.tubes[0].w, table = [R(d.painting), R(d.palette), { l: d.tubes[0].x - w / 2, r: d.tubes.at(-1).x + w / 2, t: d.tubes[0].y - w * 0.75, b: d.tubes[0].y + w * 0.75 }];
-      const hud = [top, info, ...[...document.querySelectorAll('.ps-bar button')].map((x) => x.getBoundingClientRect())].map(R);
+      const w = d.tubes[0].w, table = [R(d.painting), R(d.palette), { l: d.tubes[0].x - w / 2, r: d.tubes.at(-1).x + w / 2, t: d.tubes[0].y - Math.min(w, 96) * 0.75, b: d.tubes[0].y + Math.min(w, 96) * 0.75 }];
+      const hud = [top, info, ...[...document.querySelectorAll('.ps-bar button, .ps-card, .ps-look button')].map((x) => x.getBoundingClientRect())].map(R);
       const covered = table.flatMap((t, i) => hud.filter((q) => !apart(t, q, 9)).map(() => ['painting', 'palette', 'tubes'][i]));
       const buttons = [...document.querySelectorAll('.paint-screen button')].filter((x) => x.offsetParent !== null);
       const rects = buttons.map((x) => x.getBoundingClientRect());
@@ -45,9 +45,9 @@ async function sweep(b, [w, h]) {
         covered, onScreen: table.every((t) => t.l >= -1 && t.r <= innerWidth + 1 && t.t >= 0 && t.b <= innerHeight + 1), apart: apart(table[0], table[1], 1),
         paletteWidthPx: Math.round(d.palette.w), canvasWidthPx: Math.round(d.painting.w),
         minTubeSpacingPx: Math.round(w),
-        smallButtons: rects.filter((q, i) => (q.width < 43.9 || q.height < 43.9) && !buttons[i].matches('.ps-orig')).length,
-        unnamedButtons: buttons.filter((x) => !(x.getAttribute('aria-label') || x.textContent.trim())).length,
-        clippedLabels: [...document.querySelectorAll('.ps-bar .lbl')].filter((l) => l.scrollWidth > l.parentElement.clientWidth + 1).length,
+        smallButtons: rects.filter((q, i) => (q.width < 43.9 || q.height < 43.9) && !buttons[i].matches('.ps-scroll')).length,
+        unnamedButtons: buttons.filter((x) => !x.matches('.ps-scroll') && !(x.getAttribute('aria-label') || x.textContent.trim())).length,
+        clippedLabels: [...document.querySelectorAll('.ps-bar .lbl, .ps-look .lbl')].filter((l) => l.scrollWidth > l.parentElement.clientWidth + 1).length,
       };
     }, [id, all]);
     const shot = `${out}/${w}x${h}-${label}.png`;

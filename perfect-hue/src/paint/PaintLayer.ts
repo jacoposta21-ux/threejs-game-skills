@@ -160,9 +160,9 @@ void main() {
     // The map holds the distance to the outline in cells of four mask pixels: here it becomes CSS pixels.
     float cell = 4.0 / max(1e-5, length(dFdx(t * uSize))) / uPx;
     vec2 g = texture2D(uGuide, t).rg, e = abs(g * 255.0 - 128.0) / 16.0 * cell, there = step(0.002, g);
-    float aa1 = 0.5 / uPx;
-    col = mix(col, vec3(0.13, 0.07, 0.03), smoothstep(2.6 + aa1, 2.6 - aa1, e.x) * 0.7 * there.x);
-    col = mix(col, vec3(1.0, 0.91, 0.62), smoothstep(1.2 + aa1, 1.2 - aa1, e.x) * there.x);
+    float aa1 = 0.5 / uPx, wide = 1.2 + 0.7 * uLeft;
+    col = mix(col, vec3(0.13, 0.07, 0.03), smoothstep(wide + 1.4 + aa1, wide + 1.4 - aa1, e.x) * 0.7 * there.x);
+    col = mix(col, vec3(1.0, 0.91, 0.62), smoothstep(wide + aa1, wide - aa1, e.x) * there.x);
     // The zone under the pointer: thinner, white.
     col = mix(col, vec3(0.1, 0.06, 0.03), smoothstep(1.7 + aa1, 1.7 - aa1, e.y) * 0.5 * there.y);
     col = mix(col, vec3(1.0), smoothstep(0.7 + aa1, 0.7 - aa1, e.y) * there.y);

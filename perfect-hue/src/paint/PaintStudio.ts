@@ -442,7 +442,7 @@ export class PaintStudio {
       const G = 6, ww = w - 2 * G, px = Math.min(ww / BLOCK, 150), row = Math.round(ROW * px * Math.min(1, 5.4 / s.tubes.length + 0.16, H < 700 ? 0.8 : 1));
       const foot = H - B - 4 - row, top = beside ? bottom(this.top) + G : bottom(this.info) + G;
       const strip = beside ? 0 : size(this.strip).height + 10;
-      const full = Math.min(ww / asp, H * 0.62), bar = size(this.bar), least = 0.66 * ww, tools = 4 * 44 + 3 * 4;
+      const full = Math.min(ww / asp, H * 0.62), bar = size(this.bar), least = Math.min(0.66 * ww, 380), tools = 4 * 44 + 3 * 4;
       // The tools go under the palette when the screen is tall enough for it, beside it otherwise.
       const under = !beside && foot - top - strip - full - (bar.height + 10) >= ((ww * 0.92) / PAL_W) * PAL_D;
       cls.toggle('column', !under);
@@ -484,7 +484,7 @@ export class PaintStudio {
       const need = Math.max(Math.min(lw, this.chips.length * (side ? 47 : 58) + size(this.strip.lastElementChild as HTMLElement).width + 34), Math.min(aw, lw));
       place(this.strip, x0 + (lw - Math.min(need, lw)) / 2, art.y + ah + gap, Math.min(need, lw));
       if (side) place(this.bar, x1 - bar.width, topR + Math.max(0, (low - topR - bar.height) / 2));
-      else place(this.bar, rx + (rw - bar.width) / 2, tubes.y + tubes.h + 10 + spare * 0.2);
+      else place(this.bar, Math.min(rx + (rw - bar.width) / 2, x1 - bar.width), tubes.y + tubes.h + 10 + spare * 0.2);
     }
     s.resize(w, H, { art, pal, tubes }, portrait);
     const r = s.paintingRect();
@@ -495,7 +495,7 @@ export class PaintStudio {
     if (!wide) {
       this.coachEl.style.left = `${Math.round(pal.x + pal.w / 2)}px`;
       this.coachEl.style.top = `${Math.round(line || tubes.y - 6)}px`;
-      this.coachEl.style.maxWidth = `${Math.round(Math.min(pal.w + (portrait ? 20 : 0), 460))}px`;
+      this.coachEl.style.maxWidth = `${Math.round(Math.min(pal.w, 460))}px`;
     } else this.coachEl.style.cssText = '';
     this.movePin();
     this.showChip(false);
@@ -1473,7 +1473,7 @@ export class PaintStudio {
       h('div', { class: 'pf-pair' }, fig(orig, 'Original'), fig(reveal, name ?? 'Your version')),
       h('div', { class: 'pf-stats' },
         h('div', {}, h('span', {}, 'Completion'), h('b', {}, '100%')),
-        this.showSimilarity ? h('div', {}, h('span', {}, fid.total < 70 ? 'Your own palette' : 'Colour fidelity'), h('b', {}, fid.total < 70 ? `${formatAccuracy(fid.total)} like the original` : formatAccuracy(fid.total))) : null),
+        this.showSimilarity ? h('div', {}, h('span', {}, fid.total < 70 ? 'Shared with the original' : 'Colour fidelity'), h('b', {}, formatAccuracy(fid.total))) : null),
       end.moods.length ? h('div', { class: 'pf-moods' }, h('span', {}, 'Mood'), ...end.moods.map((x) => h('b', { class: x.fresh ? 'new' : '', style: `--c:${x.color}` }, x.name, x.fresh ? h('i', {}, 'New') : null)))
         : h('p', { class: 'pf-note' }, 'Faithful or reinvented, every finished painting counts the same.'),
       end.lines.length ? h('ul', { class: 'pf-lines' }, ...end.lines.map((l) => h('li', { class: l.good ? 'good' : '' }, svg(l.icon), h('span', {}, l.text)))) : '',

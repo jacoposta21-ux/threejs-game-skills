@@ -75,6 +75,39 @@ describe('PaintSim', () => {
   });
 });
 
+describe('the hand on the knife', () => {
+  const stroke = (haste: number) => {
+    const s = new PaintSim(96, 64, [0, 1, 2, 3, 4], () => true);
+    s.deposit(2, 30, 26, 2, 5);
+    s.deposit(4, 30, 38, 2, 5);
+    s.bladeDown(24, 32);
+    for (let x = 24; x <= 74; x += 2) s.bladeMove(x, 32, haste);
+    s.bladeUp();
+    return s;
+  };
+  it('a quick sweep keeps the colours in longer veins than a slow one, and neither loses paint', () => {
+    const slow = stroke(0), fast = stroke(1);
+    // How different the two sides of the smear still are, half way along.
+    const apart = (s: PaintSim) => {
+      const share = (y: number) => { const m = s.sample(56, y, 4)!; return m[2] / (m[2] + m[4]); };
+      return Math.abs(share(25) - share(39));
+    };
+    expect(apart(fast)).toBeGreaterThan(apart(slow) * 1.05);
+    for (const s of [slow, fast]) expect(s.totals().reduce((a, b) => a + b, 0)).toBeCloseTo(4, 3);
+  });
+  it('a dollop is not a perfect disc', () => {
+    const s = new PaintSim(96, 64, [0, 1], () => true);
+    s.deposit(0, 48, 32, 2.4, 9);
+    const reach = Array.from({ length: 24 }, (_, k) => {
+      const a = (k / 24) * Math.PI * 2;
+      let r = 0;
+      while (r < 24 && s.amountAt(48 + Math.cos(a) * r, 32 + Math.sin(a) * r) > 0.002) r += 0.25;
+      return r;
+    });
+    expect(Math.max(...reach) / Math.min(...reach)).toBeGreaterThan(1.12);
+  });
+});
+
 describe('undo on the palette', () => {
   it('restores a snapshot exactly and knows when the palette is empty', () => {
     const s = new PaintSim(96, 64, [0, 1, 2, 3, 4], () => true);
