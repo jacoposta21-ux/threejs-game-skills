@@ -14,6 +14,7 @@ npm run pacing -- 20 0.6 # bot plays 20 full runs and prints the economy curve (
 npm run package          # release/gobbleworm-basic.zip and gobbleworm-full.zip
 node scripts/media.mjs covers              # store covers from the real game (dev server must be up)
 node scripts/media.mjs video 1920x1080     # preview clip; also 1080x1620
+node scripts/gameplay.mjs 1                  # 28 s gameplay with HUD and sound, landscape; 2 = vertical. Needs a VITE_HOOKS=1 build at GAME_URL
 ```
 
 ## Publishing on CrazyGames
