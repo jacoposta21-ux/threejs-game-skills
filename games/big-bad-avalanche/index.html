@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#8fccfb" />
+    <link rel="icon" href="data:," />
+    <title>Big Bad Avalanche</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: linear-gradient(#2f8be8, #cfe7fb 70%, #fff); overflow: hidden; }
+      #boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; font: 700 18px/1 system-ui, sans-serif; color: #16233f; transition: opacity .35s; }
+      #boot i { width: 200px; height: 14px; border: 3px solid #16233f; border-radius: 5px; background: #fff; overflow: hidden; }
+      #boot i::after { content: ""; display: block; height: 100%; width: 40%; background: #f0372f; animation: boot 1s infinite ease-in-out alternate; }
+      @keyframes boot { to { margin-left: 60%; } }
+    </style>
+    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async onload="window.__cgSdk='ok'" onerror="window.__cgSdk='fail'"></script>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="game-canvas" aria-label="Big Bad Avalanche game view"></canvas>
+      <div id="ui"></div>
+    </main>
+    <div id="boot"><span>Packing snow…</span><i></i></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
