@@ -1,0 +1,32 @@
+{
+  "name": "gobbleworm",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "playwright test",
+    "verify:visual": "playwright test tests/visual.spec.ts",
+    "inspect:canvas": "node scripts/inspect-threejs-canvas.mjs",
+    "build:full": "tsc && VITE_ADS=1 vite build --outDir dist-full",
+    "build:standalone": "tsc && VITE_STANDALONE=1 vite build --outDir dist-standalone",
+    "pacing": "node scripts/pacing.mjs",
+    "package": "bash scripts/package.sh"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "^6.0.0",
+    "three": "^0.184.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.60.0",
+    "@types/node": "^25.9.0",
+    "@types/pngjs": "^6.0.5",
+    "@types/three": "^0.184.1",
+    "pngjs": "^7.0.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.13"
+  },
+  "description": "Gobbleworm: 3D action-incremental for web portals"
+}

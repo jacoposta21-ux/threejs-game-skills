@@ -1,0 +1,27 @@
+const I = '#2a1740';
+const svg = (b: string): string => `<svg viewBox="0 0 32 32" aria-hidden="true" stroke="${I}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">${b}</svg>`;
+export const ICON: Record<string, string> = {
+  gold: svg('<circle cx="16" cy="16" r="12" fill="#ffc933"/><circle cx="16" cy="16" r="7.5" fill="#ffe27a" stroke="#d98f12"/><path d="M16 11.5v9" stroke="#d98f12"/>'),
+  star: svg('<path d="M9 21c-3-1-5-4-4-7 2 2 5 2 8 1 0-1-1-3-1-5a6 6 0 0 1 12 0l4 2-4 2c1 8-4 12-9 12-3 0-5-2-6-5z" fill="#ffc933"/><circle cx="19" cy="10" r="1.2" fill="#2a1740"/>'),
+  bite: svg('<path d="M4 9c8-5 16-5 24 0l-2 6-4-3-3 4-3-4-3 4-3-4-4 3z" fill="#fff"/><path d="M4 23c8 5 16 5 24 0l-2-5-4 3-3-4-3 4-3-4-3 4-4-3z" fill="#fff"/>'),
+  size: svg('<path d="M4 28V17l4 4 6-6 3 3-6 6 4 4z" fill="#7fe05a"/><path d="M28 4v11l-4-4-6 6-3-3 6-6-4-4z" fill="#7fe05a"/>'),
+  speed: svg('<path d="M4 8l10 8-10 8z" fill="#5cc9ff"/><path d="M15 6l13 10-13 10z" fill="#5cc9ff"/>'),
+  time_u: svg('<path d="M12 3h7c0 5 9 6 9 14 0 7-5 12-12 12-6 0-12-3-12-7 0-3 4-4 7-3 4 1 4-3 3-6-1-3-2-6-2-10z" fill="#ff8fb0"/><path d="M12 24c5 1 10-1 11-6" stroke="#fff"/>'),
+  leap_u: svg('<path d="M4 27C5 8 25 5 26 18" stroke="#ff9a2e" stroke-width="6"/><path d="M4 27C5 8 25 5 26 18"/><path d="M19 17h13l-6 10z" fill="#ff9a2e"/>'),
+  quake: svg('<path d="M3 20h7l3-7 5 13 4-10 2 4h5" stroke="#ff5a4a" stroke-width="5"/><path d="M3 20h7l3-7 5 13 4-10 2 4h5"/><path d="M6 8h20" stroke-dasharray="3 4"/>'),
+  growth: svg('<path d="M16 29V14" /><path d="M16 17C6 17 4 11 4 6c8 0 12 4 12 11z" fill="#7fe05a"/><path d="M16 14c0-7 4-10 12-10 0 7-4 10-12 10z" fill="#b2ec4e"/>'),
+  pause: svg('<path d="M9 7h4v18H9zM19 7h4v18h-4z" fill="#fff"/>'),
+  play: svg('<path d="M9 5l17 11L9 27z" fill="#fff"/>'),
+  sound: svg('<path d="M4 12h6l8-7v22l-8-7H4z" fill="#fff"/><path d="M22 11c3 3 3 7 0 10M25 7c6 5 6 13 0 18" stroke="#fff"/>'),
+  mute: svg('<path d="M4 12h6l8-7v22l-8-7H4z" fill="#fff"/><path d="M22 12l7 8M29 12l-7 8" stroke="#ff6a5a" stroke-width="3"/>'),
+  video: svg('<rect x="3" y="7" width="26" height="18" rx="4" fill="#fff"/><path d="M13 12l8 4-8 4z" fill="#ff5a4a"/>'),
+  lock: svg('<rect x="6" y="14" width="20" height="14" rx="3" fill="#c9bfae"/><path d="M10 14v-4a6 6 0 0 1 12 0v4"/>'),
+  check: svg('<path d="M6 17l7 7L27 8" stroke="#7fe05a" stroke-width="5"/>'),
+  hanger: svg('<path d="M16 12c-1-3 4-3 3-6-1-2-5-2-5 1" stroke="#fff"/><path d="M16 12L3 23h26z" fill="#fff"/>'),
+  farm: svg('<path d="M4 28V14L16 5l12 9v14z" fill="#e2483d"/><path d="M11 28V18h10v10M11 18l10 10M21 18L11 28" stroke="#fff"/>'),
+  suburb: svg('<path d="M9 14l-2 15M23 14l2 15M8 22h16"/><path d="M6 8h20v7c0 3-20 3-20 0z" fill="#4aa3e8"/><path d="M5 8l11-6 11 6z" fill="#e2483d"/>'),
+  beach: svg('<path d="M16 16l-7 13h14z" fill="#fff"/><circle cx="16" cy="14" r="11" stroke="#ff7fa8" stroke-width="4"/><path d="M16 3v22M5 14h22M8 6l16 16M24 6L8 22" stroke-width="1.5"/><circle cx="16" cy="14" r="3" fill="#ffc933"/>'),
+  snow: svg('<path d="M3 29V13l4-6 4 6v3h3V8l3-6 3 6v8h2v-3l4-6 3 6v16z" fill="#9fdcff"/><path d="M13 29v-6a3 3 0 0 1 6 0v6" fill="#3a5f96"/>'),
+  city: svg('<path d="M5 29V15h7V8h8v5h7v16z" fill="#58b4dd"/><path d="M16 8V2M15 13h2M15 18h2M15 23h2M8 19h1M8 24h1M23 18h1M23 23h1" />'),
+  mouse: svg('<rect x="8" y="3" width="16" height="26" rx="8" fill="#fff"/><path d="M16 3v10M8 13h16"/><path d="M8 13v-2a8 8 0 0 1 8-8v10z" fill="#ff9a2e"/>'),
+};

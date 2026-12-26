@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#3b2418" />
+    <link rel="icon" href="data:," />
+    <title>Gobbleworm</title>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="game-canvas" aria-label="Gobbleworm game"></canvas>
+      <div id="hurt"></div>
+      <section id="hud" hidden>
+        <div id="pops"></div>
+        <div id="hp"><i></i></div>
+        <div id="arrow"></div>
+        <div class="tl">
+          <div id="pct"><em></em><b>0%</b></div>
+          <div id="gold"><em></em><b>0</b></div>
+        </div>
+        <div class="tc">
+          <div id="lvl"><span></span><b>1</b></div>
+          <div class="bars">
+            <div id="hunger"><i></i><label></label><b id="secs">0</b></div>
+            <div id="lvlbar"><i></i></div>
+          </div>
+        </div>
+        <div class="tr"><button id="btn-mute" aria-label="Sound"></button><button id="btn-pause" aria-label="Pause"></button></div>
+        <div id="buffbox"><div id="buff"></div></div>
+        <div id="combo"></div>
+        <div id="hint" hidden></div>
+        <button id="leap" aria-label="Leap"></button>
+      </section>
+      <div id="banner"></div>
+      <div id="stick"><div id="knob"></div></div>
+      <section id="pausebox" class="veil" hidden><div class="burrow small"><h2></h2><button id="resume" class="go"></button><button id="quit" class="alt"></button></div></section>
+      <section id="shop" class="veil" hidden>
+        <div class="burrow">
+          <header><div id="isles"></div><span id="isle-name"></span><div class="money"><div id="shop-star"></div><div id="shop-gold"></div><button id="shop-mute" aria-label="Sound"></button></div></header>
+          <div class="cols">
+            <div class="left"><div id="result"></div><button id="x2" hidden></button><ul id="missions"></ul></div>
+            <div id="ups"></div>
+          </div>
+          <footer><button id="open-skins" class="alt"></button><button id="play" class="go"></button></footer>
+        </div>
+      </section>
+      <section id="skins" class="veil" hidden><div class="burrow small wide"><h2></h2><div id="skinlist"></div><button id="close-skins" class="go"></button></div></section>
+      <div id="toast"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
