@@ -196,6 +196,7 @@ export class Stage {
         break;
       case 'wall': {
         if (ev.smashed) {
+          this.props.smashWall(ev.e, sim.x, sim.speed);
           for (let i = -3; i <= 3; i += 1) {
             const x = sim.x + i * Math.max(5, r * 0.9);
             if (Math.abs(x) < halfWidthAt(ev.e.d) + 4) fx.burst(x, groundHeight(x, ev.e.d) + 2 + ev.e.zone, -ev.e.d, 2.4 + ev.e.zone * 0.55, 15, [p.rock, p.concrete, p.wood, p.cap], sim.speed * 1.15);
@@ -245,7 +246,12 @@ export class Stage {
     const narrow = clamp(1.25 / this.camera.aspect, 1, 1.9);
     const dist = (7.6 + 2.45 * R) * (1 + (narrow - 1) * 0.55) * (1 + this.surge * 0.08);
     const height = (5.2 + 2.3 * R) * (1 + (narrow - 1) * 0.5);
-    this.camX += (x - this.camX) * (1 - Math.exp(-dt * 5));
+    // Inside the dead zone the avalanche sits exactly under the pointer; past it the camera pans along.
+    const half = Math.tan(THREE.MathUtils.degToRad(28)) * this.camera.aspect * dist;
+    const dead = Math.min(half * 0.4, 5 + R * 1.6);
+    const goal = clamp(this.camX, x - dead, x + dead);
+    this.camX += (goal - this.camX) * (1 - Math.exp(-dt * 14));
+    if (idle) this.camX += (x - this.camX) * (1 - Math.exp(-dt * 2));
     this.lookX += (sim.vx - this.lookX) * (1 - Math.exp(-dt * 4));
     this.trauma = Math.max(0, this.trauma - dt * 1.7);
     this.punch = Math.max(0, this.punch - dt * 2.2);
@@ -254,13 +260,13 @@ export class Stage {
     const s2 = Math.sin(t * 73 + 2) * sh;
     if (idle) this.orbit += dt * 0.12; else this.orbit *= Math.exp(-dt * 5);
     const ox = Math.sin(this.orbit) * (idle || Math.abs(this.orbit) > 0.01 ? 0.34 : 0);
-    const cx = clamp(this.camX * 0.93, -200, 200) + s1 + ox * dist;
+    const cx = this.camX + s1 + ox * dist;
     const cz = -d + dist * Math.cos(ox);
     const camGround = groundHeight(cx, -cz);
     const cy = Math.max(gy + height + s2, camGround + 2.2);
     this.camera.position.set(cx, cy, cz);
     const ahead = 9 + 2.6 * R;
-    this.look.set(this.camX * 0.96 + this.lookX * 0.06, groundHeight(this.camX, d + ahead) + 0.35 * R, -(d + ahead));
+    this.look.set(this.camX + (x - this.camX) * 0.25 + this.lookX * 0.05, groundHeight(this.camX, d + ahead) + 0.35 * R, -(d + ahead));
     this.camera.lookAt(this.look);
     this.camera.rotateZ(-this.lookX * 0.0011 + s1 * 0.012);
     const fov = 56 + this.punch * 5 + this.surge * 9;

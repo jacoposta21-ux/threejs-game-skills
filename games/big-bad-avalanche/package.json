@@ -1,20 +1,24 @@
 {
   "name": "big-bad-avalanche",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc && vite build",
+    "build:basic": "tsc && vite build --outDir dist/basic",
+    "build:full": "tsc && VITE_ADS=1 vite build --outDir dist/full",
     "preview": "vite preview --host 127.0.0.1",
     "test": "playwright test",
     "verify:visual": "playwright test tests/visual.spec.ts",
-    "inspect:canvas": "node scripts/inspect-threejs-canvas.mjs"
+    "inspect:canvas": "node scripts/inspect-threejs-canvas.mjs",
+    "audit:layout": "node scripts/audit-layout.mjs",
+    "check:sfx": "node scripts/check-sfx.ts",
+    "balance": "node scripts/balance.ts"
   },
   "dependencies": {
     "@fontsource-variable/baloo-2": "^6.0.0",
     "@fontsource/titan-one": "^6.0.0",
-    "lil-gui": "^0.21.0",
     "three": "^0.184.0"
   },
   "devDependencies": {

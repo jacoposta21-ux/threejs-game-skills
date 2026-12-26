@@ -160,7 +160,8 @@ export class AvalancheView {
         const px = p.x + u * p.r * 1.12;
         const edge = au > 0.9 ? 0 : au > 0.5 ? 1 : 0;
         const wob = Math.sin(p.d * 1.7 + c * 2.3) * 0.12;
-        const h = 0.1 + edge * (0.16 + p.r * 0.075) + wob * (0.3 + p.r * 0.08) - (au > 0.9 ? 0.35 : 0);
+        // The ripple only ever adds height, or the ground would show through behind a big wave.
+        const h = 0.12 + p.r * 0.02 + edge * (0.16 + p.r * 0.075) + (wob + 0.12) * (0.3 + p.r * 0.08) - (au > 0.9 ? 0.45 + p.r * 0.05 : 0);
         const i = (s * CROSS + c) * 3;
         this.tp[i] = px;
         this.tp[i + 1] = groundHeight(px, p.d) + h;

@@ -52,6 +52,7 @@ test('renders a nonblank interactive game canvas', async ({ page }, testInfo) =>
   });
   page.on('pageerror', (error) => pageErrors.push(error.message));
 
+  await page.route('**/sdk.crazygames.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.goto('/');
   await expect(page.locator('#game-canvas')).toBeVisible();
   await page.waitForFunction(() => (window.__THREE_GAME_DIAGNOSTICS__?.frame ?? 0) > 10);
@@ -60,24 +61,9 @@ test('renders a nonblank interactive game canvas', async ({ page }, testInfo) =>
   expect(sample, JSON.stringify(sample)).toMatchObject({ ok: true });
 
   const before = await page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__?.player.position.z ?? 0);
-
-  if (testInfo.project.name.includes('mobile')) {
-    const stick = page.locator('#touch-stick');
-    await expect(stick).toBeVisible();
-    const box = await stick.boundingBox();
-    expect(box).not.toBeNull();
-    if (box) {
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.05, { steps: 6 });
-      await page.waitForTimeout(450);
-      await page.mouse.up();
-    }
-  } else {
-    await page.keyboard.down('KeyW');
-    await page.waitForTimeout(450);
-    await page.keyboard.up('KeyW');
-  }
+  const box = (await page.locator('#game-canvas').boundingBox())!;
+  if (testInfo.project.name.includes('mobile')) await page.touchscreen.tap(box.width / 2, box.height / 2);
+  else await page.mouse.move(box.width * 0.6, box.height / 2, { steps: 4 });
 
   await expect
     .poll(async () => page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__?.player.position.z ?? 0))

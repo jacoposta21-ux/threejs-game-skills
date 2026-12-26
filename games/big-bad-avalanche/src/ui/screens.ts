@@ -1,6 +1,6 @@
 import { MOUNTAINS, MOUNTAIN_LENGTH, PROPS, RIDERS, SNACKS, UPGRADES, ZONES, propName, upgradeCost } from '../sim/config';
 import type { PropId, RiderId, UpgradeId } from '../sim/config';
-import { completion, DAILY, fmt, snackCount, snackKey, snackReward, SNACK_TOTAL } from '../sim/progress';
+import { completion, DAILY, fmt, payTotal, snackCount, snackKey, snackReward, SNACK_TOTAL } from '../sim/progress';
 import type { RunResult, Save } from '../sim/progress';
 import type { EndReason } from '../sim/run';
 import { fmtSize } from '../view/stage';
@@ -81,7 +81,7 @@ export class Screens {
     s.append(shop);
     this.root.append(s);
     this.shopEl = s;
-    this.shownCoins = pay ? Math.max(0, save.coins - pay.res.coins - pay.res.missionCoins - pay.res.snackCoins) : save.coins;
+    this.shownCoins = pay ? Math.max(0, save.coins - payTotal(pay.res)) : save.coins;
     this.refresh();
     this.countTo(save.coins, 900);
   }
@@ -106,13 +106,14 @@ export class Screens {
     };
     const r = pay.res;
     const rows: string[] = [`<div><span>${m1(pay.dist)} m${r.record ? ' <b class="good">New best!</b>' : ''}</span><b>${coin1(r.coins)}</b></div>`];
+    if (r.firstBonus) rows.push(`<div><span class="good">First slide bonus</span><b class="good">${coin1(r.firstBonus)}</b></div>`);
     for (const d of r.doneMissions) rows.push(`<div><span class="good">✔ ${d.text}</span><b class="good">${coin1(d.reward)}</b></div>`);
     if (r.newSnacks.length) rows.push(`<div><span>New: ${r.newSnacks.slice(0, 3).map((i) => propName(i, M.key)).join(', ')}${r.newSnacks.length > 3 ? ` +${r.newSnacks.length - 3}` : ''}</span><b>${coin1(r.snackCoins)}</b></div>`);
     for (const id of r.newRiders) rows.push(`<div><span class="good">New rider: ${RIDERS.find((x) => x.id === id)!.name}</span><b class="good">FREE</b></div>`);
     p.innerHTML = `<h2>${title[pay.reason]}</h2><div class="why">${why[pay.reason]}</div><div class="rows">${rows.join('')}</div>`;
     if (r.unlockedMountain !== null) p.append(button('wide', `<i class="ic">${ICON.mountain}</i>New: ${MOUNTAINS[r.unlockedMountain].name}`, 'New mountain', () => { this.a.click(); this.peaks(); }));
     else p.append(this.goalBox(save));
-    const total = r.coins + r.missionCoins + r.snackCoins;
+    const total = payTotal(r);
     if (pay.bonusReady) {
       const b = button('wide', `<i class="ic">${ICON.film}</i>Double: +${fmt(total)}`, 'Watch an ad to double your coins', () => this.a.bonus());
       b.id = 'bonus';

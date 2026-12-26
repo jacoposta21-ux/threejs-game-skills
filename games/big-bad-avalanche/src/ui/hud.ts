@@ -183,6 +183,9 @@ export class Hud {
     this.banner.animate([{ transform: 'scale(1.9)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.13 }, { transform: 'scale(1.02)', opacity: 1, offset: 0.8 }, { transform: 'scale(1.02) translateY(-2rem)', opacity: 0 }], { duration: ms, easing: 'ease-out' });
   }
 
+  /** Drop banners and pop-ups left over from before a jump (test and capture hooks). */
+  clearText(): void { for (const e of [this.banner, ...this.free]) e.getAnimations().forEach((q) => q.cancel()); }
+
   toast(html: string): void { this.toasts.push(html); this.nextToast(); }
   private nextToast(): void {
     if (this.toastBusy || !this.toasts.length) return;

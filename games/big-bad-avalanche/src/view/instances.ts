@@ -10,6 +10,8 @@ import type { Scenery } from './terrain';
 interface Pool { mesh: THREE.InstancedMesh; n: number; cap: number }
 
 /** Things currently tumbling inside the avalanche. */
+/** One piece of a smashed wall in flight. */
+interface Panel { key: string; x: number; y: number; z: number; vx: number; vy: number; vz: number; rx: number; ry: number; rz: number; wx: number; wy: number; wz: number; wait: number; t: number }
 interface Swallowed { type: PropId; t: number; life: number; u: number; ph: number; scale: number; sx: number; sy: number; sz: number }
 
 const Y = new THREE.Vector3(0, 1, 0);
@@ -26,6 +28,7 @@ export class PropInstances {
   private readonly e = new THREE.Euler();
   private readonly s = new THREE.Vector3();
   private readonly swallowed: Swallowed[] = [];
+  private readonly panels: Panel[] = [];
   private readonly wobble = new Map<number, number>();
   private readonly legs: { x: number; d: number; t: number }[] = [];
   private palette: Palette;
@@ -49,7 +52,7 @@ export class PropInstances {
     this.pool('legs');
   }
 
-  reset(): void { this.swallowed.length = 0; this.wobble.clear(); this.legs.length = 0; }
+  reset(): void { this.swallowed.length = 0; this.panels.length = 0; this.wobble.clear(); this.legs.length = 0; }
 
   private pool(key: string): Pool {
     let p = this.pools.get(key);
@@ -74,6 +77,41 @@ export class PropInstances {
     if (p.n >= p.cap) return;
     p.mesh.setMatrixAt(p.n, this.m);
     p.n += 1;
+  }
+
+  /** The wall comes apart panel by panel, from the point of impact outwards. */
+  smashWall(e: Ent, px: number, speed: number): void {
+    const n = Math.ceil(((halfWidthAt(e.d) + 5) * 2) / 6);
+    for (let i = 0; i < n; i += 1) {
+      const x = (i - (n - 1) / 2) * 6;
+      const off = x - px;
+      const near = Math.exp(-Math.abs(off) / 26);
+      this.panels.push({
+        key: `wall${e.zone}`, x, y: groundHeight(x, e.d) - 0.3, z: -e.d,
+        vx: Math.sign(off || 1) * (3 + Math.random() * 7) * (0.4 + near), vy: (9 + Math.random() * 9) * (0.35 + near), vz: -speed * (0.75 + Math.random() * 0.75) * (0.3 + near),
+        rx: 0, ry: 0, rz: 0, wx: -(2 + Math.random() * 5) * (0.4 + near), wy: (Math.random() - 0.5) * 5, wz: (Math.random() - 0.5) * 6, wait: Math.abs(off) * 0.004, t: 0,
+      });
+    }
+  }
+
+  private flyPanels(dt: number): void {
+    for (let i = this.panels.length - 1; i >= 0; i -= 1) {
+      const p = this.panels[i];
+      p.t += dt;
+      if (p.t > 1.7) { this.panels.splice(i, 1); continue; }
+      if (p.t > p.wait) {
+        p.vy -= 27 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
+        const g = groundHeight(p.x, -p.z) - 0.3;
+        if (p.y < g && p.vy < 0) { p.y = g; p.vy *= -0.35; p.vz *= 0.7; p.wx *= 0.6; p.wz *= 0.6; }
+      }
+      this.pos.set(p.x, p.y, p.z);
+      this.q.setFromEuler(this.e.set(p.rx, p.ry, p.rz, 'YXZ'));
+      this.s.setScalar(THREE.MathUtils.clamp((1.7 - p.t) / 0.5, 0.01, 1));
+      this.m.compose(this.pos, this.q, this.s);
+      this.put(p.key);
+    }
   }
 
   swallow(e: Ent, px: number, pd: number): void {
@@ -138,6 +176,7 @@ export class PropInstances {
 
     this.tumble(dt, px, pd, r, view.roll);
     this.popLegs(dt, view.t);
+    this.flyPanels(dt);
 
     for (const p of this.pools.values()) {
       p.mesh.count = p.n;

@@ -6,7 +6,7 @@ import type { Platform } from './platform/crazygames';
 import { Bot } from './sim/bot';
 import { MOUNTAINS, MOUNTAIN_LENGTH, PROPS, UPGRADES, ZONES, ZONE_START } from './sim/config';
 import type { UpgradeId } from './sim/config';
-import { applyRun, buyRider, buyUpgrade, claimDaily, completion, dailyReady, fmt, loadSave, MISSIONS, missionProgress, offlineSnow } from './sim/progress';
+import { applyRun, buyRider, buyUpgrade, claimDaily, completion, dailyReady, fmt, loadSave, MISSIONS, missionProgress, offlineSnow, payTotal } from './sim/progress';
 import type { Save } from './sim/progress';
 import { createRng } from './sim/rng';
 import { RunSim } from './sim/run';
@@ -20,6 +20,7 @@ import { fmtSize, Stage } from './view/stage';
 import { Thumbs } from './view/thumbs';
 
 const STEP = 1 / 60;
+const HOOKS = import.meta.env.DEV || import.meta.env.VITE_HOOKS === '1';
 type State = 'run' | 'over' | 'shop';
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 
@@ -50,6 +51,9 @@ export class Game {
   private lastPay: { total: number } | null = null;
   private seedNext: number | null = null;
   private frozen = false;
+  /** Capture mode: frames advance only when the film script asks. */
+  private filming = false;
+  private filmHold = 0;
   private hidden = false;
   private missionsShown = new Set<number>();
   private missionTick = 0;
@@ -96,6 +100,7 @@ export class Game {
       propImg: (id, m) => this.thumbs.prop(id, PALETTES[MOUNTAINS[m].key]),
       riderImg: (id) => this.thumbs.rider(id),
     });
+    platform.onLateAd = (on) => { this.audio.mute('ad', on); if (on) this.pauseMenu(); };
     platform.onMute = (m) => this.audio.mute('portal', m);
     this.audio.mute('portal', platform.muted);
     this.applySettings();
@@ -109,6 +114,7 @@ export class Game {
       if (this.hidden) { if (this.state === 'run' && !this.paused) this.pauseMenu(); this.persist(); }
       this.last = 0;
     });
+    // Test hooks stay out of the shipped game.
     this.installHooks();
   }
 
@@ -222,7 +228,7 @@ export class Game {
     const firstClear = s.reason === 'clear' && this.save.cleared[this.save.mountain] === 0;
     const res = applyRun(this.save, s.stats, s.reason === 'clear');
     this.save.tutorialDone = true;
-    const total = res.coins + res.missionCoins + res.snackCoins;
+    const total = payTotal(res);
     this.lastPay = { total };
     this.persist();
     this.platform.completion(completion(this.save));
@@ -300,7 +306,7 @@ export class Game {
   // ------------------------------------------------------------------ loop
   private frame(now: number): void {
     requestAnimationFrame((n) => this.frame(n));
-    if (this.hidden) return;
+    if (this.hidden || this.filming) return;
     const raw = this.last ? (now - this.last) / 1000 : STEP;
     this.last = now;
     const dt = Math.min(0.1, Math.max(0, raw));
@@ -340,6 +346,7 @@ export class Game {
   private stepOnce(): void {
     const s = this.sim;
     if (s.over) return;
+    if (this.filmHold && !s.over) s.mass = Math.max(s.mass, this.filmHold ** 2);
     s.step(STEP, this.bot ? this.bot.think(s, STEP) : this.input.read(this.stage, s));
     for (const e of s.events) { this.stage.event(e, s); this.react(e); }
     s.events.length = 0;
@@ -472,6 +479,7 @@ export class Game {
 
   // ------------------------------------------------------------------ tests
   private diagnostics(): void {
+    if (!HOOKS) return;
     const s = this.sim;
     const i = this.stage.renderer.info;
     const c = this.stage.renderer.domElement;
@@ -485,6 +493,7 @@ export class Game {
   }
 
   private installHooks(): void {
+    if (!HOOKS) return;
     const at = (m: number, zone: number, off: number, size: number): void => {
       this.save.mountain = m;
       this.save.unlocked = Math.max(this.save.unlocked, m);
@@ -496,6 +505,7 @@ export class Game {
       s.mass = size ** 2;
       s.surgeMeter = 0.7;
       s.stats.coins = 40 * (zone + 1) ** 3;
+      this.hud.clearText();
       this.hooksAdvance(1.6, 0.9, size);
     };
     const states: Record<string, () => void> = {
@@ -524,6 +534,31 @@ export class Game {
       hideDebugUi: () => undefined,
       advance: (sec, skill = 0.8) => { this.hooksAdvance(sec, skill); return { distance: this.sim.d, size: this.sim.size, over: this.sim.over }; },
       save: () => structuredClone(this.save),
+      filmStart: (m, zone, off, size) => {
+        this.filming = true;
+        this.stage.autoQuality = false;
+        this.save.surgeTaught = true;
+        this.seedNext ??= 5;
+        at(m, zone, off, size);
+        this.filmHold = size;
+        this.hud.clearText();
+        this.bot = new Bot(1, createRng(4));
+      },
+      filmFrame: (dt) => { this.filmHold *= 1 + dt * 0.018; this.tick(dt); this.draw(this.paused ? 0 : dt * this.timeScale, this.acc / STEP); },
+      runAt: (fps, sec) => {
+        // Drives the real frame loop at a chosen refresh rate; everything else is identical.
+        this.frozen = true;
+        this.stage.autoQuality = false;
+        this.save = loadSave(null, 0);
+        this.save.runs = 9;
+        this.save.surgeTaught = true;
+        this.seedNext = 5;
+        this.startRun();
+        this.bot = new Bot(0.95, createRng(3));
+        const n = Math.round(sec * fps);
+        for (let i = 0; i < n; i += 1) { this.tick(1 / fps); this.stage.hitstop = 0; }
+        return { distance: this.sim.d, size: this.sim.size, x: this.sim.x, simTime: this.sim.stats.time };
+      },
     };
   }
 
@@ -534,7 +569,7 @@ export class Game {
       if (hold) this.sim.mass = Math.max(this.sim.mass, hold ** 2);
       this.sim.step(STEP, bot.think(this.sim, STEP));
       this.t += STEP;
-      for (const e of this.sim.events) { this.stage.event(e, this.sim); if (n - i < 90) this.react(e); }
+      for (const e of this.sim.events) { this.stage.event(e, this.sim); if (n - i < 90 || e.t === 'end') this.react(e); }
       this.sim.events.length = 0;
       this.stage.hitstop = 0;
       if (n - i < 50 && i % 2 === 0) this.stage.render(STEP * 2, 1, this.sim, this.t, false);

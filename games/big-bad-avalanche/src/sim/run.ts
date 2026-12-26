@@ -184,7 +184,7 @@ export class RunSim {
     if (this.freezeLeft > 0) this.freezeLeft -= dt;
     else if (!this.splashed) {
       const heavy = vs > 38 ? 1 + (vs - 38) * 0.35 : 1;
-      this.mass -= (z.meltFlat + z.meltRate * this.mass * heavy) * this.meltMul * dt * (s.time < 1.5 ? 0.3 : 1);
+      this.mass -= (z.meltFlat + z.meltRate * this.mass * heavy) * this.meltMul * dt * (s.time < 1.5 ? 0.3 : 1) * (this.cfg.tutorial ? clamp(0.35 + (this.d - 220) / 380, 0.35, 1) : 1);
     }
 
     this.moveEnts(dt);

@@ -55,6 +55,9 @@ export function loadSave(raw: string | null, now: number): Save {
     const s: Save = { ...base, ...o, levels: { ...base.levels, ...o.levels }, settings: { ...base.settings, ...o.settings } };
     const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
     s.coins = num(s.coins, 0);
+    for (const k of ['cleared', 'best', 'wallsBroken'] as const) s[k] = MOUNTAINS.map((_, i) => num(Array.isArray(s[k]) ? s[k][i] : 0, 0));
+    s.runs = Math.floor(num(s.runs, 0));
+    if (!s.snacks || typeof s.snacks !== 'object') s.snacks = {};
     for (const u of UPGRADES) s.levels[u.id] = Math.min(u.max, Math.floor(num(s.levels[u.id], 0)));
     s.unlocked = Math.min(MOUNTAINS.length - 1, Math.floor(num(s.unlocked, 0)));
     s.mountain = Math.min(s.unlocked, Math.floor(num(s.mountain, 0)));
@@ -156,12 +159,16 @@ export interface RunResult {
   doneMissions: { text: string; reward: number }[];
   newSnacks: PropId[];
   snackCoins: number;
+  /** Paid once, after the very first slide, so everyone meets the shop with money. */
+  firstBonus: number;
   record: boolean;
   unlockedMountain: number | null;
   newRiders: RiderId[];
   nextWall: { zone: number; need: number } | null;
 }
 
+export const FIRST_BONUS = 65;
+export const payTotal = (r: RunResult): number => r.coins + r.missionCoins + r.snackCoins + r.firstBonus;
 export const snackKey = (mountain: number, id: PropId): string => `${mountain}:${id}`;
 export const snackCount = (s: Save): number => Object.keys(s.snacks).length;
 export const SNACK_TOTAL = SNACKS.length * MOUNTAINS.length;
@@ -170,7 +177,8 @@ export const snackReward = (mountain: number, id: PropId): number => Math.round(
 /** Bank a finished run. The only place run stats become permanent progress. */
 export function applyRun(s: Save, stats: RunStats, cleared: boolean): RunResult {
   const m = s.mountain;
-  const res: RunResult = { coins: Math.round(stats.coins), missionCoins: 0, doneMissions: [], newSnacks: [], snackCoins: 0, record: false, unlockedMountain: null, newRiders: [], nextWall: null };
+  const res: RunResult = { coins: Math.round(stats.coins), missionCoins: 0, doneMissions: [], newSnacks: [], snackCoins: 0, firstBonus: 0, record: false, unlockedMountain: null, newRiders: [], nextWall: null };
+  if (s.runs === 0) res.firstBonus = FIRST_BONUS;
   s.runs += 1;
   for (const id of Object.keys(stats.eaten) as PropId[]) {
     const k = snackKey(m, id);
@@ -206,7 +214,7 @@ export function applyRun(s: Save, stats: RunStats, cleared: boolean): RunResult 
       res.unlockedMountain = m + 1;
     }
   }
-  const total = res.coins + res.missionCoins + res.snackCoins;
+  const total = payTotal(res);
   s.bestRunCoins = Math.max(s.bestRunCoins, res.coins);
   s.coins += total;
   s.lifetimeCoins += total;

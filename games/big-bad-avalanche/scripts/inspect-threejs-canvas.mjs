@@ -325,6 +325,8 @@ function computePixelMetrics(png) {
 async function launchBrowser() {
   const { chromium } = await loadDependency('@playwright/test');
   try {
+    // PW_CHROMIUM points at an installed browser when the pinned one is not downloaded.
+    if (process.env.PW_CHROMIUM) return await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
     return await chromium.launch({ channel: 'chromium' });
   } catch {
     console.error(
@@ -495,6 +497,8 @@ export async function inspectPage(page, args) {
     // 'load' instead of 'networkidle': named states await their own assets, and
     // networkidle adds a fixed idle window to every capture.
     await page.goto(args.url, { waitUntil: 'load' });
+    // The portal SDK loads first, so wait for the async boot before asking for hooks.
+    await page.waitForFunction(() => window.__THREE_GAME_TEST_HOOKS__, null, { timeout: 20000 }).catch(() => undefined);
     await page.waitForSelector('canvas', { state: 'visible', timeout: 10_000 });
     const applied = await prepareCapture(page, { ...args, wait: settleWait(args.wait, args.state) });
     report.state = applied.appliedState;

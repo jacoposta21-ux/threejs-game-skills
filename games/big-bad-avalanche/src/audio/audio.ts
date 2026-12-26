@@ -15,6 +15,7 @@ export class AudioMan {
   private voices = 0;
   private musicSrc: AudioBufferSourceNode | null = null;
   private musicAsked = false;
+  private musicTries = 0;
   private readonly mutes = new Set<string>();
   sfxOn = true;
   musicOn = true;
@@ -143,6 +144,9 @@ export class AudioMan {
   }
 
   private async loadMusic(): Promise<void> {
+    // Two tries, then play on without music instead of downloading again on every tap.
+    if (this.musicTries >= 2) return;
+    this.musicTries += 1;
     this.musicAsked = true;
     try {
       const r = await fetch('audio/music.mp3');

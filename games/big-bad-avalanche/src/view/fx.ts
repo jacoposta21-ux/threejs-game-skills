@@ -75,8 +75,8 @@ export class FxView {
     while (this.billowDebt >= 1) {
       this.billowDebt -= 1;
       if (this.bs.length >= 78) this.bs.shift();
-      const side = this.bs.length % 2 ? 1 : -1;
-      this.bs.push({ x: x + side * r * (0.95 + Math.random() * 0.35), y: r * (0.08 + Math.random() * 0.18), z: z + r * (Math.random() * 0.7 - 0.3), vx: side * r * (0.5 + Math.random() * 0.6), vy: r * (0.5 + Math.random() * 0.45), vz: -speed * (0.45 + Math.random() * 0.2), s: r * (0.26 + Math.random() * 0.2), t: 0, life: 0.6 + Math.random() * 0.45, r: Math.random() * 6 });
+      const side = Math.random() < 0.5 ? 1 : -1;
+      this.bs.push({ x: x + side * r * (0.95 + Math.random() * 0.35), y: r * (0.08 + Math.random() * 0.18), z: z + r * (Math.random() * 0.7 - 0.3), vx: side * r * (0.5 + Math.random() * 0.6), vy: r * (0.5 + Math.random() * 0.45), vz: -speed * (0.45 + Math.random() * 0.2), s: r * (0.14 + Math.random() * Math.random() * 0.32), t: 0, life: 0.45 + Math.random() * 0.6, r: Math.random() * 6 });
     }
   }
 

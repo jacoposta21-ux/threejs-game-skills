@@ -17,8 +17,8 @@ export class SkyView {
       uniforms: { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, fogc: { value: new THREE.Color() }, sun: { value: new THREE.Color() } },
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `varying vec3 vP; uniform vec3 top,mid,low,fogc,sun;
-        void main(){ float h = vP.y; vec3 c = mix(low, mid, smoothstep(0.02,0.26,h)); c = mix(c, top, smoothstep(0.2,0.75,h)); c = mix(fogc, c, smoothstep(-0.06,0.05,h));
-          float s = dot(vP, normalize(vec3(-0.46,0.2,-0.86))); c = mix(c, sun, smoothstep(0.80,1.0,s)*0.45); c = mix(c, vec3(1.0), smoothstep(0.9935,0.9945,s)*0.95);
+        void main(){ float h = normalize(vP).y; vec3 c = mix(low, mid, smoothstep(0.02,0.26,h)); c = mix(c, top, smoothstep(0.2,0.75,h)); c = mix(fogc, c, smoothstep(-0.06,0.05,h));
+          float s = dot(normalize(vP), normalize(vec3(-0.46,0.2,-0.86))); c = mix(c, sun, smoothstep(0.80,1.0,s)*0.45); c = mix(c, vec3(1.0), smoothstep(0.9935,0.9945,s)*0.95);
           gl_FragColor = vec4(c,1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

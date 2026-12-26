@@ -18,7 +18,7 @@ declare global { interface Window { CrazyGames?: { SDK?: Sdk }; __cgSdk?: 'ok' |
 
 const SAVE_KEY = 'bba-save';
 /** Ads are switched on for the Full Launch build only: `VITE_ADS=1 npm run build`. */
-export const ADS_BUILD = import.meta.env.VITE_ADS === '1';
+export const ADS_BUILD = import.meta.env.VITE_ADS === '1' || (import.meta.env.DEV && location.search.includes('ads=1'));
 const wait = (ms: number): Promise<'late'> => new Promise((r) => { setTimeout(() => r('late'), ms); });
 
 export class Platform {
@@ -29,6 +29,8 @@ export class Platform {
   /** Set once an ad request says ads are off here; hides rewarded buttons that would do nothing. */
   private adsOff = false;
   onMute: (muted: boolean) => void = () => undefined;
+  /** An ad that starts after the game stopped waiting for it still has to pause and silence play. */
+  onLateAd: (showing: boolean) => void = () => undefined;
 
   async init(): Promise<void> {
     // The tag is async so a blocked or slow portal script can never hold up the game.
@@ -86,6 +88,7 @@ export class Platform {
     return new Promise((resolve) => {
       let started = false;
       let done = false;
+      let late = false;
       const end = (ok: boolean): void => {
         if (done) return;
         done = true;
@@ -96,10 +99,11 @@ export class Platform {
       // Never leave the player stuck if the ad service does not answer.
       const guard = setTimeout(() => { if (!started) end(false); }, 6000);
       this.safe((s) => s.ad.requestAd(type, {
-        adStarted: () => { if (done) return; started = true; clearTimeout(guard); onStart(); },
-        adFinished: () => { clearTimeout(guard); end(true); },
+        adStarted: () => { if (done) { late = true; this.onLateAd(true); return; } started = true; clearTimeout(guard); onStart(); },
+        adFinished: () => { clearTimeout(guard); if (late) this.onLateAd(false); end(true); },
         adError: (e) => {
           clearTimeout(guard);
+          if (late) this.onLateAd(false);
           const code = typeof e === 'object' && e ? String((e as { code?: string }).code ?? '') : String(e);
           if (code === 'adsDisabled' || code === 'adblock') this.adsOff = true;
           end(false);

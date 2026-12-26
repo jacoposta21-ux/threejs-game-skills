@@ -123,7 +123,7 @@ export const CHUNK = 40;
 
 export const ZONES: Zone[] = [
   {
-    key: 'summit', length: 480, halfWidth: 24, slope: 0.25, temp: -18, meltFlat: 0.57, meltRate: 0.114, wallReq: 5.5, wallName: 'Snow Fence', wallCoins: 50,
+    key: 'summit', length: 480, halfWidth: 24, slope: 0.25, temp: -18, meltFlat: 0.45, meltRate: 0.105, wallReq: 5, wallName: 'Snow Fence', wallCoins: 50,
     driftMass: 0.66, roadEvery: 0, driftLines: 1.7,
     spawn: { sapling: 4, snowman: 1.6, goat: 1.1, rock: 3.2, igloo: 0.45, icespike: 0.9, boulder: 1.3, cornice: 0.18, freeze: 0.05 },
   },
