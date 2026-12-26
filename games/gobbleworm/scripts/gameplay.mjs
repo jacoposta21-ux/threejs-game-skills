@@ -80,6 +80,6 @@ const wav = await p.evaluate(async () => { const buf = await OfflineAudioContext
 writeFileSync(`${dir}/audio.pcm`, Buffer.from(wav, 'base64')); await b.close();
 if (!draft) {
   const len = n / FPS; mkdirSync('release/store', { recursive: true });
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', `${dir}/%04d.jpg`, '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `${dir}/audio.pcm`, '-vf', `scale=${size.join(':')},setsar=1`, '-af', `loudnorm=I=-16:TP=-1.5,afade=t=out:st=${len - 0.6}:d=0.6`, '-ar', '48000', '-t', String(len), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '19', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', `release/store/gameplay-${id}-${size.join('x')}.mp4`]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', `${dir}/%04d.jpg`, '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `${dir}/audio.pcm`, '-vf', `scale=${size.join(':')},setsar=1`, '-af', `loudnorm=I=-16:TP=-1.5,afade=t=out:st=${len - 0.6}:d=0.6`, '-ar', '48000', '-t', String(len), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '22', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', `release/store/gameplay-${id}-${size.join('x')}.mp4`]);
   rmSync(dir, { recursive: true, force: true });
 }
