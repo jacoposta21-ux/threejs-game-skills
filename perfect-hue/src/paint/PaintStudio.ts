@@ -846,7 +846,7 @@ export class PaintStudio {
     this.finishPour();
     this.markPalette();
     // Pouring first is fine too: the guide goes on with the first colour as the target.
-    if (this.coach === 0) this.setTarget(0, false);
+    if (this.coach === 0) this.setTarget(this.mainGroup(), false);
     this.setCoachIf(0, 1);
     this.pour = { index, x: at.x, y: at.y, laid: 0, t: 0, held };
     if (this.mode !== 'mix') this.setMode('mix');
@@ -1190,8 +1190,8 @@ export class PaintStudio {
   }
 
   /** Bring the chosen chip into view, sideways only. */
-  private showChip(smooth: boolean): void {
-    const c = this.chips[this.target], r = this.chipRow;
+  private showChip(smooth: boolean, g = this.target): void {
+    const c = this.chips[g], r = this.chipRow;
     if (c) r.scrollTo({ left: c.offsetLeft - (r.clientWidth - c.offsetWidth) / 2, behavior: smooth && !this.reducedMotion ? 'smooth' : 'auto' });
   }
 
@@ -1351,6 +1351,12 @@ export class PaintStudio {
     this.coachMsg.textContent = this.coachLine();
   }
 
+  /** The colour with the largest share of the canvas. */
+  private mainGroup(): number {
+    const a = this.art!.groups.map((g) => g.area);
+    return a.indexOf(Math.max(...a));
+  }
+
   private setCoach(i: number): void {
     const was = this.coach;
     if (i === was && i < 0) return;
@@ -1362,9 +1368,10 @@ export class PaintStudio {
     this.coachEl.classList.toggle('show', !!text);
     this.skipBtn.style.display = i >= 0 ? '' : 'none';
     this.root.classList.toggle('coaching', i >= 0);
+    if (i === 0) requestAnimationFrame(() => this.coach === 0 && this.showChip(false, this.mainGroup()));
     if (i < 0) {
       this.hand.classList.remove('show');
-      if (this.target < 0 && this.layer) this.setTarget(0, false);
+      if (this.target < 0 && this.layer) this.setTarget(this.mainGroup(), false);
       if (was >= 0) this.deps.guided();
     }
   }
@@ -1376,8 +1383,8 @@ export class PaintStudio {
     let at: Point | null = null, pose = 'tap';
     if (!this.drag && !this.pour && Modal.openCount === 0) {
       if (this.coach === 0) {
-        // The first colour, or a little further on: any of them will do.
-        const r = this.chips[0]?.getBoundingClientRect();
+        // The colour that covers most of the painting: the first stroke changes it at once. Any other will do.
+        const r = this.chips[this.mainGroup()]?.getBoundingClientRect();
         if (r) at = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       } else if (this.coach === 1) {
         // The two main pigments of the target: the first mix already comes out close to it.

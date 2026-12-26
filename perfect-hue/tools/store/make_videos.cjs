@@ -1,7 +1,7 @@
 /**
  * Store preview videos: real play, captured frame by frame at the game's own speed.
  * The page's clock is stepped 1/30 s per frame, so a slow machine still films smooth play
- * and nothing is sped up. One uncut take of the whole cycle goes to the work folder, a 19 s cut of it to store/. Needs ffmpeg and the dev server on :5188.
+ * and nothing is sped up. One uncut take of the whole cycle (under 30 s) goes to the work folder, a 19 s cut of it to store/. Needs ffmpeg and the dev server on :5188.
  * PW_CHROMIUM=/path node tools/store/make_videos.cjs <workdir> [format|all] [every nth frame]
  */
 const { chromium } = require('playwright');
@@ -49,7 +49,7 @@ const D = (p) => p.evaluate(() => __THREE_GAME_TEST_HOOKS__.paint());
 const cursor = '<svg width="30" height="36" viewBox="0 0 24 30"><path d="M3 2v21l5.500-5 3.700 8.500 4-1.800-3.700-8.200H20z" fill="#fff" stroke="#2a1a0e" stroke-width="1.800" stroke-linejoin="round"/></svg>';
 async function script(p) {
   await p.evaluate(async (cursor) => {
-    const h = __THREE_GAME_TEST_HOOKS__, a = h.db.artworkById('fine-wind');
+    const h = __THREE_GAME_TEST_HOOKS__, a = h.db.artworkById('sunflowers');
     h.app.save.data.stats.tutorialSeen = true;
     h.app.save.data.settings.marks = false;
     h.app.applySettings();
@@ -93,42 +93,35 @@ async function script(p) {
   const chip = (g) => box(`.ps-chip[data-g="${g}"]`), pic = (u, v) => p.evaluate(([u, v]) => __THREE_GAME_TEST_HOOKS__.paintPoint(u, v), [u, v]);
   const groupOf = (z) => p.evaluate((z) => __THREE_GAME_TEST_HOOKS__.app.paint.layer.groupOf(z), z);
   const cuts = (p.cuts = {});
-  // The player chooses the colour of the mountain, then asks what is still bare.
-  tap(await chip(await groupOf(2)), 0.7, 0.9);
-  tap(await box('.t-left'), 0.6, 0.9);
-  // Red and ochre yellow, half blended with the knife.
-  tap(tube(3), 0.6, 0.55);
-  tap(tube(2), 0.5, 0.6);
-  const m1 = await grid(104, 72);
-  drag([S[0], lerp(S[0], m1, 0.6), m1, lerp(S[1], m1, 0.4), S[1], lerp(S[1], m1, 0.7), ...swirl(m1, 40, 4)], 3.2);
-  tap(m1, 0.3, 0.2);
-  // One sweep over the slope: the stripes go where the paint arrives.
-  drag([await pic(0.5, 0.6), await pic(0.58, 0.56), await pic(0.68, 0.53), await pic(0.77, 0.56), await pic(0.84, 0.62), await pic(0.72, 0.66), await pic(0.6, 0.67)], 1.3);
-  wait(1.1);
+  // Blue and white for the wall: the largest area changes first.
+  tap(await chip(await groupOf(9)), 0.55, 0.3);
+  tap(tube(4), 0.55, 0.45);
+  tap(tube(0), 0.45, 0.5);
+  const m1 = await grid(108, 72);
+  drag([S[0], lerp(S[0], m1, 0.6), m1, lerp(S[1], m1, 0.4), S[1], lerp(S[1], m1, 0.7), ...swirl(m1, 30, 3)], 2.3);
+  tap(await grid(118, 66), 0.3, 0.15);
+  drag([await pic(0.06, 0.05), await pic(0.2, 0.03), await pic(0.4, 0.05), await pic(0.22, 0.09), await pic(0.07, 0.11), await pic(0.2, 0.12)], 1);
+  wait(0.8);
   cuts.a = t;
-  // Another target, chosen by hand: the sky.
-  tap(await chip(await groupOf(0)), 0.7, 0.9);
-  // Yellow on the woods, just to see. Any colour is accepted; one undo takes it back.
-  tap(await grid(122, 118), 0.6, 0.2);
-  tap(await zone(1), 0.6, 1.1);
-  tap(await box('.t-undo'), 0.6, 0.9);
-  // Blue and white for the sky.
-  tap(tube(4), 0.6, 0.55);
-  cuts.b = t - 1.2;
-  tap(tube(0), 0.5, 0.6);
-  const m2 = await grid(150, 62);
-  drag([S[2], lerp(S[2], m2, 0.6), m2, lerp(S[3], m2, 0.4), S[3], lerp(S[3], m2, 0.7), ...swirl(m2, 30, 3).map((q) => lerp(m2, q, 0.8))], 2.5);
-  tap(m2, 0.3, 0.2);
-  drag([await pic(0.2, 0.08), await pic(0.42, 0.05), await pic(0.62, 0.09), await pic(0.8, 0.05), await pic(0.95, 0.1)], 1);
-  wait(0.7);
-  // Pure blue for the woods; the clouds in white.
-  tap(await grid(146, 112), 0.55, 0.2);
-  tap(await zone(1), 0.5, 0.6);
-  tap(await grid(168, 92), 0.55, 0.2);
-  const [a, b, c] = [await zone(5), await zone(4), await zone(3)];
-  tap(a, 0.55, 0.35);
-  tap(b, 0.4, 0.3);
-  tap(c, 0.4, 0.1);
+  // Yellow for the flowers, straight from the tube.
+  tap(tube(2), 0.55, 0.5);
+  tap(S[2], 0.35, 0.1);
+  for (const z of [0, 1, 5, 6, 7]) tap(await zone(z), 0.32, 0.08);
+  wait(0.3);
+  // Some of it with the blue: green leaves.
+  const m2 = await grid(140, 74);
+  tap(await box('.t-mix'), 0.4, 0.1);
+  drag([S[0], lerp(S[0], m2, 0.6), m2, lerp(S[2], m2, 0.4), S[2], lerp(S[2], m2, 0.7), ...swirl(m2, 26, 2.5).map((q) => lerp(m2, q, 0.75))], 1.9);
+  tap(m2, 0.25, 0.1);
+  tap(await zone(8), 0.4, 0.1);
+  tap(await zone(2), 0.35, 0.3);
+  // Red for the table, white for the vase.
+  tap(tube(3), 0.5, 0.45);
+  tap(S[3], 0.35, 0.1);
+  tap(await zone(3), 0.4, 0.15);
+  tap(await zone(4), 0.35, 0.15);
+  tap(S[1], 0.45, 0.1);
+  tap(await zone(10), 0.45, 0.1);
   const end = t;
   wait(1.1);
   go({ x: at.x, y: at.y + 60 }, 0.8);

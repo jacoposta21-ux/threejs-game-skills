@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PNG } from 'pngjs';
-import { ARTWORKS, HALLS, recipeUnits } from '../../src/art/ArtworkDB';
+import { artworkById, ARTWORKS, HALLS, recipeUnits } from '../../src/art/ArtworkDB';
 import { JAR_CAPACITY, MAX_RECIPE_UNITS } from '../../src/art/ArtworkTypes';
 import { unlockedCount } from '../../src/art/Progression';
 import { PIGMENT_UNLOCK_ORDER } from '../../src/colors/Pigments';
@@ -46,7 +46,10 @@ describe('artwork catalogue', () => {
   });
 
   it('starts gently and grows in colour count', () => {
-    expect(ARTWORKS[0].groups.length).toBeLessThanOrEqual(4);
+    expect(ARTWORKS[0].id).toBe('sunflowers');
+    expect(ARTWORKS[0].groups.length).toBeLessThanOrEqual(5);
+    // Large flat areas, dull to paint: kept for the last part of the campaign.
+    expect(artworkById('fine-wind')!.order).toBeGreaterThanOrEqual(40);
     const early = ARTWORKS.slice(0, 5).reduce((s, a) => s + a.groups.length, 0) / 5;
     const late = ARTWORKS.slice(-10).reduce((s, a) => s + a.groups.length, 0) / 10;
     expect(late).toBeGreaterThan(early + 4);

@@ -33,7 +33,7 @@ export function unlockedCount(order: number): number {
   // Six pigments from the start (white, black, cadmium yellow, ultramarine,
   // vermilion, yellow ochre): ochre is needed for the warm whites and earths of
   // the very first works. Then one new pigment every few paintings.
-  const steps = [6, 9, 13, 17, 21, 25, 29, 33];
+  const steps = [5, 8, 12, 16, 20, 24, 28, 32];
   let n = 6;
   for (const s of steps) if (order >= s) n++;
   return Math.min(PIGMENT_COUNT, n);

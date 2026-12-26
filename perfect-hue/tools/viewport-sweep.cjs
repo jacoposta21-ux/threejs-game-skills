@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const VIEWPORTS = [[1920, 1080], [1366, 768], [1280, 720], [1024, 768], [800, 450], [768, 1024], [844, 390], [667, 375], [390, 844], [375, 667], [360, 640], [907, 510]];
 // [label, art id, all works finished]: few pigments and zones; many zones; the tallest work; every pigment unlocked.
-const CASES = [['first-work', 'fine-wind', false], ['many-zones', 'moulin-galette', false], ['portrait-work', 'pearl-earring', false], ['tallest', 'mona-lisa', false], ['all-unlocked', 'starry-night', true]];
+const CASES = [['first-work', 'sunflowers', false], ['many-zones', 'moulin-galette', false], ['portrait-work', 'pearl-earring', false], ['tallest', 'mona-lisa', false], ['all-unlocked', 'starry-night', true]];
 const out = process.argv[2] || 'artifacts/pass-15/viewports';
 async function sweep(b, [w, h]) {
   const report = [], errors = [];

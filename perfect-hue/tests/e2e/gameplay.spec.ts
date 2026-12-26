@@ -31,7 +31,7 @@ test('a new player lands on the table, and the hand leads to the first painted c
   await page.goto('/?nosdk');
   await page.waitForFunction(() => !!(window as any).__THREE_GAME_TEST_HOOKS__);
   await expect(page.locator('#loading')).toBeHidden({ timeout: 30000 });
-  expect(await snap(page)).toMatchObject({ screen: 'paint', art: 'fine-wind' });
+  expect(await snap(page)).toMatchObject({ screen: 'paint', art: 'sunflowers' });
   const at = async (): Promise<Pt> => {
     await ready(page);
     await expect(page.locator('.ps-hand.show')).toBeAttached();
@@ -40,7 +40,8 @@ test('a new player lands on the table, and the hand leads to the first painted c
   // First a colour of the painting, where the hand points: it becomes the target.
   expect((await D(page)).target).toBe(-1);
   await tap(page, await at());
-  expect((await D(page)).target).toBe(0);
+  // It is the pale yellow of the wall, the largest area of the Sunflowers.
+  expect((await D(page)).target).toBe(4);
   expect((await D(page)).coach).toBe(1);
   // Then two taps: two colours on the palette.
   await tap(page, await at());
@@ -110,7 +111,7 @@ test('paints the first work with real input: tubes, mix, paint, finish, keep it,
   await page.getByRole('button', { name: /^Play\b/ }).click();
   await expect.poll(async () => (await snap(page)).screen, { timeout: 15000 }).toBe('paint');
   await ready(page);
-  expect((await snap(page)).art).toBe('fine-wind');
+  expect((await snap(page)).art).toBe('sunflowers');
   expect((await D(page)).coach).toBe(0);
   await lay(page, 3);
   await lay(page, 0);
@@ -140,11 +141,11 @@ test('paints the first work with real input: tubes, mix, paint, finish, keep it,
   await page.getByRole('button', { name: 'Save to Museum' }).click();
   expect((await snap(page)).creations).toBe(1);
   await page.getByRole('button', { name: 'Next Painting' }).click();
-  await expect.poll(async () => (await snap(page)).art, { timeout: 15000 }).not.toBe('fine-wind');
+  await expect.poll(async () => (await snap(page)).art, { timeout: 15000 }).not.toBe('sunflowers');
   expect((await snap(page)).screen).toBe('paint');
   // It hangs in the museum in the player's colours.
   await page.evaluate(() => (window as any).__THREE_GAME_TEST_HOOKS__.app.go('museum'));
-  await page.evaluate(() => { const h = (window as any).__THREE_GAME_TEST_HOOKS__; h.app.museum.focus(h.db.artworkById('fine-wind')); });
+  await page.evaluate(() => { const h = (window as any).__THREE_GAME_TEST_HOOKS__; h.app.museum.focus(h.db.artworkById('sunflowers')); });
   await expect(page.locator('.version')).toHaveCount(1);
 });
 
@@ -221,7 +222,7 @@ test('museum walks hall by hall through all 53 works, locked works explain thems
   await expect(page.locator('.modal-card')).toContainText(/unlock/i);
   await page.keyboard.press('Escape');
   await tabs.nth(0).click();
-  await m.locator('.art-card[data-id="fine-wind"]').click();
+  await m.locator('.art-card[data-id="sunflowers"]').click();
   await expect(page.locator('.modal-card .info-card')).toBeVisible();
   await page.getByRole('button', { name: 'View & compare' }).click();
   await expect(page.locator('.viewer.open .viewer-mine')).toBeVisible();
@@ -236,11 +237,11 @@ test('museum walks hall by hall through all 53 works, locked works explain thems
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.version')).toContainText('Evening sky');
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export PNG of Evening sky' }).click()]);
-  expect(download.suggestedFilename()).toBe('fine-wind-evening-sky.png');
+  expect(download.suggestedFilename()).toBe('sunflowers-evening-sky.png');
   await page.getByRole('button', { name: 'Delete Evening sky' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.locator('.version')).toHaveCount(0);
-  await expect(m.locator('.art-card[data-id="fine-wind"]')).toContainText('Finished');
+  await expect(m.locator('.art-card[data-id="sunflowers"]')).toContainText('Finished');
 });
 
 test('Escape closes a popup even before it has the focus, and does not leave the painting', async ({ page }) => {

@@ -11,6 +11,26 @@
  ],
  "artworks": [
   {
+   "id": "sunflowers",
+   "title": "Sunflowers",
+   "artist": "Vincent van Gogh",
+   "year": "1888",
+   "movement": "Post-Impressionism",
+   "technique": "Oil on canvas",
+   "museum": "The National Gallery, London",
+   "description": "Fifteen sunflowers in a vase, painted in many shades of yellow.",
+   "fact": "Painted in Arles to decorate the room where his friend Paul Gauguin would stay.",
+   "hall": "First Masterpieces",
+   "colors": 5,
+   "source": {
+    "file": "Vincent_Willem_van_Gogh_127.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_127.jpg",
+    "licenseTemplates": [
+     "PD-Art"
+    ]
+   }
+  },
+  {
    "id": "fine-wind",
    "title": "Fine Wind, Clear Morning",
    "artist": "Katsushika Hokusai",
@@ -20,7 +40,7 @@
    "museum": "Series Thirty-six Views of Mount Fuji (many impressions exist)",
    "description": "Mount Fuji glows red under a sky of small, rippling clouds.",
    "fact": "Often called “Red Fuji”: the colour suggests the mountain lit by early-morning sun.",
-   "hall": "First Masterpieces",
+   "hall": "Japanese Art",
    "colors": 3,
    "source": {
     "file": "Red_Fuji_southern_wind_clear_morning.jpg",
@@ -145,26 +165,6 @@
    "source": {
     "file": "Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg",
     "url": "https://commons.wikimedia.org/wiki/File:Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg",
-    "licenseTemplates": [
-     "PD-Art"
-    ]
-   }
-  },
-  {
-   "id": "sunflowers",
-   "title": "Sunflowers",
-   "artist": "Vincent van Gogh",
-   "year": "1888",
-   "movement": "Post-Impressionism",
-   "technique": "Oil on canvas",
-   "museum": "The National Gallery, London",
-   "description": "Fifteen sunflowers in a vase, painted in many shades of yellow.",
-   "fact": "Painted in Arles to decorate the room where his friend Paul Gauguin would stay.",
-   "hall": "Post-Impressionism",
-   "colors": 5,
-   "source": {
-    "file": "Vincent_Willem_van_Gogh_127.jpg",
-    "url": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_127.jpg",
     "licenseTemplates": [
      "PD-Art"
     ]

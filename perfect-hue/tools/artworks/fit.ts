@@ -164,6 +164,9 @@ const tutorial = arts[0];
 const rest = arts.slice(1).sort((a, b) => difficulty(a.id) - difficulty(b.id));
 // Alternate rhythm: after every three steps up, slot in a gentler work from later in the list.
 const ordered = [tutorial, ...rest];
+// Few colours, but large flat areas that are dull to paint: kept for the last part of the campaign.
+const late = ordered.findIndex((a) => a.id === 'fine-wind');
+ordered.splice(47, 0, ...ordered.splice(late, 1));
 
 const out: any[] = [];
 let worst = 0;
