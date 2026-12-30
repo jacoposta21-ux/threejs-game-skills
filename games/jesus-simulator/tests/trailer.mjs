@@ -38,6 +38,10 @@ await page.evaluate(({ portrait }) => {
   const th = window.__JESUS_SIM__.terrainHeight;
   S.loop.stop();
   S.monitorPerformance = () => {}; // capture runs far below real time: never auto-downgrade
+  // every shot starts from a new game: skip the first-steps tutorial card, so the HUD shows
+  // what a player sees afterwards (the nearest person who needs help)
+  const setState = H.setState.bind(H);
+  H.setState = async (...a) => { const r = await setState(...a); S.flags.tut = 0; S.updateObjective(); return r; };
   S.settings.quality = 'high';
   S.applyQuality('high');
   S.suppressLockPause = true;
@@ -230,7 +234,8 @@ await page.evaluate(({ portrait }) => {
         document.getElementById('hud').hidden = true;
         const card = document.createElement('div');
         card.id = 'trailer-card';
-        card.innerHTML = '<div class="tc-cross">✝</div><div class="tc-title">JESUS<br>SIMULATOR</div><div class="tc-sub">THE HOLY OPEN WORLD EXPERIENCE</div><div class="tc-play">PLAY NOW</div>';
+        // only the game title (CrazyGames: no taglines or other text on store media)
+        card.innerHTML = '<div class="tc-title">JESUS<br>SIMULATOR</div>';
         const st = document.createElement('style');
         st.textContent = `#trailer-card{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${portrait ? 26 : 14}px;text-align:center;background:radial-gradient(ellipse at center,rgba(40,20,8,.15),rgba(40,20,8,.65));color:#fff6df;pointer-events:none;opacity:0;transition:none}
           #trailer-card .tc-cross{font-size:${portrait ? 110 : 80}px;color:#f2c14e;text-shadow:0 0 30px rgba(255,200,90,.8)}
