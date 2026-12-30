@@ -303,3 +303,20 @@ Final results on the shipped build: playtest 73/73, supercheck 9/9, layout 121/1
   - this build passes 17/17.
 - Regression: all suites pass (review4 10, super 9, review3 10, review2 9, platform 10, adblock 4, sdk-real 5, mobile 16, onboarding 10, layout 121, ride-clip 4, props-npc, hair).
 - Full playtests: 73/73 twice. In the third run, only the followers' distance check failed, a known timing flake that the pre-audit build also has.
+
+## CrazyGames follow-up: quest awareness, covers, trailers
+
+- Quest awareness:
+  - When no mission is tracked, the objective card suggests the nearest mission giver ("NEW MISSION · REGION", "<Name> needs your help") with distance and a "walk up to the gold !" hint. Exploration progress is now a sub-line.
+  - The minimap highlights the suggested giver (clamped to the rim when far away), and the guide marker points at them.
+  - The mission-complete card names the next giver.
+  - Missions that need calm are skipped while wanted, and missions whose miracle is unlocked are preferred.
+  - New `test:quests` with 7 checks passes.
+- Covers (`npm run covers`): the only text is the "JESUS SIMULATOR" title. Landscape 1920×1080, portrait 800×1200, square 800×800.
+- Trailers (`tests/trailer.mjs`):
+  - the end card shows only the title;
+  - the shots show the quest suggestion instead of the tutorial card;
+  - 22 s each, landscape 1920×1080 and portrait 1080×1620.
+- Regression results:
+  - quests 7, onboarding 10, audit5 17, review4 10, super 9, review3 10, review2 9, platform 10, adblock 4, sdk-real 5, mobile 16, layout 121, ride-clip 4, props-npc, hair: all pass.
+  - Playtests: 73/73 in one run. The other run had a cascade from the known rare "Fishers of Men" timing flake (Simon was not recruited in time).

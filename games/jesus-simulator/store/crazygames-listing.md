@@ -81,5 +81,5 @@ Pick whichever of these the form's tag list offers.
   - Square 800×800 (1:1)
 - **Trailers (H.264 MP4, ~22 s, 30 fps, no audio):**
   - Landscape 1920×1080
-  - Portrait 1080×1920
+  - Portrait 1080×1620 (2:3)
 - These files are generated outside git, in `artifacts/store/` and the trailer output folder.
