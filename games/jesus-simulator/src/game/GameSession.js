@@ -330,7 +330,11 @@ export class GameSession {
     bus.on('mission:done', ({ missionId, title, reward }) => {
       this.platform.happytime();
       this.audio.discovery();
-      this.queueBreak({ kicker: 'MISSION COMPLETE', title, lines: reward?.text ? [reward.text] : [], reason: 'mission' });
+      const lines = reward?.text ? [reward.text] : [];
+      // point at the next person who needs help, so the story carries on
+      const next = this.missions.active().length ? null : this.nextQuest();
+      if (next) lines.push(`Next: ${next.giver.name} needs your help (${next.def.region}). Look for the gold ! on the map.`);
+      this.queueBreak({ kicker: 'MISSION COMPLETE', title, lines, reason: 'mission' });
       if (reward?.faith) this.addFaith(reward.faith);
       if (reward?.chaos) this.playerState.chaos = Math.max(0, this.playerState.chaos + reward.chaos);
       if (reward?.perk) this.flags[`perk.${reward.perk}`] = true;
@@ -1554,10 +1558,12 @@ export class GameSession {
       const at = this.missionGuide(m.id)?.at;
       if (at) out.push({ x: at.x, z: at.z, kind: 'mission', tracked: m.id === t });
     }
+    // with no mission under way, the suggested giver glows and stays on the minimap's rim
+    const suggested = t ? null : this.nextQuest()?.def.id;
     for (const m of MISSIONS) {
       if (!this.missions.isAvailable(m.id) || m.legacy) continue;
       const at = this.missions.world.npcPos(m.giver);
-      if (at) out.push({ x: at.x, z: at.z, kind: 'giver' });
+      if (at) out.push({ x: at.x, z: at.z, kind: 'giver', tracked: m.id === suggested });
     }
     return out;
   }
@@ -1680,6 +1686,18 @@ export class GameSession {
     const pipsFor = (list) => `<div class="obj-pips">${list.map((l) => `<i class="${ws.discovered.has(l.id) ? 'on' : ''}"></i>`).join('')}</div>`;
     const n1 = ws.chapterCount(1);
     const n2 = ws.chapterCount(2);
+    // no mission under way: lead the player to the nearest person who needs help (exploring stays a side line)
+    const quest = this.nextQuest();
+    if (quest) {
+      const { def, giver, pos, waiting } = quest;
+      const others = waiting > 1 ? ` · ${waiting} people with a gold <b>!</b> on the map` : '';
+      const explore = !ws.explorationComplete ? `Nazareth ${n1}/${CHAPTER_ONE.length} places` : !ws.galileeComplete ? `Galilee ${n2}/${CHAPTER_TWO.length} places` : '';
+      this.ui.setObjective(`NEW MISSION · ${def.region.toUpperCase()}`, `${giver.name} needs your help`,
+        `<b>${def.title}</b> · ${far(pos)}${others}${explore ? `<br><span class="obj-sub">Exploring: ${explore}</span>` : ''}`,
+        touch ? 'Walk up to the gold <b>!</b>, tap the speech button and pick the ★ option.' : 'Walk up to the gold <b>!</b>, press <kbd>E</kbd> and pick the ★ option.');
+      this.guideTarget = { x: pos.x, z: pos.z, y: pos.y + 3.1 };
+      return;
+    }
     // (a save can know every place yet miss the "complete" flag: the counters decide, never a missing place)
     const next1 = ws.explorationComplete ? null : ws.nextLandmark(st.position, 1);
     const next2 = ws.galileeComplete ? null : ws.nextLandmark(st.position, 2);
@@ -1699,6 +1717,28 @@ export class GameSession {
       const best = st.stats.bestLap ? ` · best lap ${st.stats.bestLap.toFixed(2)} s` : '';
       this.ui.setObjective('CHAPTER II COMPLETE', 'Galilee Explored', `All ${LANDMARKS.length} places found${best}. More stories come with the next chapter.${pipsFor(CHAPTER_TWO)}`);
     }
+  }
+
+  /**
+   * The nearest person offering a mission (a gold "!"), preferring missions whose gifts the player
+   * already has. Null when nobody is waiting (or the only one is a centurion while the legion hunts you).
+   */
+  nextQuest() {
+    const p = this.playerState.position;
+    let best = null;
+    let waiting = 0;
+    for (const m of MISSIONS) {
+      if (m.legacy || !this.missions.isAvailable(m.id) || (m.requiresCalm && this.romans.attention.wanted)) continue;
+      const giver = this.npcs.byId.get(m.giver) || this.romans.byId.get(m.giver);
+      if (!giver || giver.hidden) continue;
+      waiting += 1;
+      const pos = giver.render || giver.pos;
+      const need = missionNeeds(m, 0);
+      const ready = !need || this.miracles.isUnlocked(need);
+      const d = Math.hypot(pos.x - p.x, pos.z - p.z) + (ready ? 0 : 1e5);
+      if (!best || d < best.d) best = { def: m, giver, pos, d };
+    }
+    return best ? { ...best, waiting } : null;
   }
 
   compass(l) {

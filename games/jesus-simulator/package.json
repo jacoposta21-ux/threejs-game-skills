@@ -17,6 +17,7 @@
     "test:ride-motion": "node tests/ride-motion.mjs http://127.0.0.1:4188/?menu=1 artifacts/motion",
     "test:platform": "node tests/platform.mjs http://127.0.0.1:4188/?menu=1 artifacts/platform",
     "trailer": "node tests/trailer.mjs",
+    "covers": "node scripts/covers.mjs http://127.0.0.1:4188/?menu=1 artifacts/store",
     "test:mobile": "node tests/mobile.mjs http://127.0.0.1:4188/?menu=1 artifacts/mobile",
     "test:onboarding": "node tests/onboarding.mjs http://127.0.0.1:4188/ artifacts/onboarding",
     "test:layout": "node tests/layout.mjs http://127.0.0.1:4188/?menu=1 artifacts/layout",
@@ -29,6 +30,7 @@
     "test:review3": "node tests/review3.mjs http://127.0.0.1:4188/?menu=1 artifacts/review3",
     "test:review4": "node tests/review4.mjs http://127.0.0.1:4188/?menu=1 artifacts/review4",
     "test:audit5": "node tests/audit5.mjs http://127.0.0.1:4188/?menu=1 artifacts/audit5",
+    "test:quests": "node tests/quests.mjs http://127.0.0.1:4188/ artifacts/quests",
     "test:super": "node tests/supercheck.mjs http://127.0.0.1:4188/?menu=1 artifacts/supercheck"
   },
   "dependencies": {

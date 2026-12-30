@@ -201,7 +201,7 @@ export class Minimap {
       const r = Math.hypot(x, y);
       const max = half - 11;
       if (r > max) {
-        if (n.kind === 'giver') continue;
+        if (n.kind === 'giver' && !n.tracked) continue;
         x = (x / r) * max;
         y = (y / r) * max;
       }
