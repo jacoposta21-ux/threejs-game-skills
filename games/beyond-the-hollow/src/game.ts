@@ -13,12 +13,15 @@ import { BGScene } from './scenes/BGScene';
 import { GameScene } from './scenes/GameScene';
 import { UIScene } from './scenes/UIScene';
 import { EndingScene } from './scenes/EndingScene';
+import { STAGE3D_FLAG } from './stage3d/flag';
 
 export function startGame() {
   const game = new Phaser.Game({
     type: /[?&]canvas/.test(location.search) ? Phaser.CANVAS : Phaser.AUTO,
     parent: 'game',
     backgroundColor: '#05070a',
+    // 2.5D prototype: the Phaser canvas is see-through so the Three.js stage behind it shows
+    transparent: STAGE3D_FLAG,
     scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight, fullscreenTarget: document.documentElement },
     render: { antialias: true, pixelArt: false, roundPixels: false, powerPreference: 'high-performance' },
     physics: { default: 'arcade', arcade: { gravity: { x: 0, y: PHYS.gravity }, debug: false, tileBias: 20 } },

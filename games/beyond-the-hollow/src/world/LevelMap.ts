@@ -26,6 +26,8 @@ export class LevelMap {
   back?: Phaser.Tilemaps.TilemapLayer;
   spawns: Spawn[] = [];
   blocked = new Set<number>(); // dynamic blocked cells (closed doors) for crawler pathing
+  /** the 2.5D stage draws its own 3D back wall */
+  noBackWall = false;
   widthPx: number;
   heightPx: number;
 
@@ -87,7 +89,7 @@ export class LevelMap {
     const ts = map.addTilesetImage('tiles-' + theme, 'tiles-' + theme, TILE, TILE, PAD, PAD * 2)!;
     const r = rng(this.def.id.length * 7919);
     // back wall layer
-    if (this.def.backWall) {
+    if (this.def.backWall && !this.noBackWall) {
       const back = map.createBlankLayer('back', ts)!;
       back.setDepth(DEPTH.backWall);
       for (let y = 0; y < this.H; y++)

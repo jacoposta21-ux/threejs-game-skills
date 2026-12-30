@@ -30,6 +30,9 @@ export class Lighting {
     this.rt = this.scene.add.renderTexture(0, 0, Math.ceil(w / this.div), Math.ceil(h / this.div)).setOrigin(0).setScale(this.div).setDepth(DEPTH.darkness);
   }
   render() {
+    // re-create the texture BEFORE taking a reference to it: resize() destroys the old one, and using
+    // it afterwards threw every frame and froze the game when the quality dropped to low mid-level
+    if (this.rt && (Quality.low ? 3 : 2) !== this.div) this.resize();
     const rt = this.rt;
     if (!rt) return;
     const cam = this.scene.cameras.main;
@@ -37,7 +40,6 @@ export class Lighting {
     const d = Math.min(0.97, this.darkness + this.extra);
     rt.setVisible(d > 0.02);
     if (d <= 0.02) return;
-    if ((Quality.low ? 3 : 2) !== this.div) this.resize();
     const k = this.div;
     rt.setPosition(v.x - 32, v.y - 32);
     rt.clear();

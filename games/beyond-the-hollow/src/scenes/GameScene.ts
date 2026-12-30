@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { STAGE3D_FLAG, STAGE3D_LEVELS } from '../stage3d/flag';
 import { bossDiff, bossTune } from '../core/BossTuning';
 import { Quality } from '../core/Quality';
 import { t } from '../core/i18n';
@@ -169,6 +170,8 @@ export class GameScene extends Phaser.Scene {
     buildChapter2ThemeProps(this, def.theme);
     this.physics.world.TILE_BIAS = 20;
     this.level = new LevelMap(this, def);
+    const use3d = STAGE3D_FLAG && STAGE3D_LEVELS.includes(def.id);
+    this.level.noBackWall = use3d;
     this.level.build();
     const L = this.level;
     this.physics.world.setBounds(0, 0, L.widthPx, L.heightPx + 400);
@@ -429,8 +432,17 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.scale.off('resize', this.onResize, this));
 
     // background parallax + UI overlays
-    this.scene.launch('BG', { theme: def.theme });
-    this.scene.sendToBack('BG');
+    if (use3d) {
+      // 2.5D prototype: a Three.js stage replaces the painted parallax (loaded as its own chunk)
+      import('../stage3d/Stage3D').then(({ Stage3D }) => {
+        if (!this.sys.isActive() && !this.sys.isPaused()) return;
+        const st = new Stage3D(this);
+        this.events.once('shutdown', () => st.destroy());
+      });
+    } else {
+      this.scene.launch('BG', { theme: def.theme });
+      this.scene.sendToBack('BG');
+    }
     const ready = () => {
       this.scene.bringToTop('UI');
       this.ui.attach(this);
